@@ -421,7 +421,7 @@ export function RoutedByLine({ routedBy }: { routedBy: NonNullable<Message["rout
   );
 }
 
-export function DefaultResponderSelect({ group, members }: { group: Group; members: Bot[] }) {
+export function DefaultResponderSelect({ group, members, compact = false }: { group: Group; members: Bot[]; compact?: boolean }) {
   const { state, dispatch } = useStore();
   const jevOn = jevRoomRoutingOn(state.config);
   const clefOn = clefRoomRoutingOn(state.config);
@@ -459,7 +459,7 @@ export function DefaultResponderSelect({ group, members }: { group: Group; membe
         aria-label={t("room.responder.aria")}
         value={value}
         onChange={(event) => change(event.target.value)}
-        className="h-8 max-w-[190px] appearance-none truncate rounded-full border border-hairline/40 bg-raised/60 py-1 pl-3 pr-7 text-[12.5px] font-medium text-ink outline-none hover:bg-raised focus:border-accent"
+        className={cn("h-8 appearance-none truncate rounded-full border border-hairline/40 bg-raised/60 py-1 pl-3 pr-7 text-[12.5px] font-medium text-ink outline-none hover:bg-raised focus:border-accent", compact ? "max-w-[104px]" : "max-w-[190px]")}
       >
         <optgroup label={t("room.responder.groupLead")}>
           {members.map((member) => (
@@ -1305,8 +1305,8 @@ export function GroupView({ group }: { group: Group }) {
             controls. Narrow, the header wraps like the 1:1 chat header: name
             line on top, controls underneath on the right. The room's controls
             do not fold to icons, so it wraps below 48rem rather than 30rem. */}
-        <div data-roomhead-row className={cn("flex items-center justify-between", compact ? "gap-2" : "@max-3xl/roomhead:flex-wrap @max-3xl/roomhead:gap-y-1")}>
-        <div data-roomhead-identity className={cn("flex min-w-0 items-center gap-2", !compact && "@max-3xl/roomhead:basis-full")} style={headerNoDragStyle}>
+        <div data-roomhead-row className={cn("flex items-center justify-between", compact ? "flex-wrap gap-x-2 gap-y-1" : "@max-3xl/roomhead:flex-wrap @max-3xl/roomhead:gap-y-1")}>
+        <div data-roomhead-identity className={cn("flex items-center gap-2", compact ? "shrink-0" : "min-w-0 @max-3xl/roomhead:basis-full")} style={headerNoDragStyle}>
           {!compact && <span className="truncate text-[15px] font-semibold text-ink">{group.name}</span>}
           {!setupPending && !group.dm && <GroupTaskPicker group={group} />}
         </div>
@@ -1340,7 +1340,7 @@ export function GroupView({ group }: { group: Group }) {
           {!compact && <GroupCallButton group={group} members={members} />}
           {!compact && <GroupUsageChip usage={group.usage} />}
           {!compact && !remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={() => setFolderOpen((open) => !open)} />}
-          {!remoteClient && !setupPending && !group.dm && <DefaultResponderSelect group={group} members={members} />}
+          {!remoteClient && !setupPending && !group.dm && <DefaultResponderSelect group={group} members={members} compact={compact} />}
           {group.dm || remoteClient ? (
             memberMauses
           ) : (
