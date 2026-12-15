@@ -269,7 +269,7 @@ export function journalSource(row: MemoryJournalRow): string | null {
   if (row.via === "capture") return row.threadTitle ? `noticed in chat “${row.threadTitle}”` : "noticed in a chat";
   if (row.threadTitle) return `from chat “${row.threadTitle}”`;
   if (row.actor === "bot") return "during a task";
-  if (row.via === "ui") return "in Settings";
+  if (row.via === "ui") return "in ASTER";
   if (row.via === "api") return "through the API";
   return null;
 }
