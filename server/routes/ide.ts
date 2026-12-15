@@ -4,7 +4,7 @@
 // module runs. Every path goes through server/ide/safe-path.ts.
 import { z } from "zod";
 
-import { IdeFileConflict, listFolder, makeFolder, readText, renamePath, writeText } from "../ide/fs.ts";
+import { IdeFileConflict, listFolder, makeFolder, readImage, readText, renamePath, writeText } from "../ide/fs.ts";
 import { gitStatus, headText } from "../ide/git.ts";
 import { IdePathError } from "../ide/safe-path.ts";
 import { listFiles, searchText } from "../ide/search.ts";
@@ -109,6 +109,16 @@ async function handleWorkspace(ctx: RouteContext, deps: IdeRouteDeps, workspace:
       return json(res, 200, await listFolder(root, url.searchParams.get("path") ?? ""));
     case "GET file":
       return json(res, 200, readText(root, url.searchParams.get("path") ?? ""));
+    case "GET image": {
+      const image = readImage(root, url.searchParams.get("path") ?? "");
+      res.writeHead(200, {
+        "content-type": image.type,
+        "content-length": image.content.length,
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+      return void res.end(image.content);
+    }
     case "PUT file": {
       const parsed = writeSchema.safeParse(await ctx.readBody(ctx.req, WRITE_BODY_LIMIT));
       if (!parsed.success) return json(res, 400, { error: "path, content and etag (or null to create) required" });

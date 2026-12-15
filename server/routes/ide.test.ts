@@ -95,6 +95,30 @@ describe("/api/ide through the route table", () => {
     expect((await call("GET", "/api/ideas")).body).toEqual({ from: "inline routes" });
   });
 
+  it("serves pictures for the preview and nothing else", async () => {
+    const { base, root, call } = await serve();
+    const id = (await call("POST", "/api/ide/workspaces", { root })).body.workspace.id as string;
+    const ws = `/api/ide/workspaces/${id}`;
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    writeFileSync(join(root, "src", "Shot.PNG"), png);
+    writeFileSync(join(root, "src", "icon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>");
+    writeFileSync(join(root, "..", "outside.png"), png);
+
+    expect((await call("GET", `${ws}/file?path=src/Shot.PNG`)).body).toMatchObject({ kind: "image", size: png.length, version: expect.any(String) });
+    const image = await fetch(`${base}${ws}/image?path=src/Shot.PNG`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Buffer.from(await image.arrayBuffer()).equals(png)).toBe(true);
+
+    // SVG is source text, never served as a document that could run scripts
+    expect((await call("GET", `${ws}/file?path=src/icon.svg`)).body.kind).toBe("text");
+    expect((await call("GET", `${ws}/image?path=src/icon.svg`)).status).toBe(400);
+    expect((await call("GET", `${ws}/image?path=src/main.ts`)).status).toBe(400);
+    expect((await call("GET", `${ws}/image?path=../outside.png`)).status).toBe(400);
+    expect((await call("GET", `${ws}/image?path=src/none.png`)).status).toBe(404);
+  });
+
   it("streams change hints for files saved in the workspace", async () => {
     const { base, root, call } = await serve();
     const id = (await call("POST", "/api/ide/workspaces", { root })).body.workspace.id as string;

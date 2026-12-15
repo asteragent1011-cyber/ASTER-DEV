@@ -4,12 +4,25 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, existsSync, type Dirent } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, extname } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { IdePathError, resolveInRoot } from "./safe-path.ts";
 
 export const MAX_READ_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+/** Pictures the editor previews. Not SVG: it is text (the editor opens it as
+ * source) and can carry scripts, so it is never served as an image. */
+const IMAGE_TYPES: Readonly<Record<string, string>> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".bmp": "image/bmp",
+  ".ico": "image/x-icon",
+};
 export const MAX_ENTRIES_PER_FOLDER = 2_000;
 /** Never listed: git's own store and Finder litter. */
 const HIDDEN = new Set([".git", ".DS_Store", "Thumbs.db"]);
@@ -100,17 +113,37 @@ export async function listFolder(root: string, rel: string): Promise<{ entries: 
 
 export type ReadResult =
   | { path: string; kind: "text"; content: string; etag: string; size: number }
+  | { path: string; kind: "image"; version: string; size: number }
   | { path: string; kind: "binary" | "tooLarge"; size: number };
+
+function imageType(rel: string): string | null {
+  return IMAGE_TYPES[extname(rel).toLowerCase()] ?? null;
+}
 
 export function readText(root: string, rel: string): ReadResult {
   const target = resolveInRoot(root, rel);
   if (!target.exists) throw new IdePathError(404, "no such file");
   const stat = statSync(target.abs);
   if (!stat.isFile()) throw new IdePathError(400, "not a file");
+  if (imageType(target.rel) && stat.size <= MAX_IMAGE_BYTES) {
+    return { path: target.rel, kind: "image", version: `${Math.floor(stat.mtimeMs)}-${stat.size}`, size: stat.size };
+  }
   if (stat.size > MAX_READ_BYTES) return { path: target.rel, kind: "tooLarge", size: stat.size };
   const content = readFileSync(target.abs);
   if (looksBinary(content)) return { path: target.rel, kind: "binary", size: stat.size };
   return { path: target.rel, kind: "text", content: content.toString("utf8"), etag: etagOf(content, stat.mtimeMs), size: stat.size };
+}
+
+/** The bytes of a picture for the editor's preview; refuses anything else. */
+export function readImage(root: string, rel: string): { type: string; content: Buffer } {
+  const target = resolveInRoot(root, rel);
+  const type = imageType(target.rel);
+  if (!type) throw new IdePathError(400, "not an image the editor can show");
+  if (!target.exists) throw new IdePathError(404, "no such file");
+  const stat = statSync(target.abs);
+  if (!stat.isFile()) throw new IdePathError(400, "not a file");
+  if (stat.size > MAX_IMAGE_BYTES) throw new IdePathError(400, "image is too large to preview");
+  return { type, content: readFileSync(target.abs) };
 }
 
 function currentText(abs: string): { etag: string; content: string } | null {
