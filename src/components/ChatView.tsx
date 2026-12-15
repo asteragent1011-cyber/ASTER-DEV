@@ -95,6 +95,8 @@ import { webhookMessageView } from "@/lib/webhook-message";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { A2uiCard } from "./a2ui/A2uiCard";
 import { splitA2uiActionText } from "../../shared/a2ui/action";
+import { splitEditorContext } from "../../shared/ide/editor-context";
+import { EditorContextChip } from "./ide/EditorContextChip";
 import { BOTTOM_FOLLOW_THRESHOLD, shouldResumeBottomFollow, useBottomFollowResize } from "@/lib/bottom-follow";
 import { useComposerDockPad } from "@/lib/composer-dock";
 import {
@@ -353,7 +355,10 @@ function Bubble({
   // A submitted interactive card travels as a user line with the protocol
   // action attached; the person reads only its sentence.
   const cardAction = message.role === "user" && !peer ? splitA2uiActionText(message.text ?? "") : null;
-  const text = peer ? peer.body : cardAction ? cardAction.visible : (message.text ?? "");
+  // A line sent from the ASTER IDE ends with its editor context; the reader
+  // sees a chip, the model the whole block.
+  const editorContext = user ? splitEditorContext(cardAction ? cardAction.visible : (message.text ?? "")) : null;
+  const text = peer ? peer.body : editorContext ? editorContext.visible : cardAction ? cardAction.visible : (message.text ?? "");
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
   const generatedPaths = attached.images;
   const linkedFiles = useMemo(
@@ -449,6 +454,7 @@ function Bubble({
           )}
           title={new Date(message.at).toLocaleString()}
         >
+          {editorContext?.context && <EditorContextChip context={editorContext.context} />}
           {replyTarget && (
             <div className="mb-2">
               <ReplyQuote

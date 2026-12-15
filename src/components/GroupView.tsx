@@ -61,6 +61,8 @@ import { liveActivityLabel } from "@/lib/live-activity";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { A2uiCard } from "./a2ui/A2uiCard";
 import { splitA2uiActionText } from "../../shared/a2ui/action";
+import { splitEditorContext } from "../../shared/ide/editor-context";
+import { EditorContextChip } from "./ide/EditorContextChip";
 import {
   TRANSCRIPT_WINDOW_SIZE,
   expandWindowStart,
@@ -237,8 +239,12 @@ export const Transcript = memo(function Transcript({
         }
         const m = item.message;
         const user = m.role === "user";
-        const cardAction = user && m.text ? splitA2uiActionText(m.text) : null;
-        const attachments = user && m.text ? splitTranscriptAttachments(cardAction?.visible ?? m.text) : null;
+        const rawCardAction = user && m.text ? splitA2uiActionText(m.text) : null;
+        // A line sent from the ASTER IDE ends with its editor context: a chip here.
+        const editorContext = user && m.text ? splitEditorContext(rawCardAction?.visible ?? m.text) : null;
+        const cardAction = rawCardAction && editorContext?.context ? { ...rawCardAction, visible: editorContext.visible } : rawCardAction;
+        const visibleUserText = editorContext?.context ? editorContext.visible : (cardAction?.visible ?? m.text);
+        const attachments = user && m.text ? splitTranscriptAttachments(visibleUserText ?? "") : null;
         const newCluster = !prev || prev.role !== m.role || prev.from?.botId !== m.from?.botId || Boolean(prev.comm) || newDay;
         const routineOwner = m.kind === "routine.run" ? memberOf(m.from?.botId) : undefined;
         const routineExecutionThreadId = m.routineRun?.executionThreadId;
@@ -342,7 +348,8 @@ export const Transcript = memo(function Transcript({
                   {user ? (
                     <>
                       {attachments && <AttachmentGallery images={attachments.images} files={attachments.files} message={{ threadId: group.threadId, messageId: m.id }} eager={m.id === newestMessageId || m.id === newestUserMessageId} className={!attachments.display ? "mb-0" : undefined} />}
-                      <ThreadRefText text={attachments?.display ?? cardAction?.visible ?? m.text ?? ""} peers={members} everyone={!group.dm} />
+                      {editorContext?.context && <EditorContextChip context={editorContext.context} />}
+                      <ThreadRefText text={attachments?.display ?? visibleUserText ?? ""} peers={members} everyone={!group.dm} />
                       {cardAction?.action && <div className="mt-1 text-[11px] text-ink-secondary">{t("a2ui.fromCard")}</div>}
                       {m.via === "api" && (
                         <div className="mt-1 text-[11px] text-ink-secondary">Sent through the API, not typed here</div>
