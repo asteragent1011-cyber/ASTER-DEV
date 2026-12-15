@@ -169,9 +169,14 @@ export const EditorArea = memo(function EditorArea({
   onCompareDisk: (path: string) => void;
 }) {
   const active = tabs.find((tab) => tab.key === activeKey) ?? null;
+  const tabList = useRef<HTMLDivElement>(null);
+  // a file opened from the explorer lands past the edge when many are open
+  useEffect(() => {
+    tabList.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeKey]);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div role="tablist" aria-label="Open editors" className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b border-hairline/60 bg-app">
+      <div ref={tabList} role="tablist" aria-label="Open editors" className="flex h-9 shrink-0 items-stretch overflow-x-auto [&::-webkit-scrollbar]:h-[3px]! border-b border-hairline/60 bg-app">
         {tabs.map((tab) => (
           <div
             key={tab.key}
