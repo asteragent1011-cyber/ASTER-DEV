@@ -128,6 +128,7 @@ export const EditorArea = memo(function EditorArea({
   reveal,
   askLabel,
   hasSelection,
+  displayPath,
   onActivate,
   onClose,
   onAsk,
@@ -143,6 +144,8 @@ export const EditorArea = memo(function EditorArea({
   reveal: RevealRequest | null;
   askLabel: string | null;
   hasSelection: boolean;
+  /** A path as people read it: a bot's memory carries the bot's name. */
+  displayPath: (path: string) => string;
   onActivate: (key: string) => void;
   onClose: (key: string) => void;
   onAsk: () => void;
@@ -172,13 +175,13 @@ export const EditorArea = memo(function EditorArea({
               "group flex max-w-[220px] shrink-0 cursor-pointer items-center gap-1.5 border-r border-hairline/40 px-3 text-[12.5px]",
               tab.key === activeKey ? "bg-card text-ink" : "text-ink-secondary hover:bg-raised/40",
             )}
-            title={tab.path}
+            title={displayPath(tab.path)}
           >
             {tab.kind === "diff" && <GitCompare size={12} className="shrink-0 text-sky-400" />}
             <span className={cn("truncate", tab.disk && "text-amber-400")}>{tab.path.slice(tab.path.lastIndexOf("/") + 1)}{tab.diff ? ` (${tab.diff.title})` : ""}</span>
             <button
               type="button"
-              aria-label={`Close ${tab.path}`}
+              aria-label={`Close ${displayPath(tab.path)}`}
               onClick={(event) => { event.stopPropagation(); onClose(tab.key); }}
               className="relative flex size-4 shrink-0 items-center justify-center rounded hover:bg-raised"
             >
@@ -194,7 +197,7 @@ export const EditorArea = memo(function EditorArea({
       </div>
       {active && (
         <nav aria-label="Breadcrumbs" className="flex h-6 shrink-0 items-center gap-0.5 overflow-hidden bg-card px-3 text-[11.5px] text-ink-tertiary">
-          {active.path.split("/").map((part, index, parts) => (
+          {displayPath(active.path).split("/").map((part, index, parts) => (
             <span key={index} className="flex items-center gap-0.5">
               {index > 0 && <ChevronRight size={11} />}
               <span className={index === parts.length - 1 ? "text-ink-secondary" : undefined}>{part}</span>

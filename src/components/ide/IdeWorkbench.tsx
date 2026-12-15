@@ -13,6 +13,7 @@ import { ideApi, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/l
 import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, parentOf, shortcutLabel } from "@/lib/ide/workbench";
 import { announceOpenRoot, useCheckpointRequests, type CheckpointRequest } from "@/lib/ide/open-workspace";
 import { timelineRevision } from "@/lib/ide/timeline";
+import { isProjectPath, parseMemoryDocPath } from "@/lib/ide/documents";
 import { relativeTime } from "@/lib/memory";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import type { TimelineEntry } from "../../../shared/ide/checkpoints";
@@ -213,7 +214,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   useEffect(() => { localStorage.setItem(LAYOUT, JSON.stringify(layout)); }, [layout]);
 
   const documents = useDocuments({ monaco, workspaceId: id, initialPaths: workspace.openTabs ?? [], onError: showError });
-  const { tabs, active, activeKey, openFile, openDiff, save, saveAllClean, syncWithDisk } = documents;
+  const { tabs, active, activeKey, openFile, openDiff, save, saveAllClean, syncWithDisk, syncMemory } = documents;
 
   // A folded side panel opens over the editor from its activity icon, and
   // folds again once a file opens or the editor is clicked.
@@ -274,20 +275,22 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const targetName = bot?.name ?? group?.name ?? null;
   const askLabel = bot ? `Ask ${bot.name}` : group ? `Send to ${group.name}` : "Ask ASTER";
   const activePath = active?.path;
+  // what the assistant is told is open: files of the folder only
+  const contextPath = activePath && isProjectPath(activePath) ? activePath : undefined;
   const language = active?.model?.getLanguageId();
 
   const snapshot = useCallback((extra: { selection?: { path: string; startLine: number; endLine: number; text: string }; terminal?: string } = {}) => {
     return captureEditorContext({
       root,
       name: workspace.name,
-      ...(activePath ? { activeFile: activePath } : {}),
-      ...(cursor && activePath ? { cursor } : {}),
-      openTabs: tabs.filter((tab) => tab.kind === "file").map((tab) => tab.path),
+      ...(contextPath ? { activeFile: contextPath } : {}),
+      ...(cursor && contextPath ? { cursor } : {}),
+      openTabs: tabs.filter((tab) => tab.kind === "file" && isProjectPath(tab.path)).map((tab) => tab.path),
       memoryFiles,
       ...(extra.selection ? { selection: { ...extra.selection, ...(language ? { language } : {}) } } : {}),
       ...(extra.terminal ? { terminal: extra.terminal } : {}),
     });
-  }, [root, workspace.name, activePath, cursor, memoryFiles, tabs, language]);
+  }, [root, workspace.name, contextPath, cursor, memoryFiles, tabs, language]);
 
   // The assistant pane's own composer: every send carries the editor's
   // state (and saves clean edits first, so the turn's checkpoint and the
@@ -295,10 +298,10 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const composerBridge = useMemo<IdeComposerBridge>(() => ({
     capture() {
       void saveAllClean();
-      const selection = selectionRef.current && activePath ? { path: activePath, ...selectionRef.current } : undefined;
+      const selection = selectionRef.current && contextPath ? { path: contextPath, ...selectionRef.current } : undefined;
       return snapshot(selection ? { selection } : {});
     },
-  }), [saveAllClean, snapshot, activePath]);
+  }), [saveAllClean, snapshot, contextPath]);
 
   const bind = useCallback(async (kind: "bot" | "room", targetId: string) => {
     try {
@@ -331,9 +334,9 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
 
   const askAboutSelection = () => {
     const selection = selectionRef.current;
-    if (!selection || !activePath) return;
+    if (!selection || !contextPath) return;
     if (!targetName) return needAssistant();
-    setAsk({ kind: "selection", label: `${activePath}:${selection.startLine}-${selection.endLine}`, defaultText: "", targetName, selection: { path: activePath, ...selection } });
+    setAsk({ kind: "selection", label: `${contextPath}:${selection.startLine}-${selection.endLine}`, defaultText: "", targetName, selection: { path: contextPath, ...selection } });
   };
 
   const sendTerminal = (text: string) => {
@@ -354,11 +357,24 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     setCheckpointFocus(request);
   });
 
-  const openBotMemory = bot ? () => dispatch({ type: "toggleSettings", open: true, section: "memory", botId: bot.id }) : undefined;
+  const revision = timelineRevision(Boolean(bot?.busy ?? group?.busyBotId), bot?.messages ?? group?.messages ?? []);
+  const members = bot ? [bot] : (group?.memberIds ?? []).flatMap((memberId) => state.bots.find((candidate) => candidate.id === memberId) ?? []);
+  // a bot writes to its memory during its turns: open pages follow
+  useEffect(() => { void syncMemory(); }, [revision, syncMemory]);
+  const bots = state.bots;
+  const displayPath = useCallback((path: string) => {
+    const memory = parseMemoryDocPath(path);
+    return memory ? `${bots.find((candidate) => candidate.id === memory.botId)?.name ?? "Removed blob"}'s memory/${memory.path.replace(/^memory\//, "")}` : path;
+  }, [bots]);
 
   // saving a merge means "this replaces the version on the left"
   const merging = active?.diff?.editable === true;
-  const saveActive = useCallback(() => { if (activePath) void save(activePath, { overwrite: merging }); }, [activePath, save, merging]);
+  const [memorySaves, setMemorySaves] = useState(0);
+  const saveActive = useCallback(async () => {
+    if (!activePath) return;
+    const saved = await save(activePath, { overwrite: merging });
+    if (saved && !isProjectPath(activePath)) setMemorySaves((count) => count + 1);
+  }, [activePath, save, merging]);
 
   // ── keyboard ───────────────────────────────────────────────────────
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
@@ -370,7 +386,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     if (key === "p" && !event.shiftKey) { event.preventDefault(); openQuick(); }
     else if (key === "f" && event.shiftKey) { event.preventDefault(); setSideOpen(true); setPanel("search"); setSearchFocus((n) => n + 1); }
     else if (key === "b" && !event.shiftKey) { event.preventDefault(); setSideOpen((open) => !open); }
-    else if (key === "s" && activePath && (active?.kind === "file" || merging)) { event.preventDefault(); saveActive(); }
+    else if (key === "s" && activePath && (active?.kind === "file" || merging)) { event.preventDefault(); void saveActive(); }
   };
   useEffect(() => { keyHandler.current = onKey; });
   useEffect(() => {
@@ -380,7 +396,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   }, []);
 
   const callbacks = useMemo<EditorCallbacks>(() => ({
-    onSave: saveActive,
+    onSave: () => void saveActive(),
     onQuickOpen: openQuick,
     onCursor: setCursor,
     onSelection: (selection) => {
@@ -412,7 +428,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     { id: "search", label: `Search (${shortcutLabel("F", { shift: true })})`, icon: <Search size={20} /> },
     { id: "scm", label: "Source control", icon: <GitBranch size={20} />, badge: git?.files.length || undefined },
     { id: "checkpoints", label: "Checkpoints", icon: <History size={20} /> },
-    { id: "memory", label: "Project memory", icon: <Brain size={20} /> },
+    { id: "memory", label: "Memory", icon: <Brain size={20} /> },
   ];
 
   return (
@@ -485,14 +501,23 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
                 {panel === "checkpoints" && (
                   <CheckpointsPanel
                     workspace={workspace}
-                    revision={timelineRevision(Boolean(bot?.busy ?? group?.busyBotId), bot?.messages ?? group?.messages ?? [])}
+                    revision={revision}
                     focus={checkpointFocus}
                     onOpenDiff={openCheckpointDiff}
                     onError={showError}
                   />
                 )}
                 {panel === "memory" && (
-                  <MemoryPanel workspaceId={id} present={memoryFiles} botName={bot?.name} onOpen={(path) => void openFile(path)} onOpenBotMemory={openBotMemory} onCreated={() => void checkMemoryFiles()} onError={showError} />
+                  <MemoryPanel
+                    workspaceId={id}
+                    present={memoryFiles}
+                    bots={members}
+                    revision={`${revision}:${memorySaves}`}
+                    onOpen={(path) => void openFile(path)}
+                    onProjectFilesChanged={() => void checkMemoryFiles()}
+                    onReverted={(path) => void syncWithDisk({ paths: [path] })}
+                    onError={showError}
+                  />
                 )}
               </aside>
               {fit.side === "dock" && <div role="separator" aria-orientation="vertical" onPointerDown={drag("side")} className="w-1 shrink-0 cursor-col-resize bg-hairline/30 hover:bg-accent/50" />}
@@ -509,7 +534,8 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
                 callbacks={callbacks}
                 reveal={documents.reveal}
                 askLabel={askLabel}
-                hasSelection={hasSelection}
+                hasSelection={hasSelection && contextPath !== undefined}
+                displayPath={displayPath}
                 onActivate={documents.setActiveKey}
                 onClose={documents.closeTab}
                 onAsk={askAboutSelection}
