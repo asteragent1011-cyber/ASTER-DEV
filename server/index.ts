@@ -2460,6 +2460,20 @@ function claimTurnResource(owner: TurnOwner, resource: string): boolean {
   return true;
 }
 
+/** Whether a room member is working in this folder. Room turns share the
+ * room's desk without claiming it, so the claims above cannot tell. */
+function roomWorkingIn(folder: string): boolean {
+  return store.groups.some((group) => {
+    const cwd = group.pinnedCwd ?? group.cwd;
+    if (!group.busyBotId || !cwd) return false;
+    try {
+      return workspaceResource(cwd) === folder;
+    } catch {
+      return false; // the room's folder is gone
+    }
+  });
+}
+
 /** Start the waiting bot's cloud seat (#1655). True once handled — started
  * or terminally failed — so the wait never retries every poll; false when
  * another turn of this bot owns the Box lifecycle and a later poll may
@@ -5925,6 +5939,9 @@ bus.subscribe((event: RuntimeEvent) => {
 // and the checkpoint taken at dispatch (hash + folder) so settle can diff.
 const turnStartedAt = new Map<string, number>();
 const turnCheckpoints = new Map<string, { cwd: string; hash: string }>();
+/** A room turn's digest while it still compares the folder, so the next
+ * member's edits are not counted as the previous member's. */
+const settlingRoomDigests = new Map<string, Promise<void>>();
 // The turn a thread is in, from the last event that named one. Not every
 // driver stamps every item with a turnId (ACP fakes, some ACP agents), and
 // a digest can only count activity it can attribute — so an unstamped tool
@@ -6035,6 +6052,7 @@ async function scheduleTurnDigest(input: {
       activities,
       memory,
       reply: input.reply,
+      ...(checkpoint ? { checkpoint: { root: checkpoint.cwd, hash: checkpoint.hash } } : {}),
       ...(input.usage ? { usage: input.usage } : {}),
       hookCoverage: coverageForDriver(input.driverKind, toolEvidence(activities, input.turnId), activities.some(m => m.kind === "activity" && m.turnId === input.turnId && m.tool?.itemId)),
     });
@@ -6211,6 +6229,9 @@ const computerProviderConfigTransitions = new Set<RemoteComputerProvider>();
 // A restore mutates and cleans a project work tree. Claim the bot across the
 // entire async Git operation so a turn cannot start in that folder midway.
 const checkpointRestoreLeases = new Set<string>();
+/** Folders open in the ASTER IDE. Their checkpoints keep a history, and room
+ * turns there are checkpointed too: the IDE lists and restores both. */
+const ideWorkspaces = new IdeWorkspaces(DATA_DIR);
 const LOCAL_VM_IDLE_MS = 8 * 60 * 60_000;
 /** How long a turn waits for Cua Driver after starting the container itself.
  * A cold XFCE desktop needs some seconds; past this the turn reports the
@@ -7690,14 +7711,17 @@ bus.subscribe((event: RuntimeEvent) => {
           if (current) broadcast({ kind: "group", group: publicGroupState(current) });
         }).catch(() => {});
         if (completedTurnId) {
-          void scheduleTurnDigest({
+          const digestSettled = scheduleTurnDigest({
             botId: speaker.botId, botName: speaker.name,
             threadId: event.threadId, turnId: completedTurnId,
             driverKind: selection && registry.get(selection.instanceId)?.driverKind,
             reply, from: speaker,
             isCurrent: () => store.groupByThread(event.threadId)?.id === group.id,
             usage: { input: tokens?.input ?? 0, output: tokens?.output ?? 0, costUsd: event.cost ?? null },
+          }).finally(() => {
+            if (settlingRoomDigests.get(event.threadId) === digestSettled) settlingRoomDigests.delete(event.threadId);
           });
+          settlingRoomDigests.set(event.threadId, digestSettled);
         }
         liveTurnByThread.delete(event.threadId);
       }
@@ -9720,7 +9744,7 @@ async function startTurn(
       // snapshot() absorbs failures, so checkpointing may delay but never fail
       // a turn.
       if (checkpointCwd) {
-        const before = await checkpoints.snapshot(bot.id, checkpointCwd, `turn ${threadId.slice(0, 8)}`);
+        const before = await checkpoints.snapshot(bot.id, checkpointCwd, `turn ${threadId.slice(0, 8)}`, undefined, { history: ideWorkspaces.hasRoot(checkpointCwd) });
         if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
           throw new DirectTurnSetupCancelled("turn stopped during checkpoint");
         }
@@ -12053,6 +12077,12 @@ async function runGroupMemberTurn(
   // connector-failed first responder must not silently consume /learn for the
   // next eligible room member.
   if (skillAuthoring) skillAuthoringClaim.claimed = true;
+  turnCheckpoints.delete(threadId);
+  if (cwd && cwd !== workspace && ideWorkspaces.hasRoot(cwd)) {
+    await settlingRoomDigests.get(threadId);
+    const before = await checkpoints.snapshot(bot.id, cwd, `turn ${threadId.slice(0, 8)}`, undefined, { history: true });
+    if (before) turnCheckpoints.set(threadId, { cwd, hash: before });
+  }
   // A stopped room handshake may not have revealed its provider turn id yet.
   // Do not launch a replacement into that ambiguous window; once the old id
   // is known it is retired and this bounded gate clears immediately.
@@ -14641,7 +14671,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstal
 // one-thread-per-folder lock and approvals all apply unchanged.
 const ideWatchers = new WorkspaceWatchers();
 ROUTES.push(createIdeRoutes({
-  workspaces: new IdeWorkspaces(DATA_DIR),
+  workspaces: ideWorkspaces,
   watchers: ideWatchers,
   bindBot: (botId, root, title) => {
     const bot = store.bot(botId);
@@ -20670,12 +20700,24 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if (checkpointRestoreLeases.has(bot.id)) {
         return json(res, 409, { error: "this bot's project files are already being restored" });
       }
+      // Another bot's turn, or a room's, may be writing in the same folder.
+      const restoreOwner = { threadId: `restore:${bot.id}`, generation: randomUUID() };
+      let folder: string;
+      try {
+        folder = workspaceResource(parsed.data.cwd);
+      } catch {
+        return json(res, 400, { error: "the working folder does not exist" });
+      }
+      if (roomWorkingIn(folder) || !turnResources.claim(folder, restoreOwner)) {
+        return json(res, 409, { error: "someone is working in this folder — wait for that turn or stop it before restoring files" });
+      }
       checkpointRestoreLeases.add(bot.id);
       let result: checkpoints.RestoreResult;
       try {
         result = await checkpoints.restore(bot.id, parsed.data.cwd, parsed.data.hash);
       } finally {
         checkpointRestoreLeases.delete(bot.id);
+        turnResources.release(restoreOwner);
       }
       if (!result.ok) return json(res, 400, { error: result.error });
       return json(res, 200, { ok: true });

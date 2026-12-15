@@ -90,6 +90,16 @@ export class IdeWorkspaces {
     return this.items.find((item) => item.id === id);
   }
 
+  /** Whether this folder, however it is spelled, is one of them. */
+  hasRoot(path: string): boolean {
+    try {
+      const real = realpathSync.native(path);
+      return this.items.some((item) => item.root === real);
+    } catch {
+      return false;
+    }
+  }
+
   /** Open (or reopen) a folder. The same folder is one workspace. */
   open(root: string, now = Date.now()): IdeWorkspace {
     const problem = workspaceRootProblem(root, this.dataDir);
