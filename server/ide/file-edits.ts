@@ -1,6 +1,7 @@
 // The file changes inside an engine's approval request. Each engine says
-// them its own way; what comes out is shared/ide/file-edits.ts. Anything
-// not understood is left out: the approval card still shows the request.
+// them its own way; what comes out is shared/ide/file-edits.ts. A named
+// file whose change is not understood is kept as "unknown", so a preview
+// never looks complete when it is not.
 import { isAbsolute, join } from "node:path";
 
 import type { FileChange, ProposedFileEdit, TextReplacement } from "../../shared/ide/file-edits.ts";
@@ -17,7 +18,7 @@ const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []
 
 function sizeOf(change: FileChange): number {
   if (change.kind === "write") return change.content.length;
-  if (change.kind === "delete") return 0;
+  if (change.kind !== "edit") return 0;
   return change.edits.reduce((total, edit) => total + edit.oldText.length + edit.newText.length, 0);
 }
 
@@ -95,9 +96,10 @@ export function patchReplacements(diff: string): TextReplacement[] | null {
   return edits.length ? edits : null;
 }
 
-function patchChange(diff: unknown): FileChange | null {
-  const edits = typeof diff === "string" ? patchReplacements(diff) : null;
-  return edits && { kind: "edit", edits };
+/** An update, which may also move the file: that has no preview. */
+function patchChange(diff: unknown, movedTo: unknown): FileChange {
+  const edits = typeof diff === "string" && !movedTo ? patchReplacements(diff) : null;
+  return edits ? { kind: "edit", edits } : { kind: "unknown" };
 }
 
 /** Codex's file change item: the diff of an added file is its content. */
@@ -107,8 +109,8 @@ export function codexFileEdits(changes: unknown, cwd?: string): ProposedFileEdit
     if (typeof path !== "string" || !path) return null;
     const type = typeof kind === "string" ? kind : fieldsOf(kind).type;
     if (type === "delete") return { path, change: { kind: "delete" } };
-    const change = type === "add" && typeof diff === "string" ? { kind: "write" as const, content: diff } : patchChange(diff);
-    return change && { path, change };
+    const change = type === "add" && typeof diff === "string" ? { kind: "write" as const, content: diff } : patchChange(diff, fieldsOf(kind).move_path);
+    return { path, change };
   }), cwd);
 }
 
@@ -118,8 +120,8 @@ export function codexPatchEdits(fileChanges: unknown, cwd?: string): ProposedFil
     const { add, delete: removed, update } = fieldsOf(value);
     if (removed) return { path, change: { kind: "delete" } };
     const content = fieldsOf(add).content;
-    const change = typeof content === "string" ? { kind: "write" as const, content } : patchChange(fieldsOf(update).unified_diff);
-    return change && { path, change };
+    const { unified_diff: diff, move_path: movedTo } = fieldsOf(update);
+    return { path, change: typeof content === "string" ? { kind: "write" as const, content } : patchChange(diff, movedTo) };
   }), cwd);
 }
 

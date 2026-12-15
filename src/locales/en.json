@@ -145,7 +145,7 @@
   "approval.diff.aria": "Proposed change to {path}",
   "approval.diff.newFile": "new file",
   "approval.diff.deleted": "will be deleted",
-  "approval.diff.unavailable": "The change could not be matched to the file as it is now, so there is no preview.",
+  "approval.diff.unavailable": "This file changes too, but the change cannot be previewed. Check the request itself.",
   "approval.diff.notText": "This file is not text, or is too large to preview.",
   "approval.diff.more": "More changed files in this folder: {count}",
   "approval.diff.outside": "Changed files outside the folder open in the IDE: {count}",

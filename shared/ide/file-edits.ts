@@ -15,7 +15,9 @@ export interface TextReplacement {
 export type FileChange =
   | { kind: "write"; content: string }
   | { kind: "edit"; edits: TextReplacement[] }
-  | { kind: "delete" };
+  | { kind: "delete" }
+  /** The engine changes this file in a way a preview cannot show. */
+  | { kind: "unknown" };
 
 export interface ProposedFileEdit {
   /** Absolute from the engine; relative to the workspace once served. */
@@ -59,6 +61,7 @@ export function applyFileChange(current: string | null, change: FileChange): { b
   switch (change.kind) {
     case "write": return { before, after: lf(change.content) };
     case "delete": return { before, after: "" };
+    case "unknown": return null;
     case "edit": {
       let after: string | null = before;
       for (const edit of change.edits) {

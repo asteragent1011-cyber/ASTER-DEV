@@ -5478,8 +5478,8 @@ const toolMessageByItem = new Map<string, string>(); // threadId:itemId -> messa
 const askMessageByRequest = new Map<string, string>(); // threadId:requestId -> messageId
 // Only native, live permission metadata can become a remembered grant. Never
 // rebuild executable authority from an imported transcript or display summary.
-const proposedEdits = new ProposedEdits();
 const pendingCommandRules = new Map<string, { botId: string; candidate: CommandAllowlistCandidate }>();
+const proposedEdits = new ProposedEdits();
 
 function commandRememberRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null {
   if (!canManageCommandAllowlist(auth)) return "Only the workspace owner or an admin can save bot-wide command permissions.";

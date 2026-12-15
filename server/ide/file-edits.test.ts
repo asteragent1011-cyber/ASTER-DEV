@@ -59,6 +59,15 @@ describe("file edits in an approval request", () => {
       .toEqual([{ path: FILE, change: { kind: "edit", edits } }, { path: join(CWD, "new.ts"), change: { kind: "write", content: "n" } }]);
   });
 
+  it("keeps a file whose change it cannot show, instead of hiding it", () => {
+    const unknown = { path: FILE, change: { kind: "unknown" } };
+    const diff = "@@ -1 +1 @@\n-a\n+b\n";
+    expect(codexFileEdits([{ path: FILE, kind: { type: "update" }, diff: "binary" }], CWD)).toEqual([unknown]);
+    expect(codexFileEdits([{ path: FILE, kind: { type: "update", move_path: "/elsewhere" }, diff }], CWD)).toEqual([unknown]);
+    expect(codexPatchEdits({ [FILE]: { update: { unified_diff: diff, move_path: "/elsewhere" } } }, CWD)).toEqual([unknown]);
+    expect(applyFileChange("a\n", { kind: "unknown" })).toBeNull();
+  });
+
   it("ignores what follows the last hunk and refuses a cut one", () => {
     expect(patchReplacements("@@ -1 +1 @@\n-a\n+b\n\nMoved to: c.ts")).toEqual([{ oldText: "a\n", newText: "b\n", line: 1 }]);
     expect(patchReplacements("@@ -1,3 +1,3 @@\n-a\n+b")).toBeNull();
