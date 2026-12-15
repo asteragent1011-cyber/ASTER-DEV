@@ -373,6 +373,15 @@ const __APP_VERSION__: string;
       };
       /** Native folder picker; resolves null when the user cancels. */
       pickFolder?(current?: string): Promise<string | null>;
+      /** ASTER IDE terminals, hosted in the desktop's main process. */
+      ide?: {
+        ptyCreate(input: { workspaceId: string; cols?: number; rows?: number }): Promise<{ id: string; mode: "pty" | "pipe"; shell: string }>;
+        ptyWrite(id: string, data: string): void;
+        ptyResize(id: string, cols: number, rows: number): void;
+        ptyKill(id: string): void;
+        onPtyData(cb: (id: string, data: string) => void): () => void;
+        onPtyExit(cb: (id: string, code: number | null) => void): () => void;
+      };
       /** Writes the redacted diagnostics report to a user-chosen file;
        * resolves the path, or null when cancelled. */
       exportDiagnostics?(): Promise<string | null>;

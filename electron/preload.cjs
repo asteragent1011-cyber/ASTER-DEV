@@ -253,6 +253,24 @@ const bridge = {
   },
   /** Native folder picker for a bot's working folder; null when cancelled. */
   pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),
+  // ASTER IDE terminals (electron/ide-pty.mjs). Local page only: never in
+  // REMOTE_SAFE, and main refuses these channels from any other origin.
+  ide: {
+    ptyCreate: (input) => ipcRenderer.invoke("ide-pty:create", input),
+    ptyWrite: (id, data) => ipcRenderer.send("ide-pty:write", id, data),
+    ptyResize: (id, cols, rows) => ipcRenderer.send("ide-pty:resize", id, cols, rows),
+    ptyKill: (id) => ipcRenderer.send("ide-pty:kill", id),
+    onPtyData: (cb) => {
+      const listener = (_event, id, data) => cb(id, data);
+      ipcRenderer.on("ide-pty:data", listener);
+      return () => ipcRenderer.removeListener("ide-pty:data", listener);
+    },
+    onPtyExit: (cb) => {
+      const listener = (_event, id, code) => cb(id, code);
+      ipcRenderer.on("ide-pty:exit", listener);
+      return () => ipcRenderer.removeListener("ide-pty:exit", listener);
+    },
+  },
   /** Writes the redacted diagnostics report to a user-chosen file; resolves
    * the path, or null when the save dialog was cancelled. */
   exportDiagnostics: () => ipcRenderer.invoke("desktop:export-diagnostics"),

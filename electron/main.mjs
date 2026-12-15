@@ -10,6 +10,7 @@ import { createAndroidDeviceController } from "./android-device.mjs";
 import { finishSpeech, startSpeech, stopSpeech } from "./speech.mjs";
 import { dictationStatus, downloadParakeetModel, onDictationStatus, stopModelDownload, updateDictationSettings } from "./dictation.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
+import { createIdePtyHost } from "./ide-pty.mjs";
 import { pasteMenuItem } from "./paste-menu-item.mjs";
 import { attachUpdaterWindow, startUpdater, registerUpdaterIpc } from "./updater.mjs";
 import {
@@ -2677,6 +2678,53 @@ ipcMain.handle("desktop:pick-folder", localOnly("desktop:pick-folder", async (ev
   return result.canceled ? null : (result.filePaths[0] ?? null);
 }));
 
+// ── ASTER IDE terminals ──────────────────────────────────────────────
+// Hosted here, not in the server: node-pty's N-API prebuild loads in
+// Electron directly, so packaged builds need no second native ABI. A
+// terminal only opens in a folder the server lists as an IDE workspace
+// (asked with the desktop's own capability), belongs to the window that
+// opened it, and is killed with that window, a profile switch, or quit.
+const idePty = createIdePtyHost();
+const idePtyOwners = new Set();
+
+async function ideWorkspaceRoot(workspaceId) {
+  if (typeof workspaceId !== "string" || !/^[\w-]{1,80}$/.test(workspaceId)) throw new Error("That workspace is not valid");
+  const response = await fetch(`http://127.0.0.1:${SERVER_PORT}/api/ide/workspaces/${workspaceId}`, {
+    redirect: "error", credentials: "omit", signal: AbortSignal.timeout(5_000),
+    headers: { [DESKTOP_MUTATION_HEADER]: desktopMutationToken },
+  });
+  if (!response.ok) throw new Error("That workspace is no longer open");
+  const body = await response.json();
+  if (typeof body?.workspace?.root !== "string") throw new Error("That workspace is no longer open");
+  return body.workspace.root;
+}
+
+ipcMain.handle("ide-pty:create", localOnly("ide-pty:create", async (event, input) => {
+  const sender = event.sender;
+  const cwd = await ideWorkspaceRoot(input?.workspaceId);
+  if (!idePtyOwners.has(sender.id)) {
+    idePtyOwners.add(sender.id);
+    const ownerId = sender.id;
+    sender.once("destroyed", () => { idePtyOwners.delete(ownerId); idePty.killOwner(ownerId); });
+  }
+  // Output is batched on a timer, so it always arrives after `id` is set.
+  let id = "";
+  const session = idePty.create({
+    owner: sender.id,
+    cwd,
+    cols: input?.cols,
+    rows: input?.rows,
+    onData: (data) => { if (!sender.isDestroyed()) sender.send("ide-pty:data", id, data); },
+    onExit: (code) => { if (!sender.isDestroyed()) sender.send("ide-pty:exit", id, code); },
+  });
+  id = session.id;
+  return session;
+}));
+ipcMain.on("ide-pty:write", localOnlySync("ide-pty:write", (event, id, data) => { idePty.write(event.sender.id, id, data); }));
+ipcMain.on("ide-pty:resize", localOnlySync("ide-pty:resize", (event, id, cols, rows) => { idePty.resize(event.sender.id, id, cols, rows); }));
+ipcMain.on("ide-pty:kill", localOnlySync("ide-pty:kill", (event, id) => { idePty.kill(event.sender.id, id); }));
+app.on("will-quit", () => idePty.killAll());
+
 // One-click bug-report bundle. Secrets are never read; the report is
 // redacted again on the way out (diagnostics.mjs). null means the user
 // cancelled the save dialog.
@@ -3638,6 +3686,8 @@ const profileSwitcher = createProfileSwitcher({
     // A phone paired to this profile must not reach the next one, and the
     // shared browser viewer must not keep this profile's pages or sign-ins.
     await stopDesktopCompanion({ remember: false }).catch(() => {});
+    // The outgoing profile's IDE terminals run in its project folders.
+    idePty.killAll();
     if (desktopViewerWindow && !desktopViewerWindow.isDestroyed()) desktopViewerWindow.destroy();
     await session.fromPartition("openmausbot-desktop-viewer").clearStorageData().catch(() => {});
     outgoingProfileWindows = BrowserWindow.getAllWindows()
