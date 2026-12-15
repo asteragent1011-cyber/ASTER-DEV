@@ -56,6 +56,7 @@ import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { browserSpeechRecognitionAvailable } from "@/lib/voice-mode";
 import { composerDictation, useComposerDictation, withDictation, type DictationErrorCode } from "@/lib/composer-dictation";
 import { ReplyQuote } from "./ReplyQuote";
+import { useIdeComposer } from "./ide/IdeComposerContext";
 import { useThreadRefs } from "./ThreadRefs";
 import {
   QueuedComposerMessages,
@@ -128,6 +129,8 @@ export function Composer({
   const bot = profile ? currentTaskBot(profile) : undefined;
   const locked = setupLocked || Boolean(bot?.awaitingThreadSnapshot);
   const { state, dispatch } = useStore();
+  // Inside the ASTER IDE, each send carries what the editor shows.
+  const ideComposer = useIdeComposer();
   const ownerOrAdmin = useOwnerOrAdmin();
   const { threads, currentBotId } = useThreadRefs();
   const { capabilities } = useDesktopCapabilities();
@@ -609,11 +612,13 @@ export function Composer({
       threadId,
       channelMode: group ? effectiveChannelMode : undefined,
     };
+    const ide = ideComposer?.capture();
     if (group) {
       dispatch({
         type: "sendGroup",
         groupId: group.id,
         text: body,
+        ...(ide ? { ide } : {}),
         sendId: sentDraft.sendId,
         replyToId: replyTo?.id,
         threadId,
@@ -626,6 +631,7 @@ export function Composer({
         type: "send",
         botId: bot.id,
         text: body,
+        ...(ide ? { ide } : {}),
         sendId: sentDraft.sendId,
         replyToId: replyTo?.id,
         threadId,

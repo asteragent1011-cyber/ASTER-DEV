@@ -16,6 +16,7 @@ import {
 } from "react";
 import type { BotVisibility, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, ServerFrame, GroupThreadUsage, SteerQueueReason } from "../../shared/wire";
 import type { TurnDigest } from "../../shared/digest";
+import type { EditorContext } from "../../shared/ide/editor-context";
 import type { ModelVariantOption, RuntimeEvent } from "../../shared/runtime-events";
 import type { MausColor, MausMotion } from "@/lib/mascot";
 import type { BotAvatarCrop } from "../../shared/bot-avatar";
@@ -921,7 +922,7 @@ export interface AppState {
   config: ConfigStatus | null;
   /** selected chat — a bot id OR a group id */
   selectedId: string;
-  activeView: "chat" | "team-map" | "routines";
+  activeView: "chat" | "team-map" | "routines" | "ide";
   routines: Routine[];
   routineRuns: RoutineRun[];
   routinesLoadState: "loading" | "ready" | "error";
@@ -1088,6 +1089,7 @@ export type Action =
   | { type: "botQueues"; queues: AppState["pendingQueued"] }
   | { type: "sections"; sections: string[] }
   | { type: "sectionDeleted"; section: string; sections: string[] }
+  | { type: "showIde" }
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
   | { type: "showTeamMap" }
   | { type: "showChat" }
@@ -1118,6 +1120,8 @@ export type Action =
       replyToId?: string;
       threadId?: string;
       mode?: "chat" | "goal";
+      /** ASTER IDE editor context (server/ide/context.ts) */
+      ide?: EditorContext;
       onError?: () => void;
     }
   | {
@@ -1143,6 +1147,8 @@ export type Action =
       sendId?: string;
       replyToId?: string;
       threadId?: string;
+      /** ASTER IDE editor context (server/ide/context.ts) */
+      ide?: EditorContext;
       onError?: () => void;
     }
   | { type: "pendingQueued"; threadId: string; queueId: string; text: string; reason?: SteerQueueReason }
@@ -1182,7 +1188,8 @@ export type Action =
       onError?: (message: string) => void;
     }
   | { type: "newTask"; botId: string; projectId?: string }
-  | { type: "switchTask"; botId: string; threadId: string }
+  /** keepView: the IDE's assistant pane switches tasks without leaving the IDE */
+  | { type: "switchTask"; botId: string; threadId: string; keepView?: boolean }
   | { type: "taskSwitched"; bot: Bot }
   | { type: "renameTask"; botId: string; threadId: string; title: string }
   | { type: "deleteTask"; botId: string; threadId: string }
@@ -1524,6 +1531,16 @@ export function reducer(state: AppState, action: Action): AppState {
       };
     case "showChat":
       return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
+    case "showIde":
+      return {
+        ...state,
+        activeView: "ide",
+        settingsOpen: false,
+        computerOpen: false,
+        inspectorOpen: false,
+        appSettingsOpen: false,
+        pluginsOpen: false,
+      };
     case "showTeamMap":
       return {
         ...state,
@@ -2260,7 +2277,7 @@ export function reducer(state: AppState, action: Action): AppState {
       // Older background frames are already represented by the next server
       // snapshot. Only frames racing that request need replaying over it.
       const { [action.threadId]: _old, ...backgroundThreadEvents } = state.backgroundThreadEvents;
-      return { ...state, backgroundThreadEvents, selectedId: action.botId, activeView: "chat" };
+      return { ...state, backgroundThreadEvents, selectedId: action.botId, activeView: action.keepView ? state.activeView : "chat" };
     }
     case "renameTask":
       return updateBot(state, action.botId, (bot) => ({
@@ -3122,7 +3139,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
-                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId }),
+                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, ...(action.ide ? { ide: action.ide } : {}) }),
               }))
             .then((body) => {
               if (body?.message && typeof body.threadId === "string") {
@@ -3402,6 +3419,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 threadId,
                 sendId,
                 mode: action.mode ?? "chat",
+                ...(action.ide ? { ide: action.ide } : {}),
               }),
             }))
             .then((body) => {
