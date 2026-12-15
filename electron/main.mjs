@@ -2296,7 +2296,7 @@ function showContextMenu(win, params) {
  *
  * @returns {void}
  */
-function createWindow({ deferNavigation = false, unlocked = false } = {}) {
+function createWindow({ deferNavigation = false, unlocked = false, ide = false } = {}) {
   // Profile gate: a window opened without the person proving who they are
   // (several profiles, or a PIN on the open one) stays hidden and never
   // loads the profile's app until the picker unlocks it (unlockNewWindow).
@@ -2306,15 +2306,18 @@ function createWindow({ deferNavigation = false, unlocked = false } = {}) {
   const primary = screen.getPrimaryDisplay();
   const displays = [primary, ...screen.getAllDisplays().filter((display) => display.id !== primary.id)];
   const restored = resolveWindowState(readWindowState(), displays.map((display) => display.workArea));
+  // The IDE window (openIdeWindow) gets its own size, centred on the
+  // display the main window is on, and never writes the main window's state.
+  const bounds = ide ? ideWindowBounds() : restored.bounds;
   const win = new BrowserWindow({
-    ...restored.bounds,
+    ...bounds,
     minWidth: MIN_BOUNDS.width,
     minHeight: MIN_BOUNDS.height,
     // The renderer restores its persisted skin before mounting React and
     // mirrors it over desktop:skin. Keep Windows hidden until that handshake
     // recolors the native caption-button overlay, otherwise a saved light
     // skin still flashes the Midnight-black block on every cold start.
-    show: !gated && !waitsForSkinSync && !startupScreen,
+    show: !gated && !waitsForSkinSync && (ide || !startupScreen),
     icon: APP_ICON,
     backgroundColor: "#070707",
     autoHideMenuBar: process.platform !== "darwin",
@@ -2333,10 +2336,10 @@ function createWindow({ deferNavigation = false, unlocked = false } = {}) {
         ...(app.isPackaged && !desktopRemoteAccess && ASTER_UPSTREAM_CLOUD ? ["--omb-company-desktop=1"] : [])],
     },
   });
-  mainWindow = win;
+  if (!ide) mainWindow = win;
   win.on("show", () => desktopTray?.windowShown(win));
   win.on("close", (event) => {
-    if (process.platform === "win32" && !desktopShutdownStarted && desktopTray) {
+    if (!ide && process.platform === "win32" && !desktopShutdownStarted && desktopTray) {
       event.preventDefault();
       desktopTray.hide(win);
     }
@@ -2348,7 +2351,7 @@ function createWindow({ deferNavigation = false, unlocked = false } = {}) {
     win.setTitle(workspaceWindowTitle(environmentsState, desktopRemoteAccess));
   });
   attachUpdaterWindow(win);
-  if (startupScreen && !gated) startupScreen.attach(win, { maximized: restored.maximized });
+  if (startupScreen && !gated && !ide) startupScreen.attach(win, { maximized: restored.maximized });
   else if (waitsForSkinSync && !gated) {
     // A broken renderer or preload must not strand the app as an invisible
     // process. Normal startup shows from desktop:skin almost immediately;
@@ -2361,9 +2364,9 @@ function createWindow({ deferNavigation = false, unlocked = false } = {}) {
     win.once("show", clearSkinSyncFallback);
     win.once("closed", clearSkinSyncFallback);
   }
-  installWindowStatePersistence(win);
+  if (!ide) installWindowStatePersistence(win);
   applyUnreadBadge(win);
-  if (restored.maximized && !startupScreen) win.maximize();
+  if (!ide && restored.maximized && !startupScreen) win.maximize();
   win.once("closed", () => {
     if (mainWindow === win) mainWindow = null;
   });
@@ -2550,8 +2553,53 @@ function createWindow({ deferNavigation = false, unlocked = false } = {}) {
   }
   // The confirmed native organisation action supplies the fixed local URL.
   if (deferNavigation) return win;
+  if (ide) {
+    // The renderer shows the workbench alone for ?ide=1 (src/App.tsx).
+    const url = new URL(app.isPackaged || desktopRemoteAccess ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL);
+    url.searchParams.set("ide", "1");
+    void win.loadURL(url.toString()).catch(() => {});
+    return win;
+  }
   loadMainWindowURL(win);
   return win;
+}
+
+/** ASTER IDE in its own window: 1440x900 (or the work area, if smaller),
+ * centred on the display the main window is on. */
+function ideWindowBounds() {
+  const anchor = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+  const display = anchor ? screen.getDisplayMatching(anchor) : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const width = Math.min(1440, area.width);
+  const height = Math.min(900, area.height);
+  return {
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: Math.round(area.y + (area.height - height) / 2),
+    width,
+    height,
+  };
+}
+
+/** One IDE window per app: opening it again focuses the open one. It is
+ * asked for from an unlocked window of the open profile, so it shares that
+ * profile's session and skips the new-window picker; a profile switch
+ * retires it with the profile's other windows. Local profile only: the IDE
+ * edits files and runs shells on this computer. */
+let ideWindow = null;
+function openIdeWindow() {
+  if (desktopRemoteAccess || activeEnvironment(environmentsState)) return false;
+  if (ideWindow && !ideWindow.isDestroyed()) {
+    if (ideWindow.isMinimized()) ideWindow.restore();
+    ideWindow.show();
+    ideWindow.focus();
+    return true;
+  }
+  const win = createWindow({ unlocked: true, ide: true });
+  ideWindow = win;
+  win.once("closed", () => {
+    if (ideWindow === win) ideWindow = null;
+  });
+  return true;
 }
 
 function loadMainWindowURL(win) {
@@ -2724,6 +2772,7 @@ ipcMain.on("ide-pty:write", localOnlySync("ide-pty:write", (event, id, data) => 
 ipcMain.on("ide-pty:resize", localOnlySync("ide-pty:resize", (event, id, cols, rows) => { idePty.resize(event.sender.id, id, cols, rows); }));
 ipcMain.on("ide-pty:kill", localOnlySync("ide-pty:kill", (event, id) => { idePty.kill(event.sender.id, id); }));
 app.on("will-quit", () => idePty.killAll());
+ipcMain.handle("ide:open-window", localOnly("ide:open-window", async () => openIdeWindow()));
 
 // One-click bug-report bundle. Secrets are never read; the report is
 // redacted again on the way out (diagnostics.mjs). null means the user

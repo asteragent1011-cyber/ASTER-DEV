@@ -40,6 +40,7 @@ import { TeamMapPage } from "@/components/TeamMapPage";
 // Monaco + xterm: loaded only when the IDE opens, never with the chat.
 const IdeWorkbench = lazy(() => import("@/components/ide/IdeWorkbench"));
 import { setLocale } from "@/lib/i18n";
+import { isIdeWindow } from "@/lib/ide/workbench";
 import { shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { effectiveLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { botShowsUnread } from "@/lib/bot-unread";
@@ -444,11 +445,40 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   );
 }
 
+/** The IDE's own window (electron openIdeWindow, `?ide=1`): the workbench
+ * alone, on the same profile and server as the main window. Onboarding,
+ * tours and the chat list stay in the main window. */
+function IdeWindow() {
+  const { capabilities } = useDesktopCapabilities();
+  useEffect(() => {
+    document.title = "ASTER Code";
+  }, []);
+  return (
+    <div className="glass-ground relative flex h-full min-h-0">
+      <Suspense fallback={<main className="flex h-full min-w-0 flex-1 items-center justify-center bg-app"><Loader2 size={18} className="animate-spin text-ink-tertiary" /></main>}>
+        <IdeWorkbench />
+      </Suspense>
+      <WindowCaptionButtons visible={capabilities.windowChrome === "win-caption" && Boolean(window.ogb?.windowControls)} />
+    </div>
+  );
+}
+
 function Application() {
   useEffect(() => {
     initAnalytics();
   }, []);
   const viewer = useWelcomeViewer();
+  if (isIdeWindow() && window.ogb?.ide) {
+    return (
+      <DesktopCapabilitiesProvider>
+        <StoreProvider>
+          <ThreadRefsProvider>
+            <IdeWindow />
+          </ThreadRefsProvider>
+        </StoreProvider>
+      </DesktopCapabilitiesProvider>
+    );
+  }
   return (
     <DesktopCapabilitiesProvider>
       <StoreProvider>
