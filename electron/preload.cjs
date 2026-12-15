@@ -256,6 +256,8 @@ const bridge = {
   // ASTER IDE terminals (electron/ide-pty.mjs). Local page only: never in
   // REMOTE_SAFE, and main refuses these channels from any other origin.
   ide: {
+    /** Open (or focus) the IDE in its own window. */
+    openWindow: () => ipcRenderer.invoke("ide:open-window"),
     ptyCreate: (input) => ipcRenderer.invoke("ide-pty:create", input),
     ptyWrite: (id, data) => ipcRenderer.send("ide-pty:write", id, data),
     ptyResize: (id, cols, rows) => ipcRenderer.send("ide-pty:resize", id, cols, rows),

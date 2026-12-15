@@ -2,6 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import {
   BookOpen,
   CalendarDays,
+  Code2,
   FolderClosed,
   House,
   MessageSquare,
@@ -90,6 +91,8 @@ export const NavigationRail = memo(function NavigationRail({
   unreadCount = 0,
 }: NavigationRailProps) {
   const { state, dispatch } = useStore();
+  // Desktop app on this computer only: the IDE runs shells and edits files.
+  const ideAvailable = Boolean(window.ogb?.ide) && window.ogb?.remoteClient?.active !== true;
   const [appearance, setAppearance] = useState<AppearanceMode | string>(() => readAppearancePreference());
   // Tailwind's lg: the width at which the rail becomes a labelled sidebar.
   const wide = useMediaQuery("(min-width: 1024px)");
@@ -156,6 +159,22 @@ export const NavigationRail = memo(function NavigationRail({
           active={state.activeView === "team-map"}
           onClick={() => dispatch(state.activeView === "team-map" ? { type: "showChat" } : { type: "showTeamMap" })}
         />
+        {ideAvailable && (
+          <NavItem
+            icon={<Code2 size={18} />}
+            label="Code"
+            title="Code: ASTER IDE"
+            active={state.activeView === "ide"}
+            onClick={() => {
+              if (state.activeView === "ide") return dispatch({ type: "showChat" });
+              // Its own window where the desktop build has one; the in-app
+              // view remains for builds whose main process predates it.
+              const open = window.ogb?.ide?.openWindow;
+              if (!open) return dispatch({ type: "showIde" });
+              void open().then((opened) => { if (!opened) dispatch({ type: "showIde" }); }, () => dispatch({ type: "showIde" }));
+            }}
+          />
+        )}
         <NavItem
           icon={<BookOpen size={18} />}
           label="Knowledge"

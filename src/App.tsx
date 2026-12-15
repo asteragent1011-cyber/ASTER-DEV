@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Menu } from "lucide-react";
 import { CLOUD_LINK_SETTINGS, StoreProvider, useStore } from "@/state/store";
 import { useWelcomeViewer, WelcomeGate } from "@/components/onboarding/WelcomeGate";
@@ -36,6 +36,9 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { LocalVmWorkspace } from "@/components/LocalVmWorkspace";
 import { TeamMapPage } from "@/components/TeamMapPage";
+
+// Monaco + xterm: loaded only when the IDE opens, never with the chat.
+const IdeWorkbench = lazy(() => import("@/components/ide/IdeWorkbench"));
 import { setLocale } from "@/lib/i18n";
 import { shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { effectiveLanguage, useLanguageChoice } from "@/lib/language-preference";
@@ -110,7 +113,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   // the panel hands off to this and back)
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const previousViewRef = useRef(state.activeView);
-  const calendarOriginRef = useRef<"chat" | "team-map">("chat");
+  const calendarOriginRef = useRef<"chat" | "team-map" | "ide">("chat");
   const group = state.groups.find((g) => g.id === state.selectedId);
   const bot = group ? undefined : (state.bots.find((b) => b.id === state.selectedId) ?? state.bots[0]);
   const calendarFocus = state.activeView === "routines";
@@ -220,6 +223,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const closeCalendar = useCallback(() => {
     if (calendarOriginRef.current === "team-map") {
       dispatch({ type: "showTeamMap" });
+      return;
+    }
+    if (calendarOriginRef.current === "ide") {
+      dispatch({ type: "showIde" });
       return;
     }
     dispatch({ type: "select", id: state.selectedId });
@@ -338,6 +345,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       )}
       {state.activeView === "team-map" ? (
         <TeamMapPage />
+      ) : state.activeView === "ide" ? (
+        <Suspense fallback={<main className="flex h-full min-w-0 flex-1 items-center justify-center bg-app"><Loader2 size={18} className="animate-spin text-ink-tertiary" /></main>}>
+          <IdeWorkbench />
+        </Suspense>
       ) : state.activeView === "routines" ? (
         <RoutinesPage onBack={closeCalendar} onOpenRoom={openCalendarRoom} />
       ) : !remoteClient && localVmWorkspaceBotId ? (

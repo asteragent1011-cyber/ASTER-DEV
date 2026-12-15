@@ -375,6 +375,8 @@ const __APP_VERSION__: string;
       pickFolder?(current?: string): Promise<string | null>;
       /** ASTER IDE terminals, hosted in the desktop's main process. */
       ide?: {
+        /** Open (or focus) the IDE window; false when this window cannot (remote workspace). Missing on older desktop builds. */
+        openWindow?(): Promise<boolean>;
         ptyCreate(input: { workspaceId: string; cols?: number; rows?: number }): Promise<{ id: string; mode: "pty" | "pipe"; shell: string }>;
         ptyWrite(id: string, data: string): void;
         ptyResize(id: string, cols: number, rows: number): void;
