@@ -10,7 +10,7 @@ import { splitEditorContext } from "../shared/ide/editor-context.ts";
 // IDE carries the editor's context to the engine, which runs in the folder;
 // the chat shows the plain text.
 it("binds a project folder to a bot task and sends the editor's context with the turn", async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), "aster-ide-e2e-")));
+  const project = realpathSync.native(mkdtempSync(join(tmpdir(), "aster-ide-e2e-")));
   mkdirSync(join(project, "src"));
   writeFileSync(join(project, "src", "app.ts"), "export const answer = 41;\n");
   writeFileSync(join(project, "AGENTS.md"), "# Rules\nUse tabs.\n");
@@ -63,7 +63,7 @@ it("binds a project folder to a bot task and sends the editor's context with the
     const { cwd } = dump();
     // the engine's stream-json user message, as text
     const prompt = JSON.stringify(dump().prompt);
-    expect(realpathSync(cwd)).toBe(project);
+    expect(realpathSync.native(cwd)).toBe(project);
     expect(prompt).toContain("Why is the answer wrong?");
     expect(prompt).toContain("<editor-context");
     expect(prompt).toContain("export const answer = 41;");

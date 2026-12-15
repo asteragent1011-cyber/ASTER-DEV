@@ -17,7 +17,7 @@ let base: string;
 let root: string;
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "aster-ide-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "aster-ide-")));
   root = join(base, "project");
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(join(root, "src", "a.ts"), "export const a = 1;\n// TODO fix\n");
@@ -234,6 +234,63 @@ describe("watch", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Linux folder watching", () => {
+  async function changesFor(watchers: WorkspaceWatchers, write: () => void): Promise<string[]> {
+    const seen: string[] = [];
+    const off = watchers.subscribe(root, (batch) => seen.push(...(batch.paths ?? ["*"])));
+    try {
+      await new Promise((done) => setTimeout(done, 100));
+      write();
+      const deadline = Date.now() + 3_000;
+      while (!seen.length && Date.now() < deadline) await new Promise((done) => setTimeout(done, 25));
+      await new Promise((done) => setTimeout(done, 100));
+      return seen;
+    } finally {
+      off();
+    }
+  }
+
+  it("reports changes in nested folders without watching ignored ones", async () => {
+    mkdirSync(join(root, "src", "deep"), { recursive: true });
+    mkdirSync(join(root, "node_modules", "pkg"), { recursive: true });
+    const watchers = new WorkspaceWatchers({ debounceMs: 20, platform: "linux" });
+    const seen = await changesFor(watchers, () => writeFileSync(join(root, "src", "deep", "x.ts"), "x"));
+    expect(seen).toContain("src/deep/x.ts");
+    const off = watchers.subscribe(root, () => {});
+    const folders = [...watchers.entryFor(root)!.watchers.keys()];
+    off();
+    expect(folders).toEqual(expect.arrayContaining(["", "src", "src/deep"]));
+    expect(folders.some((folder) => folder.split("/").includes("node_modules"))).toBe(false);
+  });
+
+  it("starts watching a folder created after opening", async () => {
+    const watchers = new WorkspaceWatchers({ debounceMs: 20, platform: "linux" });
+    const seen: string[] = [];
+    const off = watchers.subscribe(root, (batch) => seen.push(...(batch.paths ?? ["*"])));
+    try {
+      await new Promise((done) => setTimeout(done, 100));
+      mkdirSync(join(root, "fresh"));
+      const deadline = Date.now() + 3_000;
+      while (!watchers.entryFor(root)!.watchers.has("fresh") && Date.now() < deadline) await new Promise((done) => setTimeout(done, 25));
+      writeFileSync(join(root, "fresh", "y.ts"), "y");
+      while (!seen.includes("fresh/y.ts") && Date.now() < deadline) await new Promise((done) => setTimeout(done, 25));
+      expect(seen).toContain("fresh/y.ts");
+    } finally {
+      off();
+    }
+  });
+
+  it("stops at the folder cap and reports everything as changed instead", () => {
+    mkdirSync(join(root, "a", "b", "c"), { recursive: true });
+    const watchers = new WorkspaceWatchers({ debounceMs: 20, platform: "linux", maxLinuxDirs: 2 });
+    const off = watchers.subscribe(root, () => {});
+    const entry = watchers.entryFor(root)!;
+    expect(entry.watchers.size).toBe(2);
+    expect(entry.all).toBe(true);
+    off();
   });
 });
 

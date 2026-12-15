@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function serve() {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), "aster-ide-routes-")));
+  const folder = realpathSync.native(mkdtempSync(join(tmpdir(), "aster-ide-routes-")));
   folders.push(folder);
   const root = join(folder, "project");
   mkdirSync(join(root, "src"), { recursive: true });
@@ -109,8 +109,14 @@ describe("/api/ide through the route table", () => {
     await new Promise((done) => setTimeout(done, 100));
     writeFileSync(join(root, "src", "main.ts"), "changed\n");
     const deadline = Date.now() + 3_000;
+    // a read that never resolves must fail the test, not hang it
     while (!seen.includes("event: change") && Date.now() < deadline) {
-      seen += decoder.decode((await reader.read()).value);
+      const chunk = await Promise.race([
+        reader.read(),
+        new Promise<null>((done) => setTimeout(() => done(null), deadline - Date.now())),
+      ]);
+      if (!chunk || chunk.done) break;
+      seen += decoder.decode(chunk.value);
     }
     expect(seen).toContain("event: change");
     expect(seen).toContain("src/main.ts");
