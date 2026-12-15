@@ -96,6 +96,9 @@ jobs:
           echo "--- app-update.yml ---"; cat "$res/app-update.yml" 2>/dev/null || true
           exit $fail
 
+      - name: Verify the IDE's terminal and search binaries run
+        run: node scripts/smoke-ide-natives.mjs --resources "${{ github.workspace }}/release/win-unpacked/resources"
+
       # index.js EXISTING is not the same as index.js RUNNING. 0.1.24 shipped a
       # server that died instantly on ERR_MODULE_NOT_FOUND because tsc left a
       # bare `zod` import in a tree that carries no node_modules — and the
