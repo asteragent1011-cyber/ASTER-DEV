@@ -468,6 +468,15 @@ function secureTokenMatch(actual: string | undefined, expected: string): boolean
 }
 
 /** Decide how this request is authenticated. Never throws. */
+/** The ASTER IDE's routes: a project's files and folders on this computer.
+ * Only the desktop window itself may use them — never a paired session (a
+ * phone, a browser sign-in) or the companion, whatever their scopes. */
+export function isIdeRoute(path: string): boolean {
+  return path === "/api/ide" || path.startsWith("/api/ide/");
+}
+
+const IDE_DESKTOP_ONLY = "forbidden: the IDE is only available in the ASTER desktop app on this computer";
+
 export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {
   const method = req.method ?? "GET";
   const path = options.url.pathname;
@@ -499,6 +508,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     if (via === "cookie" && session.cookieOnly && !["GET", "HEAD", "OPTIONS"].includes(method) && !provesSameOrigin(req)) {
       return deny(403, "forbidden: this browser's session makes changes only from its own page");
     }
+    if (isIdeRoute(path)) return deny(403, IDE_DESKTOP_ONLY);
     const needed = requiredScope(method, path, options.features ?? {});
     if (!session.scopes.includes(needed)) {
       return deny(403, `forbidden: this session lacks the ${needed} scope`);
@@ -522,6 +532,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
   if (loopback) {
     const companionToken = headerValue(req.headers["x-openmausbot-companion-auth"]);
     if (companionToken && options.loopbackMutationToken !== undefined) {
+      if (isIdeRoute(path)) return deny(403, IDE_DESKTOP_ONLY);
       if (
         !secureTokenMatch(companionToken, options.companionMutationToken ?? "") ||
         req.headers["x-openmausbot-companion"] !== "1" ||

@@ -190,6 +190,34 @@ describe("resolveRequestAuth", () => {
     return result.token;
   }
 
+  it("keeps the IDE desktop-only: no paired session or companion, whatever its scopes", () => {
+    const host = "127.0.0.1:8799";
+    const admin = pairedToken(["admin", "client"]);
+    for (const [method, path] of [["GET", "/api/ide/workspaces"], ["PUT", "/api/ide/workspaces/w1/file"], ["GET", "/api/ide/workspaces/w1/events"]] as const) {
+      const viaSession = resolve({ host, authorization: `Bearer ${admin}` }, path, method);
+      expect(viaSession.auth, path).toBeNull();
+      expect(viaSession.status).toBe(403);
+      expect(viaSession.error).toMatch(/only available in the ASTER desktop app/);
+    }
+    const companion = resolveRequestAuth(request({
+      host,
+      "x-openmausbot-companion": "1",
+      "x-openmausbot-companion-device": "phone-1",
+      "x-openmausbot-companion-auth": "relay-secret",
+    }), {
+      sessions, cookieName, streamPath: "/api/events", url: new URL("/api/ide/workspaces", "http://x"),
+      loopbackMutationToken: "desktop-secret", companionMutationToken: "relay-secret",
+    });
+    expect(companion.auth).toBeNull();
+    expect(companion.status).toBe(403);
+    const desktopOptions = { sessions, cookieName, streamPath: "/api/events", url: new URL("/api/ide/workspaces", "http://x"), loopbackMutationToken: "desktop-secret" };
+    // the desktop's own capability is required for reads too
+    expect(resolveRequestAuth(request({ host }), desktopOptions).status).toBe(403);
+    expect(resolveRequestAuth(request({ host, "x-openmausbot-desktop-owner": "desktop-secret" }), desktopOptions).auth?.kind).toBe("loopback");
+    // a lookalike prefix is an ordinary route
+    expect(resolve({ host, authorization: `Bearer ${admin}` }, "/api/ideas").auth?.kind).toBe("session");
+  });
+
   it("keeps the loopback owner path exactly as before", () => {
     expect(resolve({ host: "127.0.0.1:8799" }).auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
     expect(resolve({ host: "127.0.0.1:8799", origin: "http://localhost:8799" }).auth?.kind).toBe("loopback");
