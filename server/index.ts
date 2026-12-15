@@ -14672,6 +14672,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstal
 const ideWatchers = new WorkspaceWatchers();
 ROUTES.push(createIdeRoutes({
   workspaces: ideWorkspaces,
+  store,
   watchers: ideWatchers,
   bindBot: (botId, root, title) => {
     const bot = store.bot(botId);

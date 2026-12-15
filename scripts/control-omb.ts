@@ -381,6 +381,9 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // A test's key for relaying an organization library into the fixture
   // (POST /api/testing/org-library); the route does not exist without it.
   if (parentEnv.OMB_TEST_ORG_LIBRARY_KEY) childEnv.OMB_TEST_ORG_LIBRARY_KEY = parentEnv.OMB_TEST_ORG_LIBRARY_KEY;
+  // The folder holding git, for a recipe about checkpoints or source control:
+  // the sealed PATH has none, so the server runs without those features.
+  if (parentEnv.OMB_TEST_GIT_DIR) childEnv.PATH = [childEnv.PATH, parentEnv.OMB_TEST_GIT_DIR].join(delimiter);
   // Voice-note e2e fault injection: arms the one-shot audio-append failure
   // prelude inside the fixture server (see fail-audio-append-once.mjs).
   if (parentEnv.OMB_TEST_FAIL_AUDIO_APPEND_ONCE) {
