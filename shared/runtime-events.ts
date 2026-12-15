@@ -2,6 +2,7 @@
  * inspector log. Single home in shared/ so the server contracts, the client
  * store, and the inspector panel cannot drift; server/contracts.ts and
  * server/thread-events.ts re-export these under their historical names. */
+import type { ProposedFileEdit } from "./ide/file-edits.ts";
 import type { AskQuestion } from "./ask-question.ts";
 
 export type DriverKind = string;
@@ -116,6 +117,10 @@ export type RuntimeEvent = RuntimeEventBase &
          * Used for exact-command grants; never reconstructed from a display
          * summary, tool title, or argv. Absent when either value is unknown. */
         command?: { command: string; cwd: string };
+        /** The file changes this request is about, when the engine says them
+         * (server/ide/file-edits.ts). For the IDE's preview only: never
+         * logged, broadcast or stored on the card. */
+        fileEdits?: ProposedFileEdit[];
         choices?: string[];
         /** A provider's structured ask (Claude's AskUserQuestion): the whole
          * set of questions, each with its own options, so the card can offer

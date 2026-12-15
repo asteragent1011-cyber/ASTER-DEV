@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { IdeFileConflict, listFolder, makeFolder, readImage, readText, renamePath, writeText } from "../ide/fs.ts";
 import { diffBetween, fileAt } from "../checkpoints.ts";
+import type { ProposedEdits } from "../ide/file-edits.ts";
 import { gitStatus, headText } from "../ide/git.ts";
 import { IdePathError } from "../ide/safe-path.ts";
 import { listFiles, searchText } from "../ide/search.ts";
@@ -18,6 +19,7 @@ export interface IdeRouteDeps {
   workspaces: IdeWorkspaces;
   watchers: WorkspaceWatchers;
   store: TimelineStore;
+  proposedEdits: Pick<ProposedEdits, "inside">;
   /** Start a new task for this bot that works in `root`; its thread id. */
   bindBot(botId: string, root: string, title: string): string | null;
   /** Point this room's desk at `root` and open a new task in it; its thread id. */
@@ -135,6 +137,8 @@ async function handleWorkspace(ctx: RouteContext, deps: IdeRouteDeps, workspace:
       return json(res, 200, await listFolder(root, url.searchParams.get("path") ?? ""));
     case "GET file":
       return json(res, 200, readText(root, url.searchParams.get("path") ?? ""));
+    case "GET proposed-edits":
+      return json(res, 200, deps.proposedEdits.inside(root, url.searchParams.get("thread") ?? "", url.searchParams.get("request") ?? ""));
     case "GET image": {
       const image = readImage(root, url.searchParams.get("path") ?? "");
       res.writeHead(200, {

@@ -63,6 +63,18 @@ function realOfMaybeMissing(path: string): string {
   return tail.length ? join(real(probe), ...tail) : real(probe);
 }
 
+/** An absolute path from elsewhere (an engine's request) as a path of this
+ * workspace, or null when it is not a file inside it. */
+export function relInRoot(root: string, abs: string): string | null {
+  try {
+    const rootReal = real(root);
+    const target = realOfMaybeMissing(abs);
+    return target !== rootReal && isInside(rootReal, target) ? normalizeRel(relative(rootReal, target)) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ResolvedPath {
   /** Absolute real path on disk (or where it will be created). */
   abs: string;

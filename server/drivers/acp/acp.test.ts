@@ -893,6 +893,16 @@ describe("ACP turns (fake CLI)", () => {
     await recorder.until((event) => event.type === "turn.completed");
   });
 
+  it("says which files an edit request changes", async () => {
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ kind: "edit", title: "Edit a.ts", content: [{ type: "diff", path: "a.ts", oldText: "a", newText: "b" }] });
+    await create(GrokAgentDriver, "permission");
+    await instance.adapter.sendTurn({ threadId: "t-acp-file-edits", text: "go", cwd: scratch });
+    const opened = await recorder.until((event) => event.type === "request.opened");
+    expect(opened).toMatchObject({ tool: "edit", fileEdits: [{ path: join(realpathSync(scratch), "a.ts"), change: { kind: "edit", edits: [{ oldText: "a", newText: "b" }] } }] });
+    await instance.adapter.respondToRequest("t-acp-file-edits", opened.requestId!, { behavior: "deny" });
+    await recorder.until((event) => event.type === "turn.completed");
+  });
+
   it("uses an explicit ACP shell directory and rejects conflicting directory metadata", async () => {
     const command = "pwd";
     const directory = join(scratch, "execution-directory");

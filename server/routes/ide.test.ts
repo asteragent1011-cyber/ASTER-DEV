@@ -17,6 +17,7 @@ import { dispatchRoutes } from "./table.ts";
 const DATA_ROOT = mkdtempSync(join(tmpdir(), "aster-ide-routes-data-"));
 process.env.OMB_DATA_DIR = DATA_ROOT;
 const { createIdeRoutes } = await import("./ide.ts");
+const { ProposedEdits } = await import("../ide/file-edits.ts");
 const { snapshot } = await import("../checkpoints.ts");
 afterAll(() => rmSync(DATA_ROOT, { recursive: true, force: true }));
 
@@ -54,7 +55,9 @@ async function serve() {
   const messages = new Map<string, TimelineMessages>();
   const watcher = new WorkspaceWatchers({ debounceMs: 20 });
   watchers.push(watcher);
+  const proposedEdits = new ProposedEdits();
   const routes = [createIdeRoutes({
+    proposedEdits,
     workspaces: new IdeWorkspaces(data),
     watchers: watcher,
     store: {
@@ -86,7 +89,7 @@ async function serve() {
     const response = await fetch(`${base}${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) });
     return { status: response.status, body: await response.json() as Record<string, any> };
   };
-  return { base, root, call, bound, messages };
+  return { base, root, call, bound, messages, proposedEdits };
 }
 
 describe("/api/ide through the route table", () => {
@@ -187,6 +190,16 @@ describe("/api/ide through the route table", () => {
     expect((await call("GET", `${ws}/image?path=src/main.ts`)).status).toBe(400);
     expect((await call("GET", `${ws}/image?path=../outside.png`)).status).toBe(400);
     expect((await call("GET", `${ws}/image?path=src/none.png`)).status).toBe(404);
+  });
+
+  it("serves the file changes an open approval asks for, inside the workspace only", async () => {
+    const { root, call, proposedEdits } = await serve();
+    const id = (await call("POST", "/api/ide/workspaces", { root })).body.workspace.id as string;
+    const change = { kind: "write" as const, content: "x" };
+    proposedEdits.set("thread-1", "ask-1", [{ path: join(root, "src", "main.ts"), change }, { path: join(root, "..", "outside.ts"), change }]);
+    const url = `/api/ide/workspaces/${id}/proposed-edits?thread=thread-1&request=`;
+    expect((await call("GET", `${url}ask-1`)).body).toEqual({ files: [{ path: "src/main.ts", change }], outside: 1 });
+    expect((await call("GET", `${url}unknown`)).body).toEqual({ files: [], outside: 0 });
   });
 
   it("streams change hints for files saved in the workspace", async () => {

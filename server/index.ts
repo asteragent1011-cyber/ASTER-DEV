@@ -589,6 +589,7 @@ import { createBotMemoryRoutes } from "./routes/bot-memory.ts";
 import { createIdeRoutes } from "./routes/ide.ts";
 import { IdeWorkspaces } from "./ide/workspaces.ts";
 import { WorkspaceWatchers } from "./ide/watch.ts";
+import { ProposedEdits } from "./ide/file-edits.ts";
 import { textWithEditorContext } from "./ide/context.ts";
 import { createDeciderRoutes } from "./routes/decider.ts";
 import { createRetellRoutes, describeRetell } from "./routes/retell.ts";
@@ -5470,6 +5471,7 @@ const toolMessageByItem = new Map<string, string>(); // threadId:itemId -> messa
 const askMessageByRequest = new Map<string, string>(); // threadId:requestId -> messageId
 // Only native, live permission metadata can become a remembered grant. Never
 // rebuild executable authority from an imported transcript or display summary.
+const proposedEdits = new ProposedEdits();
 const pendingCommandRules = new Map<string, { botId: string; candidate: CommandAllowlistCandidate }>();
 
 function commandRememberRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null {
@@ -5585,6 +5587,7 @@ async function answerRequest(
  * actionable even after the proposing turn has stopped. */
 function closeOpenApprovals(threadId: string): void {
   for (const key of pendingCommandRules.keys()) if (key.startsWith(`${threadId}:`)) pendingCommandRules.delete(key);
+  proposedEdits.settleThread(threadId);
   // Peer approvals also hold an in-memory promise. Resolve those first; merely
   // patching their cards would leave the delegation queue waiting 15 minutes.
   cancelPeerApprovalsForThread(threadId);
@@ -7035,9 +7038,10 @@ bus.subscribe((event: RuntimeEvent) => {
   // The durable message patch below is the public frame. Sending raw base64
   // through runtime SSE would multiply large bytes across every app window.
   if (!privateImageEvent) {
-    // Exact executable input is internal matching metadata, not inspector UI.
+    // Exact executable input is internal matching metadata, not inspector UI;
+    // a proposed file change is served to this computer's IDE only.
     // The event bus's persistence redactor does not scrub its live event.
-    const publicEvent = event.type === "request.opened" ? { ...event, command: undefined } : event;
+    const publicEvent = event.type === "request.opened" ? { ...event, command: undefined, fileEdits: undefined } : event;
     // Live text never shows a card's raw ```a2ui JSON: the finished item
     // becomes the card (see the assistant_text fold below).
     if (publicEvent.type === "content.delta" && publicEvent.streamKind === "assistant_text") {
@@ -7352,6 +7356,7 @@ bus.subscribe((event: RuntimeEvent) => {
         },
       });
       if (event.requestId) askMessageByRequest.set(`${event.threadId}:${event.requestId}`, message.id);
+      if (permission && event.fileEdits && event.requestId) proposedEdits.set(event.threadId, event.requestId, event.fileEdits);
       if (command && asker && event.requestId) pendingCommandRules.set(`${event.threadId}:${event.requestId}`, { botId: asker.id, candidate: command });
       // Every card that reaches a human is a decision too: "the provider
       // left this for you, in this mode". `question` marks the cards no
@@ -7392,6 +7397,7 @@ bus.subscribe((event: RuntimeEvent) => {
     }
     case "request.resolved": {
       if (event.requestId) pendingCommandRules.delete(`${event.threadId}:${event.requestId}`);
+      if (event.requestId) proposedEdits.settle(event.threadId, event.requestId);
       // answered (by whoever): the turn is working again, unless it settled
       const waiting = bot ?? (speaker ? store.bot(speaker.botId) : undefined);
       if (bot && store.taskByThread(bot.id, event.threadId)?.activity === "waiting-on-you") {
@@ -14674,6 +14680,7 @@ ROUTES.push(createIdeRoutes({
   workspaces: ideWorkspaces,
   store,
   watchers: ideWatchers,
+  proposedEdits,
   bindBot: (botId, root, title) => {
     const bot = store.bot(botId);
     if (!bot) return null;

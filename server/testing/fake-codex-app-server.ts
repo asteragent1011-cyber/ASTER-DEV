@@ -29,7 +29,8 @@
 //   FAKE_CODEX_DUMP   path to write {pid, argv, env, calls, decision} as JSON
 //   FAKE_CODEX_IGNORE_FEATURES  "1": config/read reports no `-c features.*` override
 //                     (a Codex that did not take them)
-//   FAKE_CODEX_APPROVAL_REQUEST JSON {method, params} override in approval mode
+//   FAKE_CODEX_APPROVAL_REQUEST JSON {method, params, item?} override in approval mode;
+//                               item is announced first, as a file change is
 //   FAKE_CODEX_ACCOUNT_EMAIL  synthetic ChatGPT identity (default ada@example.test)
 //   FAKE_CODEX_ACCOUNT_MODE   chatgpt (default) | api-key | none | unsupported | error | hang
 //   FAKE_CODEX_RESUME_ERROR   JSON-RPC error object to reject thread/resume
@@ -724,7 +725,9 @@ process.stdin.on("data", (chunk) => {
           const approval = process.env.FAKE_CODEX_APPROVAL_REQUEST
             ? JSON.parse(process.env.FAKE_CODEX_APPROVAL_REQUEST)
             : { method: "execCommandApproval", params: { command: approvalCommand } };
-          out({ jsonrpc: "2.0", id: 100, ...approval });
+          const { item, ...request } = approval;
+          if (item) notify("item/started", { item });
+          out({ jsonrpc: "2.0", id: 100, ...request });
           // turn continues from the approval response handler above
         } else {
           finishTurn();

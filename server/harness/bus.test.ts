@@ -61,6 +61,18 @@ describe("EventBus", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("delivers a proposed file change but keeps it out of the log", () => {
+    const bus = new EventBus();
+    const seen: RuntimeEvent[] = [];
+    bus.subscribe((e) => seen.push(e));
+    const fileEdits = [{ path: "/p/a.ts", change: { kind: "write" as const, content: "whole file" } }];
+    bus.publish(testEvent({ threadId: "edit", type: "request.opened", requestType: "permission", tool: "Write", summary: "a.ts", fileEdits }));
+    expect(seen[0]).toMatchObject({ fileEdits });
+    const logged = readFileSync(join(EVENTS_DIR, "edit.ndjson"), "utf8");
+    expect(logged).toContain("a.ts");
+    expect(logged).not.toContain("whole file");
+  });
+
   it("tees every published event to the per-thread NDJSON log", () => {
     const bus = new EventBus();
     bus.publish(testEvent({ threadId: "log-me" }));
