@@ -40,18 +40,22 @@ export const MascotCentrepiece = memo(function MascotCentrepiece({
   const greeting = greetingFor(new Date().getHours());
 
   return (
-    <div data-mascot-centrepiece className="aster-hero flex flex-1 select-none items-center px-6 pb-6 pt-2 animate-in fade-in duration-500 md:px-10">
-      <div className="mx-auto grid w-full max-w-[62rem] grid-cols-[minmax(0,1fr)] items-center gap-2 md:grid-cols-[minmax(0,1.15fr)_auto]">
-        <div className="order-2 text-center md:order-1 md:text-left">
-          <p className="flex items-center justify-center gap-2 text-[12px] font-medium uppercase tracking-[0.08em] text-ink-secondary md:justify-start">
+    // Sized by its own column, not the window (@container/hero): beside the
+    // IDE editor the chat is a narrow pane in a wide window, and viewport
+    // breakpoints put the headline and the 250px companion side by side
+    // there, wrapping the text one word per line under the companion.
+    <div data-mascot-centrepiece className="aster-hero @container/hero flex flex-1 select-none items-center pb-6 pt-2 animate-in fade-in duration-500">
+      <div className="mx-auto grid w-full max-w-[62rem] grid-cols-[minmax(0,1fr)] items-center gap-2 px-6 @2xl/hero:grid-cols-[minmax(0,1.15fr)_auto] @2xl/hero:px-10">
+        <div className="order-2 text-center @2xl/hero:order-1 @2xl/hero:text-left">
+          <p className="flex items-center justify-center gap-2 text-[12px] font-medium uppercase tracking-[0.08em] text-ink-secondary @2xl/hero:justify-start">
             <Grip size={13} aria-hidden />
             Good {greeting},
           </p>
-          <h1 className="aster-headline mt-4 text-[clamp(2rem,3.4vw,2.9rem)] font-light leading-[1.08] tracking-[-0.02em] text-ink">
-            Let&rsquo;s create <br className="hidden md:block" />
+          <h1 className="aster-headline mt-4 text-[clamp(1.75rem,5cqw,2.9rem)] font-light leading-[1.08] tracking-[-0.02em] text-ink">
+            Let&rsquo;s create <br className="hidden @2xl/hero:block" />
             something amazing <span className="aster-gradient-text">today.</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-[26rem] text-[14px] leading-relaxed text-ink-secondary md:mx-0">
+          <p className="mx-auto mt-5 max-w-[26rem] text-[14px] leading-relaxed text-ink-secondary @2xl/hero:mx-0">
             I&rsquo;m {bot.name} &mdash; your AI companion. Ask me anything, plan, build, or just have a chat.
           </p>
           <Badge variant="glass" className="mt-5 gap-2 px-3 py-1 text-[12px] font-medium text-ink-secondary">
