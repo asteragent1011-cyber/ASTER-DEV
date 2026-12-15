@@ -132,6 +132,10 @@ mac:
       to: cloudflared/cloudflared
     - from: dist-native/browser/darwin-${arch}
       to: browser-engine
+    # ASTER IDE: node-pty (terminals, loaded by Electron main) + ripgrep
+    # (project search). scripts/prepare-ide-natives.mjs stages them.
+    - from: dist-native/ide/darwin-${arch}
+      to: ide-native
   extendInfo:
     NSMicrophoneUsageDescription: ASTER uses the microphone for voice dictation into the composer.
     NSSpeechRecognitionUsageDescription: ASTER transcribes your voice on-device to type messages for you.
@@ -173,6 +177,8 @@ win:
   extraResources:
     - from: dist-native/cloudflared/win32-x64/cloudflared.exe
       to: cloudflared/cloudflared.exe
+    - from: dist-native/ide/win32-x64
+      to: ide-native
     - from: dist-native/browser/win32-x64
       to: browser-engine
     # CUA driver and SDK for Windows — must live outside ASAR for native modules
