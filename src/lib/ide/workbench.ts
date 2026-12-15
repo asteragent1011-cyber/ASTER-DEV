@@ -133,13 +133,19 @@ export function languageForPath(path: string, languages: ReadonlyArray<{ id: str
   return best?.id ?? "plaintext";
 }
 
+// Workspace-relative paths always use "/", but a workspace root on Windows
+// is "C:\\Users\\…": split on either separator.
+function lastSeparator(path: string): number {
+  return Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+}
+
 export function parentOf(path: string): string {
-  const at = path.lastIndexOf("/");
+  const at = lastSeparator(path);
   return at === -1 ? "" : path.slice(0, at);
 }
 
 export function baseName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1) || path;
+  return path.slice(lastSeparator(path) + 1) || path;
 }
 
 // ── responsive panes ────────────────────────────────────────────────
