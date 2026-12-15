@@ -1,4 +1,5 @@
-// The workbench's open documents: one Monaco model per file, the tabs that
+// The workbench's open documents (files of the folder, or a bot's memory:
+// src/lib/ide/documents.ts): one Monaco model per file, the tabs that
 // show them, and what keeps each in step with the disk (saves with a version
 // tag, reloads of clean files, a conflict notice for edited ones). Models
 // live outside React state; tabs are what renders.
@@ -7,7 +8,8 @@ import type * as Monaco from "monaco-editor";
 
 import { ApiError } from "@/state/store";
 import { ideApi, isSaveConflict, type ChangeBatch } from "@/lib/ide/api";
-import { languageForPath } from "@/lib/ide/workbench";
+import { isProjectPath, readDocument, writeDocument } from "@/lib/ide/documents";
+import { baseName, languageForPath } from "@/lib/ide/workbench";
 import type { RevealRequest, TabInfo } from "./EditorArea";
 
 interface FileEntry {
@@ -61,11 +63,13 @@ export interface Documents {
   openDiff: (path: string, base: DiffBase) => Promise<void>;
   closeTab: (key: string) => void;
   save: (path: string, opts?: { overwrite?: boolean }) => Promise<boolean>;
-  /** Save every edited file that does not conflict with the disk. */
+  /** Save every edited file of the folder that does not conflict with the disk. */
   saveAllClean: () => Promise<void>;
   reloadFromDisk: (path: string) => Promise<void>;
   /** Bring open documents in step with a change on disk. */
   syncWithDisk: (batch: ChangeBatch) => Promise<void>;
+  /** The same for open memory pages: no file watcher covers them. */
+  syncMemory: () => Promise<void>;
 }
 
 export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
@@ -112,7 +116,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     const open = files.current.get(path);
     if (open) return { ok: true, model: open.model };
     try {
-      const read = await ideApi.read(workspaceId, path);
+      const read = await readDocument(workspaceId, path);
       if (read.kind === "image") return { ok: false, status: "image", image: { src: ideApi.imageUrl(workspaceId, path, read.version), size: read.size } };
       if (read.kind !== "text") return { ok: false, status: read.kind };
       return { ok: true, model: files.current.get(path)?.model ?? createEntry(path, read.content, read.etag) };
@@ -192,7 +196,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     const remaining = tabsRef.current.filter((candidate) => candidate.key !== key);
     // the edits live as long as any tab shows the file
     const last = !remaining.some((other) => other.path === tab.path);
-    if (last && tab.dirty && !window.confirm(`${tab.path} has unsaved changes. Close it anyway?`)) return;
+    if (last && tab.dirty && !window.confirm(`${baseName(tab.path)} has unsaved changes. Close it anyway?`)) return;
     setTabs(remaining);
     collect(remaining);
     setActiveKey((current) => (current === key ? (remaining[Math.min(index, remaining.length - 1)]?.key ?? null) : current));
@@ -216,7 +220,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    const paths = tabs.filter((tab) => tab.kind === "file").map((tab) => tab.path);
+    const paths = tabs.filter((tab) => tab.kind === "file" && isProjectPath(tab.path)).map((tab) => tab.path);
     const timer = window.setTimeout(() => { void ideApi.saveTabs(workspaceId, paths).catch(() => {}); }, 800);
     return () => window.clearTimeout(timer);
   }, [tabs, workspaceId]);
@@ -240,24 +244,27 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     const version = entry.model.getAlternativeVersionId();
     const etag = opts.overwrite && entry.disk !== undefined ? (entry.disk?.etag ?? null) : entry.etag;
     try {
-      const saved = await ideApi.write(workspaceId, path, content, etag);
+      const saved = await writeDocument(workspaceId, path, content, etag);
       entry.etag = saved.etag;
       entry.savedVersion = version;
+      if (saved.content !== content && entry.model.getAlternativeVersionId() === version) adoptDiskText(entry, saved.content, saved.etag);
       setDisk(path, entry, undefined);
       syncDirty(path);
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && isSaveConflict(error.body)) {
         setDisk(path, entry, error.body.current);
+        // the bot wrote to its memory meanwhile: merge, rather than choose
+        if (!isProjectPath(path)) void openDiff(path, { kind: "disk" });
       } else {
         onError(errorText(error));
       }
       return false;
     }
-  }, [workspaceId, setDisk, syncDirty, onError]);
+  }, [workspaceId, setDisk, syncDirty, openDiff, onError]);
 
   const saveAllClean = useCallback(async () => {
-    const dirty = new Set(tabsRef.current.filter((tab) => tab.dirty && !tab.disk).map((tab) => tab.path));
+    const dirty = new Set(tabsRef.current.filter((tab) => tab.dirty && !tab.disk && isProjectPath(tab.path)).map((tab) => tab.path));
     await Promise.all([...dirty].map((path) => save(path)));
   }, [save]);
 
@@ -265,7 +272,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     const entry = files.current.get(path);
     if (!entry) return;
     try {
-      const read = await ideApi.read(workspaceId, path);
+      const read = await readDocument(workspaceId, path);
       if (read.kind !== "text") return;
       adoptDiskText(entry, read.content, read.etag);
       setDisk(path, entry, undefined);
@@ -277,7 +284,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
 
   const syncEntry = useCallback(async (path: string, entry: FileEntry) => {
     try {
-      const read = await ideApi.read(workspaceId, path);
+      const read = await readDocument(workspaceId, path);
       if (read.kind !== "text" || read.etag === entry.etag) return;
       const dirty = isDirty(entry);
       if (entry.model.getValue() === read.content) {
@@ -287,6 +294,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
         setDisk(path, entry, { etag: read.etag, content: read.content });
       } else {
         adoptDiskText(entry, read.content, read.etag);
+        setDisk(path, entry, undefined);
         syncDirty(path);
       }
     } catch (error) {
@@ -312,6 +320,11 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     }
   }, [ensureEntry, patchTab, syncEntry]);
 
+  const syncMemory = useCallback(
+    () => syncWithDisk({ paths: [...files.current.keys()].filter((path) => !isProjectPath(path)) }),
+    [syncWithDisk],
+  );
+
   return {
     tabs,
     activeKey,
@@ -325,5 +338,6 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     saveAllClean,
     reloadFromDisk,
     syncWithDisk,
+    syncMemory,
   };
 }
