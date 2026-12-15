@@ -33,13 +33,34 @@ if (expectedVersion !== release.version) {
 }
 
 async function binaryVersion(candidate) {
-  if (!candidate || !existsSync(candidate)) return null;
+  return (await probeVersion(candidate)).version;
+}
+
+/** The version a cua-driver binary reports, and why not when it reports
+ * none (the spawn error, or what it printed instead). */
+async function probeVersion(candidate) {
+  if (!candidate || !existsSync(candidate)) return { version: null, detail: `${candidate} does not exist` };
   try {
-    const { stdout } = await run(candidate, ["--version"], { timeout: 5000, windowsHide: true });
-    return stdout.match(/cua-driver\s+([\d.]+)/)?.[1] ?? null;
-  } catch {
-    return null;
+    const { stdout, stderr } = await run(candidate, ["--version"], { timeout: 15_000, windowsHide: true });
+    const version = stdout.match(/cua-driver\s+([\d.]+)/)?.[1] ?? null;
+    return { version, detail: version ? "" : `it printed ${JSON.stringify(`${stdout}${stderr}`.trim().slice(0, 200))}` };
+  } catch (error) {
+    return { version: null, detail: `${error?.code ?? ""} ${error?.message ?? error}`.trim().slice(0, 300) };
   }
+}
+
+// Windows Defender scans a freshly extracted executable and can refuse to
+// start it for a few seconds (EBUSY / EPERM / "spawn UNKNOWN"); a cold first
+// launch on a CI runner can also be slow. Ask again before giving up, and
+// say what actually went wrong if it never answers.
+async function settledVersion(candidate, { attempts = 8, delayMs = 1500 } = {}) {
+  let last = { version: null, detail: "" };
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    last = await probeVersion(candidate);
+    if (last.version) return last;
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return last;
 }
 
 async function officialBinary() {
@@ -69,8 +90,9 @@ async function officialBinary() {
     timeout: 60_000,
     windowsHide: true,
   });
-  if ((await binaryVersion(cachedBinary)) !== expectedVersion) {
-    throw new Error(`downloaded CUA Driver does not report version ${expectedVersion}`);
+  const probe = await settledVersion(cachedBinary);
+  if (probe.version !== expectedVersion) {
+    throw new Error(`downloaded CUA Driver does not report version ${expectedVersion}: ${probe.version ? `it reports ${probe.version}` : probe.detail}`);
   }
   return cachedBinary;
 }
