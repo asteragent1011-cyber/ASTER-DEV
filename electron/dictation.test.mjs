@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
 
 vi.mock("electron", () => ({ app: { isPackaged: false, getPath: () => "/tmp/aster-dictation-test" } }));
 const { normalizeDictationSettings, parakeetModelDir, parakeetUnsupportedReason, PARAKEET_MODEL_FILES } = await import("./dictation.mjs");
@@ -21,7 +22,7 @@ describe("dictation engine choice", () => {
   });
 
   it("keeps the model in the app's data folder under FluidAudio's repo name", () => {
-    expect(parakeetModelDir("/data")).toBe("/data/speech-models/parakeet-tdt-0.6b-v2");
+    expect(parakeetModelDir("/data")).toBe(join("/data", "speech-models", "parakeet-tdt-0.6b-v2"));
     expect(PARAKEET_MODEL_FILES).toContain("Encoder.mlmodelc");
   });
 });

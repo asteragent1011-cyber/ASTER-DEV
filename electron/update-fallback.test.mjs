@@ -99,7 +99,11 @@ describe("signing", () => {
 describe("source builds", () => {
   it("looks in the usual clone folders, explicit ASTER_SOURCE_DIR first", () => {
     expect(sourceCandidates({ ASTER_SOURCE_DIR: "/src/aster" }, "/Users/me")).toEqual([
-      "/src/aster", "/Users/me/Projects/ASTER", "/Users/me/Developer/ASTER", "/Users/me/Code/ASTER", "/Users/me/ASTER",
+      "/src/aster",
+      join("/Users/me", "Projects", "ASTER"),
+      join("/Users/me", "Developer", "ASTER"),
+      join("/Users/me", "Code", "ASTER"),
+      join("/Users/me", "ASTER"),
     ]);
   });
 
@@ -238,7 +242,7 @@ describe("manual updater", () => {
     await updater.download();
     expect(states.some((s) => s.status === "downloading" && s.percent === 45)).toBe(true);
     expect(state()).toMatchObject({ status: "downloaded", message: "Update downloaded — drag ASTER to Applications" });
-    expect(state().dmgPath).toMatch(/Downloads\/ASTER-0\.1\.93-arm64\.dmg$/);
+    expect(state().dmgPath).toMatch(/Downloads[\\/]ASTER-0\.1\.93-arm64\.dmg$/);
     expect(deps.openPath).toHaveBeenCalledWith(state().dmgPath);
     await updater.install();
     expect(deps.openPath).toHaveBeenCalledTimes(2);
