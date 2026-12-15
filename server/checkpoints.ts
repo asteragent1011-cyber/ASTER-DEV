@@ -33,6 +33,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync,
 import { homedir } from "node:os";
 import { isAbsolute, join, parse, resolve } from "node:path";
 
+import { BEFORE_RESTORE_LABEL, type CheckpointFile, type CheckpointFileChange } from "../shared/ide/checkpoints.ts";
 import { DATA_DIR } from "./config.ts";
 import { normalizeRel } from "./ide/safe-path.ts";
 
@@ -461,14 +462,6 @@ async function nameStatus(range: string[], cwd: string, env: NodeJS.ProcessEnv, 
   return files;
 }
 
-export interface CheckpointFileChange {
-  path: string;
-  status: keyof CheckpointDiff;
-  /** Line counts; absent for a binary file. */
-  additions?: number;
-  deletions?: number;
-}
-
 /** What changed from one checkpoint to another or, without `to`, to the
  * folder as it is now. Null when there is nothing to compare: an unknown
  * hash, a refused folder, or checkpoints being off. */
@@ -487,10 +480,6 @@ export async function diffBetween(botId: string, cwd: string, from: string, to?:
     return files.map((file) => ({ ...file, ...counts.get(file.path) }));
   });
 }
-
-export type CheckpointFile =
-  | { kind: "text"; content: string }
-  | { kind: "missing" | "binary" | "tooLarge" };
 
 /** One file as it was at a checkpoint. `rel` is a workspace path and is
  * judged like every other one (throws IdePathError). Null when the
@@ -597,7 +586,7 @@ export async function restore(botId: string, cwd: string, hash: string): Promise
       // safety point: whatever is about to be overwritten becomes restorable
       await ensureShadow(worktree, env, shadow);
       const keepsHistory = (await historyRefs(worktree, env)).length > 0;
-      const safety = await commitAll(worktree, env, "before restore");
+      const safety = await commitAll(worktree, env, BEFORE_RESTORE_LABEL);
       if (!safety.complete) {
         return {
           ok: false,

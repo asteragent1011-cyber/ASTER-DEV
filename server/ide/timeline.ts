@@ -3,6 +3,7 @@
 // joined with the turns that started from it. Checkpoints live in one shadow
 // repo per bot (server/checkpoints.ts); the turns come from digest messages.
 import type { TurnDigest } from "../../shared/digest.ts";
+import type { TimelineEntry, TimelineTurn } from "../../shared/ide/checkpoints.ts";
 import * as checkpoints from "../checkpoints.ts";
 import type { IdeWorkspace } from "./workspaces.ts";
 
@@ -10,7 +11,7 @@ interface TimelineMessage {
   kind: string;
   turnId?: string;
   digest?: TurnDigest;
-  engine?: { instanceId: string; driver: string; model?: string };
+  engine?: TimelineTurn["engine"];
 }
 
 /** The store reads the timeline needs. */
@@ -20,22 +21,6 @@ export interface TimelineStore {
   tasks(botId: string): ReadonlyArray<{ threadId: string; cwd?: string | null }>;
   groupTasks(groupId: string): ReadonlyArray<{ threadId: string; pinnedCwd?: string | null }>;
   messagesFor(threadId: string): readonly TimelineMessage[];
-}
-
-export interface TimelineTurn {
-  threadId: string;
-  turnId: string;
-  at: number;
-  reply: string;
-  files?: TurnDigest["files"];
-  engine?: TimelineMessage["engine"];
-}
-
-export interface TimelineEntry extends checkpoints.Checkpoint {
-  botId: string;
-  /** Turns that started from these files, oldest first. A turn that changed
-   * nothing shares its checkpoint with the next one. */
-  turns: TimelineTurn[];
 }
 
 function assistantBots(store: TimelineStore, workspace: IdeWorkspace): string[] {
