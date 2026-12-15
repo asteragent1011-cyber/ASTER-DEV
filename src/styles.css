@@ -11,6 +11,17 @@
   }
 }
 
+/* The navigation rail is a labelled sidebar from lg up, unless the person
+   collapsed it to icons (NavigationRail, data-rail-collapsed). Use
+   `rail-wide:` instead of `lg:` for anything inside the rail. */
+@custom-variant rail-wide {
+  @media (min-width: 1024px) {
+    &:where(.aster-nav:not([data-rail-collapsed]), .aster-nav:not([data-rail-collapsed]) *) {
+      @slot;
+    }
+  }
+}
+
 /* Inline mentions keep the surrounding font metrics, including in the
    textarea mirror. No padding/border/font-weight changes that shift the caret. */
 .mention-highlight {
