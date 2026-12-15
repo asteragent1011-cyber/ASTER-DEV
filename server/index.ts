@@ -586,6 +586,10 @@ import { ROUTES, dispatchRoutes } from "./routes/table.ts";
 import { createHostedSlackRoutes } from "./routes/hosted-slack.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts";
 import { createBotMemoryRoutes } from "./routes/bot-memory.ts";
+import { createIdeRoutes } from "./routes/ide.ts";
+import { IdeWorkspaces } from "./ide/workspaces.ts";
+import { WorkspaceWatchers } from "./ide/watch.ts";
+import { textWithEditorContext } from "./ide/context.ts";
 import { createDeciderRoutes } from "./routes/decider.ts";
 import { createRetellRoutes, describeRetell } from "./routes/retell.ts";
 import { RetellBridge, type BridgeCall } from "./retell-bridge/bridge.ts";
@@ -14631,6 +14635,46 @@ ROUTES.push(createHostedSlackRoutes({ bot: (id) => store.bot(id), hostedReady: (
 // its file, so New bot cannot disagree with it. No organization: none.
 const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
 ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses }));
+// The ASTER IDE (/api/ide/*): desktop-owner only (request-auth.ts). Binding
+// a workspace opens a new task (or room task) that works in its folder, the
+// same way a task pinned to a project folder does — checkpoints, the
+// one-thread-per-folder lock and approvals all apply unchanged.
+const ideWatchers = new WorkspaceWatchers();
+ROUTES.push(createIdeRoutes({
+  workspaces: new IdeWorkspaces(DATA_DIR),
+  watchers: ideWatchers,
+  bindBot: (botId, root, title) => {
+    const bot = store.bot(botId);
+    if (!bot) return null;
+    if (phoneSecretSubmissions.hasBot(bot.id)) {
+      throw Object.assign(new Error("this bot is securely saving a credential — try again when it finishes"), { status: 409 });
+    }
+    const task = store.createTask(bot.id, title, true);
+    if (!task) return null;
+    store.pinTaskCwd(bot.id, task.threadId, root, { privateOnly: true });
+    const fresh = store.bot(bot.id)!;
+    broadcast({
+      kind: "bot",
+      bot: { ...wireBot(fresh), messages: store.messagesFor(fresh.threadId), activeLeafId: store.activeLeaf(fresh.threadId), tasks: store.tasks(fresh.id).map(wireTask) },
+    });
+    return task.threadId;
+  },
+  bindRoom: (groupId, root, title) => {
+    const group = store.group(groupId);
+    if (!group || group.dm) return null;
+    if (channelTaskBlocked(group)) {
+      throw Object.assign(new Error("this room is working or waiting on you — finish that turn first"), { status: 409 });
+    }
+    if (phoneSecretSubmissions.hasGroup(group.id)) {
+      throw Object.assign(new Error("this room is securely saving a credential — try again when it finishes"), { status: 409 });
+    }
+    store.patchGroup(group.id, { cwd: root });
+    const task = store.createGroupTask(group.id, title);
+    if (!task) return null;
+    broadcast({ kind: "group", group: groupWithThread(store.group(group.id)!) });
+    return task.threadId;
+  },
+}));
 // The bot-memory panel's routes (MEMORY.md, memory/ topics, journal); the
 // store lookups — the 404 precheck and journal thread titles — stay explicit.
 ROUTES.push(createBotMemoryRoutes({
@@ -19036,8 +19080,15 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
       }
-      const text = String(body.text ?? "").trim();
-      if (!text) return json(res, 400, { error: "text required" });
+      const typed = String(body.text ?? "").trim();
+      if (!typed) return json(res, 400, { error: "text required" });
+      // The IDE's editor context rides at the end of the line (server/ide/context.ts).
+      let text: string;
+      try {
+        text = textWithEditorContext(typed, body.ide);
+      } catch {
+        return json(res, 400, { error: "ide context is malformed" });
+      }
       const group = store.group(m[1]);
       if (!group) return json(res, 404, { error: "no such group" });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") {
@@ -20709,8 +20760,15 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           ? "onBehalfOf must name the person with an email address, a name, or both"
           : "guarded sends require threadId, sendId, text and expectedActiveLeafId" });
       }
-      const text = String(body.text ?? "").trim();
-      if (!text) return json(res, 400, { error: "text required" });
+      const typed = String(body.text ?? "").trim();
+      if (!typed) return json(res, 400, { error: "text required" });
+      // The IDE's editor context rides at the end of the line (server/ide/context.ts).
+      let text: string;
+      try {
+        text = textWithEditorContext(typed, body.ide);
+      } catch {
+        return json(res, 400, { error: "ide context is malformed" });
+      }
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
       requirePinnedClientThread(bot.id, body.threadId);
