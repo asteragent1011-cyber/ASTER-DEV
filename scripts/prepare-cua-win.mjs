@@ -84,18 +84,49 @@ async function officialBinary() {
   }
   const archive = join(cache, release.file);
   await writeFile(archive, bytes);
-  await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-    "Expand-Archive -LiteralPath $env:OMB_CUA_ARCHIVE -DestinationPath $env:OMB_CUA_EXTRACT"], {
-    env: { ...process.env, OMB_CUA_ARCHIVE: archive, OMB_CUA_EXTRACT: cache },
-    timeout: 60_000,
-    windowsHide: true,
-  });
+  const extraction = await extractZip(archive, cache);
   const probe = await settledVersion(cachedBinary);
   if (probe.version !== expectedVersion) {
-    const why = probe.version ? `it reports ${probe.version}` : `${probe.detail}; ${await extractionReport(cache)}`;
+    const why = probe.version ? `it reports ${probe.version}` : `${probe.detail}; ${extraction}; ${await extractionReport(cache)}`;
     throw new Error(`downloaded CUA Driver does not report version ${expectedVersion}: ${why}`);
   }
   return cachedBinary;
+}
+
+/** Unzip with Windows' own tar.exe (bsdtar, reads zip; on every Windows 10+
+ * and Server 2019+). Expand-Archive is the fallback only: launched from a
+ * PowerShell 7 step, Windows PowerShell inherits PowerShell 7's
+ * PSModulePath and Expand-Archive can then extract nothing without failing,
+ * which is what CI runners started doing in December 2026. Returns what the
+ * extractor said, for the error message when the exe is still missing. */
+async function extractZip(archive, destination) {
+  const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  const said = [];
+  if (existsSync(tar)) {
+    try {
+      const { stdout, stderr } = await run(tar, ["-xf", archive, "-C", destination], { timeout: 60_000, windowsHide: true });
+      said.push(`tar: ${`${stdout}${stderr}`.trim() || "ok"}`);
+      if (existsSync(join(destination, "cua-driver.exe"))) return said.join("; ");
+    } catch (error) {
+      said.push(`tar failed: ${error?.message ?? error}`.slice(0, 300));
+    }
+  } else {
+    said.push(`no ${tar}`);
+  }
+  const env = { ...process.env, OMB_CUA_ARCHIVE: archive, OMB_CUA_EXTRACT: destination };
+  for (const key of Object.keys(env)) if (key.toLowerCase() === "psmodulepath") delete env[key];
+  try {
+    const { stdout, stderr } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:OMB_CUA_ARCHIVE -DestinationPath $env:OMB_CUA_EXTRACT -Force"], {
+      env,
+      timeout: 60_000,
+      windowsHide: true,
+    });
+    said.push(`Expand-Archive: ${`${stdout}${stderr}`.trim() || "ok"}`);
+  } catch (error) {
+    said.push(`Expand-Archive failed: ${error?.message ?? error}`.slice(0, 400));
+  }
+  return said.join("; ");
 }
 
 /** What the extraction actually left, and what Windows Defender says it
