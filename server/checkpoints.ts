@@ -14,6 +14,10 @@
 // retained checkpoint, and "undo the undo" is one more restore. Ignored/excluded files
 // (node_modules, .env, media) are never snapshotted and never removed by one.
 //
+// A folder keeps one checkpoint unless the caller asks for history (folders
+// open in the ASTER IDE, whose timeline lists earlier turns): then the newest
+// MAX_HISTORY stay reachable through refs under HISTORY_REFS.
+//
 // Failure policy: checkpointing is best-effort convenience, never load-bearing.
 // Any git failure disables the feature for that bot for the rest of the
 // session and logs — nothing here ever throws into the turn path.
@@ -30,6 +34,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, parse, resolve } from "node:path";
 
 import { DATA_DIR } from "./config.ts";
+import { normalizeRel } from "./ide/safe-path.ts";
 
 export const CHECKPOINTS_DIR = join(DATA_DIR, "checkpoints");
 
@@ -39,6 +44,11 @@ export type RestoreResult = { ok: true } | { ok: false; error: string };
 /** Full sha1 hex only. The API hands out full hashes; accepting anything
  * looser would let arbitrary revspecs ("HEAD~3", "main@{u}") reach git. */
 const COMMIT_HASH = /^[0-9a-f]{40}$/;
+
+const HISTORY_REFS = "refs/aster/history";
+export const MAX_HISTORY = 30;
+/** The largest file a checkpoint hands back as text. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 // What a checkpoint deliberately does not carry. Restores must never delete
 // these either: `git clean -fd` (without -x) leaves ignored files alone, so
@@ -311,6 +321,28 @@ async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string,
   }
 }
 
+/** Refs of the checkpoints kept besides HEAD, newest first: their names
+ * start with the time they were recorded. */
+async function historyRefs(cwd: string, env: NodeJS.ProcessEnv): Promise<Array<{ ref: string; hash: string }>> {
+  const out = await runGit(["for-each-ref", "--sort=-refname", "--format=%(refname) %(objectname)", HISTORY_REFS], cwd, env);
+  return out.split("\n").filter(Boolean).map((line) => {
+    const [ref = "", hash = ""] = line.split(" ");
+    return { ref, hash };
+  });
+}
+
+/** Keep `hash` reachable after HEAD moves on, and let go of the oldest. */
+async function recordHistory(cwd: string, env: NodeJS.ProcessEnv, hash: string): Promise<void> {
+  const kept = await historyRefs(cwd, env);
+  if (kept[0]?.hash === hash) return;
+  await runGit(["update-ref", `${HISTORY_REFS}/${String(Date.now()).padStart(15, "0")}-${hash}`, hash], cwd, env);
+  await dropHistory(cwd, env, kept.slice(MAX_HISTORY - 1));
+}
+
+async function dropHistory(cwd: string, env: NodeJS.ProcessEnv, refs: ReadonlyArray<{ ref: string }>): Promise<void> {
+  for (const { ref } of refs) await runGit(["update-ref", "-d", ref], cwd, env);
+}
+
 type CommitResult = { hash: string; complete: boolean };
 
 /** Capture fully before advancing HEAD. A partial add must never replace
@@ -352,8 +384,16 @@ async function collectObsolete(cwd: string, env: NodeJS.ProcessEnv): Promise<voi
 
 /** Snapshot the folder. Returns the checkpoint hash, or null when the
  * feature is off for this bot, git is missing, or the folder is refused.
+ * `history` keeps earlier checkpoints too (up to MAX_HISTORY); without it
+ * the new one replaces them all.
  * Never throws — this is called fire-and-forget on the turn path. */
-export async function snapshot(botId: string, cwd: string, label: string, signal?: AbortSignal): Promise<string | null> {
+export async function snapshot(
+  botId: string,
+  cwd: string,
+  label: string,
+  signal?: AbortSignal,
+  { history = false }: { history?: boolean } = {},
+): Promise<string | null> {
   if (signal?.aborted) return null;
   if (disabledBots.has(botId)) return null;
   if (!(await gitAvailable())) return null;
@@ -366,6 +406,8 @@ export async function snapshot(botId: string, cwd: string, label: string, signal
       await ensureShadow(worktree, env, shadow, signal);
       const result = await commitAll(worktree, env, label, signal);
       if (!result.complete) return null;
+      if (history) await recordHistory(worktree, env, result.hash);
+      else await dropHistory(worktree, env, await historyRefs(worktree, env));
       await collectObsolete(worktree, env);
       return result.hash;
     });
@@ -391,19 +433,9 @@ export async function diffWorkingTree(botId: string, cwd: string, fromHash: stri
     const shadow = shadowDir(botId, worktree);
     const env = gitEnv(shadow, worktree);
     return await serialize(shadow, async () => {
-      await ensureShadow(worktree, env, shadow, signal);
-      await runGit(["read-tree", "--empty"], worktree, env, signal);
-      await runGit(["add", "-A", "--ignore-errors", "."], worktree, env, signal);
-      const out = await runGit(["diff", "--cached", "--name-status", "--no-renames", "-z", fromHash], worktree, env, signal);
+      await stageWorkingTree(worktree, env, shadow, signal);
       const diff: CheckpointDiff = { changed: [], added: [], deleted: [] };
-      const fields = out.split("\0").filter((field) => field.length > 0);
-      for (let i = 0; i + 1 < fields.length; i += 2) {
-        const status = fields[i]!;
-        const path = fields[i + 1]!;
-        if (status.startsWith("A")) diff.added.push(path);
-        else if (status.startsWith("D")) diff.deleted.push(path);
-        else diff.changed.push(path);
-      }
+      for (const { status, path } of await nameStatus(["--cached", fromHash], worktree, env, signal)) diff[status].push(path);
       return diff;
     });
   } catch {
@@ -411,9 +443,99 @@ export async function diffWorkingTree(botId: string, cwd: string, fromHash: stri
   }
 }
 
-/** The latest usable checkpoint (plus legacy history until the next snapshot). Empty when nothing
- * was ever snapshotted (listing never creates the shadow repo). The empty
- * base marker is omitted — it is not a state anyone should return to. */
+/** Put the folder as it is now into the shadow index, and only there. */
+async function stageWorkingTree(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<void> {
+  await ensureShadow(cwd, env, shadow, signal);
+  await runGit(["read-tree", "--empty"], cwd, env, signal);
+  await runGit(["add", "-A", "--ignore-errors", "."], cwd, env, signal);
+}
+
+async function nameStatus(range: string[], cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<Array<{ status: keyof CheckpointDiff; path: string }>> {
+  const out = await runGit(["diff", "--name-status", "--no-renames", "-z", ...range], cwd, env, signal);
+  const fields = out.split("\0").filter((field) => field.length > 0);
+  const files: Array<{ status: keyof CheckpointDiff; path: string }> = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const letter = fields[i]!;
+    files.push({ status: letter.startsWith("A") ? "added" : letter.startsWith("D") ? "deleted" : "changed", path: fields[i + 1]! });
+  }
+  return files;
+}
+
+export interface CheckpointFileChange {
+  path: string;
+  status: keyof CheckpointDiff;
+  /** Line counts; absent for a binary file. */
+  additions?: number;
+  deletions?: number;
+}
+
+/** What changed from one checkpoint to another or, without `to`, to the
+ * folder as it is now. Null when there is nothing to compare: an unknown
+ * hash, a refused folder, or checkpoints being off. */
+export async function diffBetween(botId: string, cwd: string, from: string, to?: string, signal?: AbortSignal): Promise<CheckpointFileChange[] | null> {
+  if (to !== undefined && !COMMIT_HASH.test(to)) return null;
+  return readShadow(botId, cwd, from, async (worktree, env, shadow) => {
+    if (to === undefined) await stageWorkingTree(worktree, env, shadow, signal);
+    const range = to === undefined ? ["--cached", from] : [from, to];
+    const files: CheckpointFileChange[] = await nameStatus(range, worktree, env, signal);
+    const counts = new Map<string, { additions: number; deletions: number }>();
+    for (const row of (await runGit(["diff", "--numstat", "--no-renames", "-z", ...range], worktree, env, signal)).split("\0")) {
+      const [additions = "", deletions = "", ...path] = row.split("\t");
+      // a binary file counts as "-"
+      if (/^\d+$/.test(additions)) counts.set(path.join("\t"), { additions: Number(additions), deletions: Number(deletions) });
+    }
+    return files.map((file) => ({ ...file, ...counts.get(file.path) }));
+  });
+}
+
+export type CheckpointFile =
+  | { kind: "text"; content: string }
+  | { kind: "missing" | "binary" | "tooLarge" };
+
+/** One file as it was at a checkpoint. `rel` is a workspace path and is
+ * judged like every other one (throws IdePathError). Null when the
+ * checkpoint itself cannot be read. */
+export async function fileAt(botId: string, cwd: string, hash: string, rel: string): Promise<CheckpointFile | null> {
+  const path = normalizeRel(rel);
+  return readShadow(botId, cwd, hash, async (worktree, env): Promise<CheckpointFile> => {
+    // "<mode> <type> <object> <size>\t<path>"; literal so a name like
+    // "[id].tsx" or ":x" is a name, not a pattern.
+    const [entry = ""] = (await runGit(["--literal-pathspecs", "ls-tree", "-l", "-z", hash, "--", path], worktree, env)).split("\0");
+    const [, type, object, size] = entry.split("\t")[0]!.split(/\s+/);
+    if (type !== "blob" || !object) return { kind: "missing" };
+    if (Number(size) > MAX_FILE_BYTES) return { kind: "tooLarge" };
+    const content = await runGit(["cat-file", "blob", object], worktree, env);
+    return content.slice(0, 8000).includes("\0") ? { kind: "binary" } : { kind: "text", content };
+  });
+}
+
+/** Run a read against an existing checkpoint, in turn with the writers. A
+ * failed read answers null and never switches checkpoints off. */
+async function readShadow<T>(
+  botId: string,
+  cwd: string,
+  hash: string,
+  read: (worktree: string, env: NodeJS.ProcessEnv, shadow: string) => Promise<T>,
+): Promise<T | null> {
+  if (!COMMIT_HASH.test(hash) || !(await checkpointsEnabled(botId, cwd))) return null;
+  try {
+    const worktree = realpathSync(resolve(cwd));
+    const shadow = shadowDir(botId, worktree);
+    if (!existsSync(join(shadow, ".git", "HEAD"))) return null;
+    const env = gitEnv(shadow, worktree);
+    return await serialize(shadow, async () => {
+      await runGit(["cat-file", "-e", `${hash}^{commit}`], worktree, env);
+      return await read(worktree, env, shadow);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** The usable checkpoints, newest first: the latest one, plus earlier ones
+ * where history is kept (and legacy history until the next snapshot). Empty
+ * when nothing was ever snapshotted (listing never creates the shadow repo).
+ * The empty base marker is omitted — it is not a state anyone should return to. */
 export async function listCheckpoints(botId: string, cwd: string): Promise<Checkpoint[]> {
   if (disabledBots.has(botId)) return [];
   if (!(await gitAvailable())) return [];
@@ -424,9 +546,10 @@ export async function listCheckpoints(botId: string, cwd: string): Promise<Check
     if (!existsSync(join(shadow, ".git", "HEAD"))) return [];
     return await serialize(shadow, async () => {
       const env = gitEnv(shadow, worktree);
-      const out = await runGit(["log", "--format=%H%x09%ct%x09%s"], worktree, env);
+      const kept = (await historyRefs(worktree, env)).map(({ hash }) => hash);
+      // the only commit without a parent is the empty base marker
+      const out = await runGit(["log", "--date-order", "--min-parents=1", "--format=%H%x09%ct%x09%s", "HEAD", ...kept], worktree, env);
       const lines = out.split("\n").filter((line) => line.trim() !== "");
-      lines.pop(); // the root of the log is always the empty base marker
       return lines.flatMap((line) => {
         const [hash, seconds, ...subject] = line.split("\t");
         if (!hash || !COMMIT_HASH.test(hash)) return [];
@@ -473,6 +596,7 @@ export async function restore(botId: string, cwd: string, hash: string): Promise
       if (base === hash) return { ok: false, error: "that is the empty base marker, not a checkpoint" };
       // safety point: whatever is about to be overwritten becomes restorable
       await ensureShadow(worktree, env, shadow);
+      const keepsHistory = (await historyRefs(worktree, env)).length > 0;
       const safety = await commitAll(worktree, env, "before restore");
       if (!safety.complete) {
         return {
@@ -480,6 +604,7 @@ export async function restore(botId: string, cwd: string, hash: string): Promise
           error: "restore stopped because some current files could not be added to the safety checkpoint",
         };
       }
+      if (keepsHistory) await recordHistory(worktree, env, safety.hash);
       // Index AND work tree move to the source; HEAD stays put. --staged
       // matters: with a work-tree-only restore, a file that exists in the
       // source but not in the index (deleted in a later checkpoint, now
@@ -490,8 +615,8 @@ export async function restore(botId: string, cwd: string, hash: string): Promise
       // (unreadable files, add races) — never ignored/excluded files (no -x).
       await runGit(["restore", "--source", hash, "--staged", "--worktree", "--", "."], worktree, env);
       await runGit(["clean", "-fd"], worktree, env);
-      // Retain the pre-restore safety point, not another copy of the state
-      // now on disk. Reset only the shadow index so it cannot pin old blobs.
+      // Retain the pre-restore safety point (and the history, where kept),
+      // not another copy of the state now on disk. Reset only the shadow index so it cannot pin old blobs.
       await runGit(["read-tree", "HEAD"], worktree, env);
       await collectObsolete(worktree, env);
       return { ok: true };

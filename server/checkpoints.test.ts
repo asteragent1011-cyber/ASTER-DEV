@@ -19,7 +19,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 const DATA_ROOT = mkdtempSync(join(tmpdir(), "omb-checkpoints-"));
 process.env.OMB_DATA_DIR = join(DATA_ROOT, "data");
 
-const { CHECKPOINTS_DIR, checkpointsEnabled, listCheckpoints, refusalReason, restore, snapshot } = await import(
+const { CHECKPOINTS_DIR, checkpointsEnabled, diffBetween, fileAt, listCheckpoints, MAX_HISTORY, refusalReason, restore, snapshot } = await import(
   "./checkpoints.ts"
 );
 
@@ -405,5 +405,105 @@ describe("diffWorkingTree", () => {
     const hash = await snapshot(bot, cwd, "turn bbbbbbbb");
     expect(await diffWorkingTree(bot, cwd, hash!)).toEqual({ changed: [], added: [], deleted: [] });
     expect(await diffWorkingTree(bot, homedir(), hash!)).toBeNull();
+  });
+});
+
+describe("history", () => {
+  const keep = (bot: string, cwd: string, label: string) => snapshot(bot, cwd, label, undefined, { history: true });
+
+  it("keeps earlier turns, newest first, and restores any of them", async () => {
+    const { bot, cwd } = workspace();
+    const hashes: Array<string | null> = [];
+    for (const text of ["one", "two", "three"]) {
+      writeFileSync(join(cwd, "a.txt"), text);
+      hashes.push(await keep(bot, cwd, `turn ${text}`));
+    }
+    expect((await listCheckpoints(bot, cwd)).map((c) => c.label)).toEqual(["turn three", "turn two", "turn one"]);
+    // a turn that starts from the same files is the same checkpoint
+    expect(await keep(bot, cwd, "turn again")).toBe(hashes[2]);
+    expect(await listCheckpoints(bot, cwd)).toHaveLength(3);
+
+    writeFileSync(join(cwd, "a.txt"), "four");
+    expect(await restore(bot, cwd, hashes[0]!)).toEqual({ ok: true });
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("one");
+    // the replaced state joins the history and outlives the next turn
+    await keep(bot, cwd, "turn five");
+    const undo = (await listCheckpoints(bot, cwd)).find((c) => c.label === "before restore");
+    expect(await restore(bot, cwd, undo!.hash)).toEqual({ ok: true });
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("four");
+  });
+
+  it("drops the oldest past the limit, and all of it once history is not asked for", async () => {
+    const { bot, cwd } = workspace();
+    for (let i = 0; i < MAX_HISTORY + 2; i++) {
+      writeFileSync(join(cwd, "a.txt"), `v${i}`);
+      await keep(bot, cwd, `turn ${i}`);
+    }
+    const labels = (await listCheckpoints(bot, cwd)).map((c) => c.label);
+    expect(labels).toHaveLength(MAX_HISTORY);
+    expect(labels).not.toContain("turn 1");
+    expect(labels).toContain("turn 2");
+    writeFileSync(join(cwd, "a.txt"), "last");
+    const latest = await snapshot(bot, cwd, "no history");
+    expect((await listCheckpoints(bot, cwd)).map((c) => c.hash)).toEqual([latest]);
+  }, 120_000);
+});
+
+describe("diffBetween and fileAt", () => {
+  it("compares two checkpoints, and one with the folder as it is now", async () => {
+    const { bot, cwd } = workspace();
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "src", "edit.ts"), "a\nb\nc\n");
+    writeFileSync(join(cwd, "gone.txt"), "bye\n");
+    const first = (await snapshot(bot, cwd, "turn 1", undefined, { history: true }))!;
+    writeFileSync(join(cwd, "src", "edit.ts"), "a\nB\nc\nd\n");
+    unlinkSync(join(cwd, "gone.txt"));
+    writeFileSync(join(cwd, "data.bin"), Buffer.from([0, 1, 2]));
+    const second = (await snapshot(bot, cwd, "turn 2", undefined, { history: true }))!;
+    const between = [
+      { path: "data.bin", status: "added" },
+      { path: "gone.txt", status: "deleted", additions: 0, deletions: 1 },
+      { path: "src/edit.ts", status: "changed", additions: 2, deletions: 1 },
+    ];
+    expect(await diffBetween(bot, cwd, first, second)).toEqual(between);
+
+    writeFileSync(join(cwd, "new file.txt"), "hi\n");
+    expect(await diffBetween(bot, cwd, first)).toEqual([
+      between[0], between[1], { path: "new file.txt", status: "added", additions: 1, deletions: 0 }, between[2],
+    ]);
+    expect(await diffBetween(bot, cwd, second)).toEqual([{ path: "new file.txt", status: "added", additions: 1, deletions: 0 }]);
+    // comparing never adds or replaces a checkpoint
+    expect((await listCheckpoints(bot, cwd)).map((c) => c.hash).sort()).toEqual([first, second].sort());
+
+    expect(await fileAt(bot, cwd, first, "src/edit.ts")).toEqual({ kind: "text", content: "a\nb\nc\n" });
+    expect(await fileAt(bot, cwd, second, "src/edit.ts")).toEqual({ kind: "text", content: "a\nB\nc\nd\n" });
+    expect(await fileAt(bot, cwd, second, "gone.txt")).toEqual({ kind: "missing" });
+    expect(await fileAt(bot, cwd, second, "src")).toEqual({ kind: "missing" });
+    expect(await fileAt(bot, cwd, second, "data.bin")).toEqual({ kind: "binary" });
+  });
+
+  it("takes a file name literally and refuses paths outside the folder", async () => {
+    const { bot, cwd } = workspace();
+    writeFileSync(join(cwd, "[id].ts"), "route\n");
+    writeFileSync(join(cwd, "i.ts"), "other\n");
+    const hash = (await snapshot(bot, cwd, "turn"))!;
+    expect(await fileAt(bot, cwd, hash, "[id].ts")).toEqual({ kind: "text", content: "route\n" });
+    expect(await fileAt(bot, cwd, hash, "*.ts")).toEqual({ kind: "missing" });
+    for (const path of ["../secret", "/etc/passwd", "C:\\x", "a\0b"]) await expect(fileAt(bot, cwd, hash, path)).rejects.toThrow("path");
+  });
+
+  it("answers nothing for revspecs, unknown hashes and folders without checkpoints", async () => {
+    const { bot, cwd } = workspace();
+    const unknown = "0".repeat(40);
+    expect(await diffBetween(bot, cwd, unknown)).toBeNull();
+    writeFileSync(join(cwd, "a.txt"), "one");
+    const hash = (await snapshot(bot, cwd, "turn"))!;
+    expect(await diffBetween(bot, cwd, "HEAD")).toBeNull();
+    expect(await diffBetween(bot, cwd, hash, "HEAD~1")).toBeNull();
+    expect(await diffBetween(bot, cwd, unknown)).toBeNull();
+    expect(await fileAt(bot, cwd, unknown, "a.txt")).toBeNull();
+    expect(await fileAt(bot, homedir(), hash, "a.txt")).toBeNull();
+    // a failed read leaves checkpoints on
+    expect(await checkpointsEnabled(bot, cwd)).toBe(true);
   });
 });
