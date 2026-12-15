@@ -20,7 +20,7 @@ interface FileEntry {
 }
 
 /** What a diff tab shows on its left side. */
-export type DiffBase = { kind: "head" } | { kind: "disk" };
+export type DiffBase = { kind: "head" } | { kind: "disk" } | { kind: "checkpoint"; hash: string; label: string };
 
 type Loaded = { ok: true; model: Monaco.editor.ITextModel } | { ok: false; status: TabInfo["status"]; error?: string; image?: TabInfo["image"] };
 
@@ -40,13 +40,15 @@ function adoptDiskText(entry: FileEntry, content: string, etag: string): void {
 }
 
 function diffKey(path: string, base: DiffBase): string {
-  return `${base.kind}:${path}`;
+  return base.kind === "checkpoint" ? `checkpoint:${base.hash}:${path}` : `${base.kind}:${path}`;
 }
 
 function diffLabels(base: DiffBase): NonNullable<TabInfo["diff"]> {
-  return base.kind === "head"
-    ? { title: "HEAD ↔ working", left: "HEAD", right: "Now" }
-    : { title: "disk ↔ yours", left: "On disk", right: "Yours", editable: true };
+  switch (base.kind) {
+    case "head": return { title: "HEAD ↔ working", left: "HEAD", right: "Now" };
+    case "disk": return { title: "disk ↔ yours", left: "On disk", right: "Yours", editable: true };
+    case "checkpoint": return { title: "checkpoint ↔ now", left: base.label, right: "Now" };
+  }
 }
 
 export interface Documents {
@@ -92,8 +94,8 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     setTabs((current) => current.map((tab) => (tab.path === path && tab.dirty !== dirty ? { ...tab, dirty } : tab)));
   }, []);
 
-  const createModel = useCallback((scheme: string, path: string, content: string) => {
-    const uri = monaco.Uri.from({ scheme, path: `/${workspaceId}/${path}` });
+  const createModel = useCallback((scheme: string, path: string, content: string, query?: string) => {
+    const uri = monaco.Uri.from({ scheme, path: `/${workspaceId}/${path}`, query });
     monaco.editor.getModel(uri)?.dispose();
     return monaco.editor.createModel(content, languageForPath(path, monaco.languages.getLanguages()), uri);
   }, [monaco, workspaceId]);
@@ -137,6 +139,11 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
 
   const readOriginal = useCallback(async (path: string, base: DiffBase): Promise<string> => {
     if (base.kind === "head") return (await ideApi.gitHead(workspaceId, path)) ?? "";
+    if (base.kind === "checkpoint") {
+      const file = await ideApi.checkpointFile(workspaceId, base.hash, path);
+      if (file.kind === "binary" || file.kind === "tooLarge") throw new Error("This file was binary or larger than 5 MB at that checkpoint.");
+      return file.kind === "text" ? file.content : "";
+    }
     return files.current.get(path)?.disk?.content ?? "";
   }, [workspaceId]);
 
@@ -150,7 +157,10 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
       return;
     }
     try {
-      const original = createModel(`aster-ide-${base.kind}`, path, await readOriginal(path, base));
+      const text = await readOriginal(path, base);
+      const shown = originals.current.get(key);
+      const original = shown ?? createModel("aster-ide-original", path, text, key);
+      if (shown && shown.getValue() !== text) shown.setValue(text);
       originals.current.set(key, original);
       patchTab(key, { status: "ready", model: result.model, original });
     } catch (error) {

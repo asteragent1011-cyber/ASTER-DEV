@@ -5,19 +5,24 @@
 // routes with the editor's context attached; terminals live in Electron's
 // main process.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Bot as BotIcon, Brain, Files, FolderOpen, GitBranch, Loader2, PanelBottom, PanelRight, Search, Trash2, X } from "lucide-react";
+import { Bot as BotIcon, Brain, Files, FolderOpen, GitBranch, History, Loader2, PanelBottom, PanelRight, Search, Trash2, X } from "lucide-react";
 
 import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { ideApi, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/lib/ide/api";
 import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, parentOf, shortcutLabel } from "@/lib/ide/workbench";
+import { announceOpenRoot, useCheckpointRequests, type CheckpointRequest } from "@/lib/ide/open-workspace";
+import { timelineRevision } from "@/lib/ide/timeline";
+import { relativeTime } from "@/lib/memory";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
+import type { TimelineEntry } from "../../../shared/ide/checkpoints";
 import { applySkinTheme, setupMonaco } from "./monaco-setup";
 import { EditorArea, type EditorCallbacks } from "./EditorArea";
 import { errorText, useDocuments } from "./useDocuments";
 import { ExplorerPanel, type ExplorerHandle } from "./ExplorerPanel";
 import { SearchPanel } from "./SearchPanel";
 import { ScmPanel } from "./ScmPanel";
+import { CheckpointsPanel } from "./CheckpointsPanel";
 import { MemoryPanel } from "./MemoryPanel";
 import { QuickOpen } from "./QuickOpen";
 import { TerminalPanel, type TerminalHandle } from "./TerminalPanel";
@@ -29,7 +34,7 @@ import { IdeComposerProvider, type IdeComposerBridge } from "./IdeComposerContex
 const LAST_WORKSPACE = "aster.ide.workspace";
 const LAYOUT = "aster.ide.layout";
 
-type Panel = "explorer" | "search" | "scm" | "memory";
+type Panel = "explorer" | "search" | "scm" | "checkpoints" | "memory";
 
 /** The strip along the window's top edge. In the IDE's own window it is
  * the title bar: it drags the window and clears the macOS traffic lights
@@ -56,6 +61,8 @@ export default function IdeWorkbench() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const workspace = workspaces?.find((candidate) => candidate.id === workspaceId) ?? null;
+  const openRoot = workspace?.root ?? null;
+  useEffect(() => { if (workspaces) announceOpenRoot(openRoot); }, [workspaces, openRoot]);
   const choose = (id: string | null) => {
     setWorkspaceId(id);
     if (id) localStorage.setItem(LAST_WORKSPACE, id);
@@ -336,6 +343,17 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     setAsk({ kind: "terminal", label: first.slice(0, 120), defaultText: "This failed in the terminal. Find the cause and fix it.", targetName, terminal: text });
   };
 
+  const openCheckpointDiff = useCallback((path: string, entry: TimelineEntry) => {
+    void openDiff(path, { kind: "checkpoint", hash: entry.hash, label: `Checkpoint · ${relativeTime(entry.at)}` });
+  }, [openDiff]);
+  const [checkpointFocus, setCheckpointFocus] = useState<CheckpointRequest | null>(null);
+  useCheckpointRequests(root, (request) => {
+    setSideOpen(true);
+    setPanel("checkpoints");
+    if (fit.side === "folded") setPeek(true);
+    setCheckpointFocus(request);
+  });
+
   const openBotMemory = bot ? () => dispatch({ type: "toggleSettings", open: true, section: "memory", botId: bot.id }) : undefined;
 
   // ── keyboard ───────────────────────────────────────────────────────
@@ -389,6 +407,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     { id: "explorer", label: "Explorer", icon: <Files size={20} /> },
     { id: "search", label: `Search (${shortcutLabel("F", { shift: true })})`, icon: <Search size={20} /> },
     { id: "scm", label: "Source control", icon: <GitBranch size={20} />, badge: git?.files.length || undefined },
+    { id: "checkpoints", label: "Checkpoints", icon: <History size={20} /> },
     { id: "memory", label: "Project memory", icon: <Brain size={20} /> },
   ];
 
@@ -459,6 +478,15 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
                   <SearchPanel workspaceId={id} focusNonce={searchFocus} onOpen={(path, line, column, length) => void openFile(path, { line, column, length })} />
                 )}
                 {panel === "scm" && <ScmPanel status={git} onOpenDiff={(path) => void openDiff(path, { kind: "head" })} onRefresh={refreshGit} />}
+                {panel === "checkpoints" && (
+                  <CheckpointsPanel
+                    workspace={workspace}
+                    revision={timelineRevision(Boolean(bot?.busy ?? group?.busyBotId), bot?.messages ?? group?.messages ?? [])}
+                    focus={checkpointFocus}
+                    onOpenDiff={openCheckpointDiff}
+                    onError={showError}
+                  />
+                )}
                 {panel === "memory" && (
                   <MemoryPanel workspaceId={id} present={memoryFiles} botName={bot?.name} onOpen={(path) => void openFile(path)} onOpenBotMemory={openBotMemory} onCreated={() => void checkMemoryFiles()} onError={showError} />
                 )}

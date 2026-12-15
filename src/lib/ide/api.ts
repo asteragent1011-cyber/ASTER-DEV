@@ -2,6 +2,7 @@
 // desktop window's session adds its owner capability below JavaScript, so
 // these are plain same-origin fetches.
 import { api } from "@/state/store";
+import type { CheckpointFile, CheckpointFileChange, TimelineEntry } from "../../../shared/ide/checkpoints";
 
 export interface IdeAssistant {
   kind: "bot" | "room";
@@ -85,6 +86,13 @@ export const ideApi = {
     api<{ matches: SearchMatch[]; truncated: boolean; engine: string }>(`${base(id)}/search`, { method: "POST", body: JSON.stringify(query), signal }),
   gitStatus: (id: string) => api<GitStatus>(`${base(id)}/git/status`),
   gitHead: (id: string, path: string) => api<{ content: string | null }>(`${base(id)}/git/head${q(path)}`).then((body) => body.content),
+  checkpoints: (id: string) => api<{ checkpoints: TimelineEntry[] }>(`/api/ide/checkpoints?ws=${encodeURIComponent(id)}`).then((body) => body.checkpoints),
+  /** What differs between a checkpoint and the folder as it is now. */
+  checkpointDiff: (id: string, hash: string) => api<{ files: CheckpointFileChange[]; truncated?: number }>(`/api/ide/checkpoints/${hash}/diff?ws=${encodeURIComponent(id)}`),
+  checkpointFile: (id: string, hash: string, path: string) =>
+    api<CheckpointFile>(`/api/ide/checkpoints/${hash}/file?ws=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`),
+  restoreCheckpoint: (botId: string, root: string, hash: string) =>
+    api(`/api/bots/${encodeURIComponent(botId)}/checkpoints/restore`, { method: "POST", body: JSON.stringify({ cwd: root, hash }) }),
   eventsUrl: (id: string) => `${base(id)}/events`,
 };
 
