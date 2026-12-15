@@ -5,7 +5,7 @@
 import type { TurnDigest } from "../../shared/digest.ts";
 import type { TimelineEntry, TimelineTurn } from "../../shared/ide/checkpoints.ts";
 import * as checkpoints from "../checkpoints.ts";
-import type { IdeWorkspace } from "./workspaces.ts";
+import type { IdeAssistant, IdeWorkspace } from "./workspaces.ts";
 
 interface TimelineMessage {
   kind: string;
@@ -17,10 +17,19 @@ interface TimelineMessage {
 /** The store reads the timeline needs. */
 export interface TimelineStore {
   bot(id: string): object | null | undefined;
-  group(id: string): { memberIds: string[] } | null | undefined;
+  group(id: string): { memberIds: string[]; cwd?: string | null } | null | undefined;
   tasks(botId: string): ReadonlyArray<{ threadId: string; cwd?: string | null }>;
   groupTasks(groupId: string): ReadonlyArray<{ threadId: string; pinnedCwd?: string | null }>;
   messagesFor(threadId: string): readonly TimelineMessage[];
+}
+
+/** Whether this bot task or room task is still there and works in `root`. A
+ * room's task is pinned to its folder by its first turn; until then it
+ * follows the room's desk. */
+export function worksIn(store: TimelineStore, { kind, id, threadId }: IdeAssistant, root: string): boolean {
+  if (kind === "bot") return Boolean(store.bot(id)) && store.tasks(id).some((task) => task.threadId === threadId && task.cwd === root);
+  const room = store.group(id);
+  return Boolean(room) && store.groupTasks(id).some((task) => task.threadId === threadId && (task.pinnedCwd ?? room?.cwd) === root);
 }
 
 function assistantBots(store: TimelineStore, workspace: IdeWorkspace): string[] {

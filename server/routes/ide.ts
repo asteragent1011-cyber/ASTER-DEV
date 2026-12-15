@@ -10,7 +10,7 @@ import type { ProposedEdits } from "../ide/file-edits.ts";
 import { gitStatus, headText } from "../ide/git.ts";
 import { IdePathError } from "../ide/safe-path.ts";
 import { listFiles, searchText } from "../ide/search.ts";
-import { checkpointOwner, listTimeline, type TimelineStore } from "../ide/timeline.ts";
+import { checkpointOwner, listTimeline, worksIn, type TimelineStore } from "../ide/timeline.ts";
 import type { WorkspaceWatchers } from "../ide/watch.ts";
 import type { IdeAssistant, IdeWorkspace, IdeWorkspaces } from "../ide/workspaces.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
@@ -32,7 +32,7 @@ const MAX_DIFF_FILES = 2_000;
 
 const openSchema = z.object({ root: z.string().min(1).max(4096) }).strict();
 const patchSchema = z.object({ openTabs: z.array(z.string().max(4096)).max(50) }).strict();
-const bindSchema = z.object({ kind: z.enum(["bot", "room"]), id: z.string().regex(/^[\w-]+$/) }).strict();
+const bindSchema = z.object({ kind: z.enum(["bot", "room"]), id: z.string().regex(/^[\w-]+$/), threadId: z.string().regex(/^[\w-]+$/).optional() }).strict();
 const writeSchema = z.object({ path: z.string().min(1), content: z.string(), etag: z.string().max(200).nullable() }).strict();
 const mkdirSchema = z.object({ path: z.string().min(1) }).strict();
 const renameSchema = z.object({ from: z.string().min(1), to: z.string().min(1) }).strict();
@@ -123,12 +123,15 @@ async function handleWorkspace(ctx: RouteContext, deps: IdeRouteDeps, workspace:
     case "POST bind": {
       const parsed = bindSchema.safeParse(await ctx.readBody(ctx.req));
       if (!parsed.success) return json(res, 400, { error: "kind (bot or room) and id required" });
+      const { kind, id, threadId: earlier } = parsed.data;
+      // Going back to an assistant used here before continues its task.
+      if (earlier && worksIn(deps.store, { kind, id, threadId: earlier }, root)) {
+        return json(res, 200, { workspace: deps.workspaces.update(workspace.id, { assistant: { kind, id, threadId: earlier } }) });
+      }
       const title = `IDE · ${workspace.name}`;
-      const threadId = parsed.data.kind === "bot"
-        ? deps.bindBot(parsed.data.id, root, title)
-        : deps.bindRoom(parsed.data.id, root, title);
-      if (!threadId) return json(res, 404, { error: parsed.data.kind === "bot" ? "no such bot" : "no such room" });
-      const assistant: IdeAssistant = { kind: parsed.data.kind, id: parsed.data.id, threadId };
+      const threadId = kind === "bot" ? deps.bindBot(id, root, title) : deps.bindRoom(id, root, title);
+      if (!threadId) return json(res, 404, { error: kind === "bot" ? "no such bot" : "no such room" });
+      const assistant: IdeAssistant = { kind, id, threadId };
       return json(res, 200, { workspace: deps.workspaces.update(workspace.id, { assistant }) });
     }
     case "POST unbind":

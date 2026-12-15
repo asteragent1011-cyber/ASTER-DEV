@@ -126,6 +126,20 @@ describe("/api/ide through the route table", () => {
     expect((await call("GET", "/api/ideas")).body).toEqual({ from: "inline routes" });
   });
 
+  it("goes back to the bot task and the room used here before, without a new task", async () => {
+    const { root, call, bound } = await serve();
+    const ws = `/api/ide/workspaces/${(await call("POST", "/api/ide/workspaces", { root })).body.workspace.id}`;
+    await call("POST", `${ws}/bind`, { kind: "bot", id: "bot-1" });
+    const toRoom = (await call("POST", `${ws}/bind`, { kind: "room", id: "room-1" })).body.workspace;
+    expect(toRoom).toMatchObject({ assistant: { kind: "room" }, recent: { bot: { id: "bot-1", threadId: "thread-1" }, room: { id: "room-1" } } });
+    expect((await call("POST", `${ws}/bind`, toRoom.recent.bot)).body.workspace.assistant).toEqual(toRoom.recent.bot);
+    expect(bound).toHaveLength(1);
+    expect((await call("POST", `${ws}/bind`, toRoom.recent.room)).body.workspace.assistant).toEqual(toRoom.recent.room);
+    // a task that has gone, or works elsewhere, is not continued
+    await call("POST", `${ws}/bind`, { kind: "bot", id: "bot-1", threadId: "elsewhere" });
+    expect(bound).toHaveLength(2);
+  });
+
   it("lists the bound bot's or room's checkpoints and compares them with the folder", async () => {
     const { root, call, messages } = await serve();
     const id = (await call("POST", "/api/ide/workspaces", { root })).body.workspace.id as string;

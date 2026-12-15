@@ -121,6 +121,22 @@ it("binds a project folder to a bot task and sends the editor's context with the
     // a room member's turn is checkpointed in the IDE's folder as well
     await expect.poll(async () => (await timeline()).filter((entry) =>
       entry.turns.some((turn: any) => turn.threadId === roomBound.assistant.threadId)).map((entry) => entry.botId), { timeout: 30_000 }).toEqual([bot.id]);
+    // going back to the blob continues its task instead of opening another
+    const { workspace: back } = await api("POST", `/api/ide/workspaces/${workspace.id}/bind`, roomBound.recent.bot);
+    expect(back.assistant).toEqual(bound.assistant);
+
+    // the dev team: three bots and a room led by the architect, in the folder
+    const team = await api("POST", "/api/room-presets/dev-team", { cwd: project }, 201);
+    const snapshot = await api("GET", "/api/bots?messages=0");
+    const teamRoom = (snapshot.groups as any[]).find((each) => each.id === team.room.id);
+    const architect = team.bots.find((each: any) => each.name === "Architect");
+    expect(teamRoom).toMatchObject({ cwd: project, memberIds: team.bots.map((each: any) => each.id), defaultResponder: { kind: "auto", fallbackBotId: architect.id } });
+    expect((snapshot.bots as any[]).find((each) => each.id === architect.id)).toMatchObject({ title: "Software architect", soul: expect.stringContaining("lead of a small software team") });
+    const { workspace: teamBound } = await api("POST", `/api/ide/workspaces/${workspace.id}/bind`, { kind: "room", id: team.room.id });
+    // a goal goes to the lead, who decides when it is done
+    await api("POST", `/api/groups/${team.room.id}/messages`, { text: "Keep going until the tests pass", threadId: teamBound.assistant.threadId, sendId: crypto.randomUUID(), mode: "goal" });
+    await expect.poll(async () => ((await api("GET", `/api/threads/${teamBound.assistant.threadId}/messages`)).messages as any[])
+      .find((message) => message.kind === "goal.run")?.goalRun.coordinatorBotId, { timeout: 30_000 }).toBe(architect.id);
     const unbound = await api("POST", `/api/ide/workspaces/${workspace.id}/unbind`);
     expect(unbound.workspace.assistant).toBeUndefined();
   } finally {
