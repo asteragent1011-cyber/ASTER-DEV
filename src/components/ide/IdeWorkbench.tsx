@@ -356,6 +356,10 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
 
   const openBotMemory = bot ? () => dispatch({ type: "toggleSettings", open: true, section: "memory", botId: bot.id }) : undefined;
 
+  // saving a merge means "this replaces the version on the left"
+  const merging = active?.diff?.editable === true;
+  const saveActive = useCallback(() => { if (activePath) void save(activePath, { overwrite: merging }); }, [activePath, save, merging]);
+
   // ── keyboard ───────────────────────────────────────────────────────
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   const onKey = (event: KeyboardEvent) => {
@@ -366,7 +370,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     if (key === "p" && !event.shiftKey) { event.preventDefault(); openQuick(); }
     else if (key === "f" && event.shiftKey) { event.preventDefault(); setSideOpen(true); setPanel("search"); setSearchFocus((n) => n + 1); }
     else if (key === "b" && !event.shiftKey) { event.preventDefault(); setSideOpen((open) => !open); }
-    else if (key === "s" && activePath && (active?.kind === "file" || active?.diff?.editable)) { event.preventDefault(); void save(activePath); }
+    else if (key === "s" && activePath && (active?.kind === "file" || merging)) { event.preventDefault(); saveActive(); }
   };
   useEffect(() => { keyHandler.current = onKey; });
   useEffect(() => {
@@ -376,14 +380,14 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   }, []);
 
   const callbacks = useMemo<EditorCallbacks>(() => ({
-    onSave: () => { if (activePath) void save(activePath); },
+    onSave: saveActive,
     onQuickOpen: openQuick,
     onCursor: setCursor,
     onSelection: (selection) => {
       selectionRef.current = selection;
       setHasSelection(Boolean(selection?.text.trim()));
     },
-  }), [activePath, save, openQuick]);
+  }), [saveActive, openQuick]);
 
   const decorations = useMemo(() => gitDecorations(git?.files ?? []), [git]);
 

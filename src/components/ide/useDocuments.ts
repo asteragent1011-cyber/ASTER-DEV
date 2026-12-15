@@ -221,8 +221,16 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     return () => window.clearTimeout(timer);
   }, [tabs, workspaceId]);
 
-  const setDiskNotice = useCallback((path: string, disk: TabInfo["disk"]) => {
-    setTabs((current) => current.map((tab) => (tab.path === path && tab.disk !== disk ? { ...tab, disk } : tab)));
+  /** Record what is on disk instead of what the edits started from. An open
+   * merge shows that version, never an older one: saving the merge replaces
+   * exactly what its left side shows. */
+  const setDisk = useCallback((path: string, entry: FileEntry, disk: FileEntry["disk"]) => {
+    entry.disk = disk;
+    const merging = originals.current.get(diffKey(path, { kind: "disk" }));
+    const shown = disk === undefined ? entry.model.getValue() : disk?.content ?? "";
+    if (merging && merging.getValue() !== shown) merging.setValue(shown);
+    const notice = disk === undefined ? undefined : disk ? "changed" : "deleted";
+    setTabs((current) => current.map((tab) => (tab.path === path && tab.disk !== notice ? { ...tab, disk: notice } : tab)));
   }, []);
 
   const save = useCallback(async (path: string, opts: { overwrite?: boolean } = {}) => {
@@ -230,25 +238,23 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     if (!entry) return false;
     const content = entry.model.getValue();
     const version = entry.model.getAlternativeVersionId();
-    const etag = opts.overwrite ? (entry.disk ? entry.disk.etag : null) : entry.etag;
+    const etag = opts.overwrite && entry.disk !== undefined ? (entry.disk?.etag ?? null) : entry.etag;
     try {
       const saved = await ideApi.write(workspaceId, path, content, etag);
       entry.etag = saved.etag;
       entry.savedVersion = version;
-      entry.disk = undefined;
-      setDiskNotice(path, undefined);
+      setDisk(path, entry, undefined);
       syncDirty(path);
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && isSaveConflict(error.body)) {
-        entry.disk = error.body.current;
-        setDiskNotice(path, error.body.current ? "changed" : "deleted");
+        setDisk(path, entry, error.body.current);
       } else {
         onError(errorText(error));
       }
       return false;
     }
-  }, [workspaceId, setDiskNotice, syncDirty, onError]);
+  }, [workspaceId, setDisk, syncDirty, onError]);
 
   const saveAllClean = useCallback(async () => {
     const dirty = new Set(tabsRef.current.filter((tab) => tab.dirty && !tab.disk).map((tab) => tab.path));
@@ -262,13 +268,12 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
       const read = await ideApi.read(workspaceId, path);
       if (read.kind !== "text") return;
       adoptDiskText(entry, read.content, read.etag);
-      entry.disk = undefined;
-      setDiskNotice(path, undefined);
+      setDisk(path, entry, undefined);
       syncDirty(path);
     } catch (error) {
       onError(errorText(error));
     }
-  }, [workspaceId, setDiskNotice, syncDirty, onError]);
+  }, [workspaceId, setDisk, syncDirty, onError]);
 
   const syncEntry = useCallback(async (path: string, entry: FileEntry) => {
     try {
@@ -279,8 +284,7 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
         entry.etag = read.etag;
         if (!dirty) entry.savedVersion = entry.model.getAlternativeVersionId();
       } else if (dirty) {
-        entry.disk = { etag: read.etag, content: read.content };
-        setDiskNotice(path, "changed");
+        setDisk(path, entry, { etag: read.etag, content: read.content });
       } else {
         adoptDiskText(entry, read.content, read.etag);
         syncDirty(path);
@@ -288,11 +292,10 @@ export function useDocuments({ monaco, workspaceId, initialPaths, onError }: {
     } catch (error) {
       // a diff of a deleted file starts out missing: that is no news
       if (error instanceof ApiError && error.status === 404 && entry.etag !== null) {
-        entry.disk = null;
-        setDiskNotice(path, "deleted");
+        setDisk(path, entry, null);
       }
     }
-  }, [workspaceId, setDiskNotice, syncDirty]);
+  }, [workspaceId, setDisk, syncDirty]);
 
   const syncWithDisk = useCallback(async (batch: ChangeBatch) => {
     // pictures have no model: look again so the preview follows the file
