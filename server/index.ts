@@ -1611,7 +1611,7 @@ function adminAuditPlan(method: string, path: string): AuditPlan | null {
   if (path.startsWith("/api/internal/") || path.startsWith("/api/testing/")) return null;
   const plan: AuditPlan = {
     config: requiredScope(method, path, { sharedComputers: lendingEnabled() }) === "admin",
-    createsBots: method === "POST" && (path === "/api/bots" || path === "/api/teams/import" || path === "/api/org-library/add"),
+    createsBots: method === "POST" && (path === "/api/bots" || path === "/api/teams/import" || path === "/api/org-library/add" || path.startsWith("/api/room-presets/")),
     createsWebhook: method === "POST" && path === "/api/webhooks",
     pairing: method === "POST" && path === "/api/auth/pairing",
   };
@@ -14670,7 +14670,29 @@ ROUTES.push(createHostedSlackRoutes({ bot: (id) => store.bot(id), hostedReady: (
 // Install statuses come from the organization library's own state, never
 // its file, so New bot cannot disagree with it. No organization: none.
 const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
-ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses }));
+ROUTES.push(createBotPresetRoutes({
+  presets: presetStore,
+  orgStatuses: orgInstallStatuses,
+  createRoom: async (preset, name, cwd) => {
+    const modelSelection = await defaultSelection();
+    if (hostedModels && !hostedModels.allows(modelSelection)) throw Object.assign(new Error(hostedModels.error()), { status: 400 });
+    // No await from here on: the cap holds and the room arrives whole.
+    if (store.bots.length + preset.members.length > MAX_WORKSPACE_BOTS) {
+      throw Object.assign(new Error(`this workspace is limited to ${MAX_WORKSPACE_BOTS} bots`), { status: 409 });
+    }
+    const bots: BotRecord[] = [];
+    try {
+      for (const member of preset.members) bots.push(store.createBot({ ...member, modelSelection }, { seedMessages: false }));
+      const memberIds = bots.map((bot) => bot.id);
+      const room = createChannel({ name, memberIds, setup: { bulletin: preset.bulletin, defaultResponder: { kind: "auto", fallbackBotId: memberIds[0] } } });
+      if (cwd) store.patchGroup(room.id, { cwd });
+      return { room: { id: room.id, name: room.name }, bots: bots.map((bot) => ({ id: bot.id, name: bot.name })) };
+    } catch (error) {
+      for (const bot of bots) store.deleteBot(bot.id);
+      throw error;
+    }
+  },
+}));
 // The ASTER IDE (/api/ide/*): desktop-owner only (request-auth.ts). Binding
 // a workspace opens a new task (or room task) that works in its folder, the
 // same way a task pinned to a project folder does — checkpoints, the
