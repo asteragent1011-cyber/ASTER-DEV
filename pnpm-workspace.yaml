@@ -15,6 +15,7 @@ supportedArchitectures:
 allowBuilds:
   electron: true # postinstall downloads the Electron dist
   esbuild: true # postinstall validates the platform binary
+  node-pty: false # ships N-API prebuilds; never compile on install
   electron-winstaller: false # unused — Windows builds ship NSIS
 onlyBuiltDependencies:
   - electron
