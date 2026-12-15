@@ -134,9 +134,9 @@ it("binds a project folder to a bot task and sends the editor's context with the
     expect((snapshot.bots as any[]).find((each) => each.id === architect.id)).toMatchObject({ title: "Software architect", soul: expect.stringContaining("lead of a small software team") });
     const { workspace: teamBound } = await api("POST", `/api/ide/workspaces/${workspace.id}/bind`, { kind: "room", id: team.room.id });
     // a goal goes to the lead, who decides when it is done
-    await api("POST", `/api/groups/${team.room.id}/messages`, { text: "Keep going until the tests pass", threadId: teamBound.assistant.threadId, sendId: crypto.randomUUID(), mode: "goal" });
+    await api("POST", `/api/groups/${team.room.id}/messages`, { text: "Keep going until the tests pass", threadId: teamBound.assistant.threadId, sendId: crypto.randomUUID(), mode: "goal", ide: { root: project, name: workspace.name, openTabs: [] } });
     await expect.poll(async () => ((await api("GET", `/api/threads/${teamBound.assistant.threadId}/messages`)).messages as any[])
-      .find((message) => message.kind === "goal.run")?.goalRun.coordinatorBotId, { timeout: 30_000 }).toBe(architect.id);
+      .find((message) => message.kind === "goal.run")?.goalRun, { timeout: 30_000 }).toMatchObject({ coordinatorBotId: architect.id, goal: "Keep going until the tests pass" });
     const unbound = await api("POST", `/api/ide/workspaces/${workspace.id}/unbind`);
     expect(unbound.workspace.assistant).toBeUndefined();
   } finally {

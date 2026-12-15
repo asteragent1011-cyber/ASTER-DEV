@@ -590,6 +590,7 @@ import { createIdeRoutes } from "./routes/ide.ts";
 import { IdeWorkspaces } from "./ide/workspaces.ts";
 import { WorkspaceWatchers } from "./ide/watch.ts";
 import { ProposedEdits } from "./ide/file-edits.ts";
+import { splitEditorContext } from "../shared/ide/editor-context.ts";
 import { textWithEditorContext } from "./ide/context.ts";
 import { createDeciderRoutes } from "./routes/decider.ts";
 import { createRetellRoutes, describeRetell } from "./routes/retell.ts";
@@ -4798,6 +4799,12 @@ function finishGroupTurnOperation(groupId: string, operation: GroupTurnOperation
   drainQueuedChannelSends();
 }
 
+/** A goal as its card names it. Members also read the editor's context sent
+ * with it from the ASTER IDE; people see their own words. */
+function goalTitle(goal: string): string {
+  return redactSecretsInText(splitEditorContext(goal).visible);
+}
+
 function finishGroupGoalRun(
   groupId: string,
   operation: GroupTurnOperation,
@@ -4811,7 +4818,7 @@ function finishGroupGoalRun(
   const safeDetail = redactSecretsInText(detail.trim()).slice(0, 500);
   const card: GroupGoalRunCardData = {
     runId: run.runId,
-    goal: redactSecretsInText(run.goal),
+    goal: goalTitle(run.goal),
     status,
     coordinatorBotId: run.coordinatorBotId,
     coordinatorName: redactSecretsInText(run.coordinatorName),
@@ -4884,10 +4891,10 @@ function updateGroupGoalRunProgress(operation: GroupTurnOperation, detail: strin
   const current = store.messagesFor(operation.threadId).find((message) => message.id === run.cardMessageId);
   if (current?.goalRun?.status === "working" && current.goalRun.detail === safeDetail) return;
   store.patchMessage(operation.threadId, run.cardMessageId, {
-    text: `Goal in progress: ${safeDetail || redactSecretsInText(run.goal)}`,
+    text: `Goal in progress: ${safeDetail || goalTitle(run.goal)}`,
     goalRun: {
       runId: run.runId,
-      goal: redactSecretsInText(run.goal),
+      goal: goalTitle(run.goal),
       status: "working",
       coordinatorBotId: run.coordinatorBotId,
       coordinatorName: redactSecretsInText(run.coordinatorName),
@@ -12991,7 +12998,7 @@ function startGroupTurn(
       from: { botId: goalCoordinator.id, name: goalCoordinator.name, color: goalCoordinator.color },
       goalRun: {
         runId,
-        goal: text,
+        goal: goalTitle(text),
         status: "working",
         coordinatorBotId: goalCoordinator.id,
         coordinatorName: goalCoordinator.name,

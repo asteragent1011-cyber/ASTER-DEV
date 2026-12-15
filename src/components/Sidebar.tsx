@@ -107,6 +107,7 @@ import { botShowsUnread } from "@/lib/bot-unread";
 import { attentionJumpAction, AttentionThreadRows, crossBotAttentionThreads, SidebarBotActivity, sidebarBotActivityTasks } from "./SidebarBotActivity";
 import { SidebarAttentionPanel } from "./SidebarAttentionPanel";
 import { ShortcutHint } from "./ShortcutHint";
+import { splitEditorContext } from "../../shared/ide/editor-context";
 
 const SECTION_LABEL_KEYS: Record<string, LocaleKey> = {
   [PINNED_SECTION_ID]: "sidebar.section.pinned",
@@ -140,7 +141,7 @@ function preview(bot: Bot): string {
   if (last.kind === "screen") return t("sidebar.preview.screenFrame");
   const peer = peerLine(last);
   if (peer) return `${peer.name}: ${peer.body}`;
-  return last.text ?? "";
+  return splitEditorContext(last.text ?? "").visible;
 }
 
 interface MenuState {
@@ -162,7 +163,7 @@ function groupPreview(group: Group, bots: Bot[]): string {
     ? last.tool.name
     : last.kind === "goal.run" && last.goalRun
       ? sidebarGoalRunPreview(last.goalRun)
-      : (last.text ?? "");
+      : splitEditorContext(last.text ?? "").visible;
   if (last.role === "user") return t("sidebar.preview.you", { text });
   return last.from ? `${last.from.name}: ${text}` : text;
 }
