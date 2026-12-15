@@ -18,6 +18,7 @@ import {
 } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { MascotCompanionHeader } from "./MascotCentrepiece";
+import { useCompactChat } from "./chat-compact";
 import { COMPANION_COLORS, DEFAULT_COMPANION } from "@/lib/aster-blobs";
 import { ThreadChip } from "./ThreadChip";
 import { ToolActivity } from "./ToolActivity";
@@ -1026,6 +1027,7 @@ export function GroupView({ group }: { group: Group }) {
   // Same Windows caption handling as ChatView: drag on the header, shift the
   // right-hand controls below the renderer-drawn caption buttons.
   const { headerDragClass, noDragStyle: headerNoDragStyle, controlsShiftStyle } = useCaptionChrome();
+  const compact = useCompactChat();
   const stream = useStreaming();
   const streaming = stream.streaming[group.threadId];
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1289,12 +1291,12 @@ export function GroupView({ group }: { group: Group }) {
           // @container so the header can wrap in a narrow column. A container
           // query never matches the container itself, so the row that has to
           // wrap is the child below, not this element.
-          "@container/roomhead px-5 py-3",
+          compact ? "@container/roomhead px-3 py-1" : "@container/roomhead px-5 py-3",
           // A container is its own stacking context: lift it so header
           // popovers paint over the companion below.
           "relative z-20",
           // Room for the drawer button, which overlays this corner below md.
-          "pl-11 md:pl-5",
+          !compact && "pl-11 md:pl-5",
         )}
       >
         {/* The control row cannot shrink below its content, so in a narrow
@@ -1303,14 +1305,14 @@ export function GroupView({ group }: { group: Group }) {
             controls. Narrow, the header wraps like the 1:1 chat header: name
             line on top, controls underneath on the right. The room's controls
             do not fold to icons, so it wraps below 48rem rather than 30rem. */}
-        <div data-roomhead-row className="flex items-center justify-between @max-3xl/roomhead:flex-wrap @max-3xl/roomhead:gap-y-1">
-        <div data-roomhead-identity className="flex min-w-0 items-center gap-2 @max-3xl/roomhead:basis-full" style={headerNoDragStyle}>
-          <span className="truncate text-[15px] font-semibold text-ink">{group.name}</span>
+        <div data-roomhead-row className={cn("flex items-center justify-between", compact ? "gap-2" : "@max-3xl/roomhead:flex-wrap @max-3xl/roomhead:gap-y-1")}>
+        <div data-roomhead-identity className={cn("flex min-w-0 items-center gap-2", !compact && "@max-3xl/roomhead:basis-full")} style={headerNoDragStyle}>
+          {!compact && <span className="truncate text-[15px] font-semibold text-ink">{group.name}</span>}
           {!setupPending && !group.dm && <GroupTaskPicker group={group} />}
         </div>
         <div
           data-roomhead-controls
-          className="flex items-center gap-1.5 @max-3xl/roomhead:ml-auto @max-3xl/roomhead:flex-wrap @max-3xl/roomhead:justify-end"
+          className={cn("flex items-center gap-1.5", compact ? "ml-auto" : "@max-3xl/roomhead:ml-auto @max-3xl/roomhead:flex-wrap @max-3xl/roomhead:justify-end")}
           // The caption buttons sit over the header's right end; drop this
           // control row 16px (visual only) below the 26px overlay.
           style={controlsShiftStyle}
@@ -1328,14 +1330,16 @@ export function GroupView({ group }: { group: Group }) {
           >
             <Search size={18} />
           </button>
-          <ExportTranscriptMenu
+          {/* Compact (IDE pane): no export, call or usage, and no folder
+              chip — the IDE already set the room's folder. */}
+          {!compact && <ExportTranscriptMenu
             title={group.name}
             messages={group.messages}
             isGroup
-          />
-          <GroupCallButton group={group} members={members} />
-          <GroupUsageChip usage={group.usage} />
-          {!remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={() => setFolderOpen((open) => !open)} />}
+          />}
+          {!compact && <GroupCallButton group={group} members={members} />}
+          {!compact && <GroupUsageChip usage={group.usage} />}
+          {!compact && !remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={() => setFolderOpen((open) => !open)} />}
           {!remoteClient && !setupPending && !group.dm && <DefaultResponderSelect group={group} members={members} />}
           {group.dm || remoteClient ? (
             memberMauses
@@ -1383,7 +1387,7 @@ export function GroupView({ group }: { group: Group }) {
       )}
 
       {/* Bulletin: one pinned line; click to edit */}
-      {!setupPending && <div className="w-full px-5">
+      {!setupPending && !compact && <div className="w-full px-5">
         {bulletinOpen ? (
           <div className="mb-1 rounded-lg border border-hairline/40 bg-panel p-2">
             <textarea
@@ -1460,7 +1464,7 @@ export function GroupView({ group }: { group: Group }) {
 
       {/* the room's companion, anchored above the transcript: whoever is
           answering, else whoever spoke last */}
-      {!setupPending && group.messages.length > 0 && roomCompanion && (
+      {!compact && !setupPending && group.messages.length > 0 && roomCompanion && (
         <MascotCompanionHeader bot={roomCompanion} messages={group.messages} toolInFlight={toolInFlight} />
       )}
 

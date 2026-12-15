@@ -9,6 +9,7 @@ import { botBodyFor } from "@/lib/aster-blobs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Badge } from "./glass-ui/badge";
 import { JellyCompanionStage } from "./aster/JellyCompanionStage";
+import { useCompactChat } from "./chat-compact";
 
 export interface MascotCentrepieceProps {
   bot: Bot;
@@ -29,6 +30,7 @@ export const MascotCentrepiece = memo(function MascotCentrepiece({
   speaking = false,
   hasError = false,
 }: MascotCentrepieceProps) {
+  const compact = useCompactChat();
   const statusLabel = useMemo(() => {
     if (hasError) return "Needs attention";
     if (speaking) return "Speaking...";
@@ -70,11 +72,12 @@ export const MascotCentrepiece = memo(function MascotCentrepiece({
         </div>
         {/* The open bot's own companion, drawn by the same renderer as its
             sidebar avatar; keyed so switching bots replays its entrance. */}
-        <div className="order-1 mx-auto md:order-2" data-mascot-companion>
+        {/* A side pane (the IDE assistant) keeps the words, not the 250px stage. */}
+        {!compact && <div className="order-1 mx-auto @2xl/hero:order-2" data-mascot-companion>
           <JellyCompanionStage body={botBodyFor(bot)}>
             <BotAvatar key={bot.id} bot={bot} size={250} living state={speaking ? "dictating" : isTyping ? "listening" : "idle"} label={`${bot.name}, your companion`} />
           </JellyCompanionStage>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { MascotCentrepiece, MascotCompanionHeader } from "./MascotCentrepiece";
+import { useCompactChat } from "./chat-compact";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { MessageActions, messageActionClass } from "@/components/MessageActions";
 import { useSpeech } from "@/lib/tts/useSpeech";
@@ -954,6 +955,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   // WindowCaptionButtons); this header is the window drag region, and the
   // icon row shifts below the 26px-tall corner the buttons occupy.
   const { headerDragClass, noDragStyle: headerNoDragStyle, controlsShiftStyle } = useCaptionChrome();
+  const compact = useCompactChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerDockRef = useRef<HTMLDivElement>(null);
@@ -1267,35 +1269,37 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           // when the column is narrow (side panel open, small window). A
           // container query never matches the container itself, so the row
           // that has to wrap is the child below, not this element.
-          "@container/chathead px-5 py-3",
+          compact ? "@container/chathead px-3 py-1" : "@container/chathead px-5 py-3",
           // A container is its own stacking context: lift it so the thread
           // picker and other header popovers paint over the companion below.
           "relative z-20",
           // Room for the drawer button, which overlays this corner below md.
-          "pl-11 md:pl-5",
+          !compact && "pl-11 md:pl-5",
         )}
       >
         {/* The chip group does not shrink, so in a narrow column (a phone,
             or a panel beside the chat) the name truncated to nothing and the
             rename pencil landed under the export button. Below 30rem the
             header wraps: name line on top, chips underneath on the right. */}
-        <div data-chathead-row className="flex items-center justify-between @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1">
-          <div data-chathead-identity className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 @max-[30rem]/chathead:basis-full" style={headerNoDragStyle}>
+        {/* Compact (the IDE's assistant pane): one row that never wraps; the
+            pane's own bar names the bot, so the name is left out here. */}
+        <div data-chathead-row className={cn("flex items-center justify-between", compact ? "gap-2" : "@max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1")}>
+          <div data-chathead-identity className={cn("flex min-w-0 items-center rounded-lg", compact ? "gap-1.5" : "gap-2.5 px-1.5 py-1 @max-[30rem]/chathead:basis-full")} style={headerNoDragStyle}>
             <button
               onClick={() => dispatch({ type: "toggleSettings", open: true })}
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-raised/50"
+              className={cn("flex shrink-0 items-center justify-center rounded-lg hover:bg-raised/50", compact ? "size-7" : "size-10")}
               title={t("chat.openProfile")}
               aria-label={t("chat.openProfileAria", { name: bot.name })}
             >
               <BotAvatar
                 bot={bot}
                 state={stateForBot({ ...bot, messages })}
-                size={28}
+                size={compact ? 20 : 28}
                 motion={mascotMotion?.kind ?? "none"}
                 motionKey={mascotMotion?.nonce ?? 0}
               />
             </button>
-            <RenameTitle
+            {!compact && <RenameTitle
               value={bot.name}
               onCommit={(name) => {
                 if (window.ogb?.remoteClient?.active) {
@@ -1310,7 +1314,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
               showEditButton
               className="truncate text-[15px] font-semibold text-ink"
               inputClassName="max-w-[220px] rounded bg-inset px-1.5 py-0.5 text-[15px] font-semibold"
-            />
+            />}
             {bot.chiefOfStaff && (
               // One line, never shrinking with the name (it wrapped "Chief / of /
               // Staff", #1871); folds to the crown like the chips beside it do,
@@ -1327,7 +1331,10 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           </div>
           <div
             data-chathead-controls
-            className="glass-toolbar flex shrink-0 items-center gap-1 rounded-2xl px-1 py-0.5 @max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end"
+            className={cn(
+              "glass-toolbar flex shrink-0 items-center gap-1 rounded-2xl px-1 py-0.5",
+              compact ? "ml-auto" : "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end",
+            )}
             // The caption buttons sit over the header's right end; drop this
             // icon row 16px (visual only — the header keeps its height) so the
             // buttons clear the 26px overlay while the rest of the layout stays.
@@ -1345,11 +1352,14 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             >
               <Search size={18} />
             </button>
-            <ExportTranscriptMenu
+            {/* Compact (IDE pane): only what works there and fits — find, stop,
+                threads, model. Export, usage, calls, and the computer and
+                inspector panels (not shown beside the IDE) stay in the chat. */}
+            {!compact && <ExportTranscriptMenu
               title={bot.name}
               messages={messages}
               botName={bot.name}
-            />
+            />}
             {(bot.busy || bot.waitingForTeammates) && (
               <button
                 onClick={() => dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId })}
@@ -1364,10 +1374,10 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
               </button>
             )}
             <TaskPicker bot={bot} />
-            <UsageChip bot={bot} />
+            {!compact && <UsageChip bot={bot} />}
             {!remoteClient && <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} />}
-            <VoiceFloatingBar bot={bot} />
-            <button
+            {!compact && <VoiceFloatingBar bot={bot} />}
+            {!compact && <button
               data-tour="computer"
               onClick={() => dispatch({ type: "toggleComputer" })}
               className={cn(
@@ -1377,8 +1387,8 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
               title={t("chat.computer")}
             >
               <Monitor size={18} />
-            </button>
-            {!remoteClient && <button
+            </button>}
+            {!remoteClient && !compact && <button
               onClick={() => dispatch({ type: "toggleInspector" })}
               aria-label={t("chat.inspector")}
               aria-pressed={state.inspectorOpen}
@@ -1434,7 +1444,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
 
       {/* The bot's companion, anchored above the transcript so it stays in
           view while the chat scrolls; the empty chat shows the hero instead. */}
-      {(bot.busy || messages.length > 0) && (
+      {!compact && (bot.busy || messages.length > 0) && (
         <MascotCompanionHeader bot={bot} messages={messages} />
       )}
 
