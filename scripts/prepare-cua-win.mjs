@@ -1,6 +1,6 @@
 // Stage the Windows CUA executable and native SDK outside ASAR.
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -92,9 +92,30 @@ async function officialBinary() {
   });
   const probe = await settledVersion(cachedBinary);
   if (probe.version !== expectedVersion) {
-    throw new Error(`downloaded CUA Driver does not report version ${expectedVersion}: ${probe.version ? `it reports ${probe.version}` : probe.detail}`);
+    const why = probe.version ? `it reports ${probe.version}` : `${probe.detail}; ${await extractionReport(cache)}`;
+    throw new Error(`downloaded CUA Driver does not report version ${expectedVersion}: ${why}`);
   }
   return cachedBinary;
+}
+
+/** What the extraction actually left, and what Windows Defender says it
+ * removed: the zip lists cua-driver.exe at its top level, so a missing exe
+ * after a clean extract means something deleted it. */
+async function extractionReport(cache) {
+  let files = "unreadable";
+  try { files = (await readdir(cache)).join(", ") || "nothing"; } catch { /* keep */ }
+  let defender = "unavailable";
+  try {
+    const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending | Select-Object -First 5 | ForEach-Object { \"$($_.InitialDetectionTime) $($_.ThreatID) $($_.Resources -join ';')\" }"], {
+      timeout: 30_000,
+      windowsHide: true,
+    });
+    defender = stdout.trim() || "no detections";
+  } catch (error) {
+    defender = `query failed (${error?.message ?? error})`.slice(0, 200);
+  }
+  return `extracted: ${files}; Defender detections: ${defender}`;
 }
 
 let binary;
