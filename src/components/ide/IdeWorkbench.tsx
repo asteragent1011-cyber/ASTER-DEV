@@ -27,7 +27,7 @@ import { CheckpointsPanel } from "./CheckpointsPanel";
 import { MemoryPanel } from "./MemoryPanel";
 import { QuickOpen } from "./QuickOpen";
 import { TerminalPanel, type TerminalHandle } from "./TerminalPanel";
-import { AssistantPane } from "./AssistantPane";
+import { AssistantPane, type AssistantTarget } from "./AssistantPane";
 import { StatusBar } from "./StatusBar";
 import { AskPopover, type AskRequest } from "./AskPopover";
 import { IdeComposerProvider, type IdeComposerBridge } from "./IdeComposerContext";
@@ -304,13 +304,14 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     },
   }), [saveAllClean, snapshot, contextPath]);
 
-  const bind = useCallback(async (kind: "bot" | "room", targetId: string) => {
+  const bind = useCallback(async (target: AssistantTarget) => {
     try {
-      onWorkspace(await ideApi.bind(id, kind, targetId));
+      const chosen = target === "devTeam" ? { kind: "room" as const, id: await ideApi.createDevTeam(root) } : target;
+      onWorkspace(await ideApi.bind(id, chosen));
     } catch (error) {
       showError(errorText(error));
     }
-  }, [id, onWorkspace, showError]);
+  }, [id, root, onWorkspace, showError]);
 
   const unbind = useCallback(() => {
     void ideApi.unbind(id).then(onWorkspace).catch((error) => showError(errorText(error)));
