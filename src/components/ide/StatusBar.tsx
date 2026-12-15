@@ -1,10 +1,11 @@
 // The workbench's bottom line: branch, profile, the assistant's engine and
 // approval mode, Dev Mode, cursor and language.
 import { memo, useEffect, useState } from "react";
-import { Code2, GitBranch, TerminalSquare, UserRound } from "lucide-react";
+import { Code2, GitBranch, TerminalSquare, UserRound, Users } from "lucide-react";
 
 import { currentTaskBot, useStore } from "@/state/store";
 import { useDevMode } from "@/lib/dev-overlay";
+import { BotAvatar } from "@/components/Avatar";
 import { ThreadApprovalControl } from "@/components/ThreadApprovalControl";
 import type { GitStatus, IdeWorkspace } from "@/lib/ide/api";
 
@@ -50,6 +51,7 @@ export const StatusBar = memo(function StatusBar({
   // In a room, the member speaking now is the brain at work.
   const speaker = group?.busyBotId ? state.bots.find((candidate) => candidate.id === group.busyBotId) : undefined;
   const engineBot = taskBot ?? speaker;
+  const roomState = speaker ? null : group?.working ? "choosing who answers" : "nobody is speaking";
   const engine = engineBot ? state.instances.find((instance) => instance.instanceId === engineBot.modelSelection.instanceId) : undefined;
 
   return (
@@ -64,10 +66,16 @@ export const StatusBar = memo(function StatusBar({
       {profile && (
         <span className="flex items-center gap-1" title="ASTER profile"><UserRound size={12} />{profile}</span>
       )}
+      {group && (
+        <span className="flex min-w-0 items-center gap-1" title="Who is speaking in the room">
+          {speaker ? <BotAvatar bot={speaker} size={14} /> : <Users size={12} className="shrink-0" />}
+          <span className="truncate">{speaker ? `${speaker.name} is speaking` : `${group.name}: ${roomState}`}</span>
+        </span>
+      )}
       {engine && (
-        <span className="flex items-center gap-1 truncate" title="The assistant's engine">
-          <Code2 size={12} />
-          {group ? `${speaker?.name ?? group.name} · ` : ""}{engine.displayName}{engineBot?.modelSelection.model ? ` · ${engineBot.modelSelection.model}` : ""}
+        <span className="flex min-w-0 items-center gap-1 truncate" title={group ? "The speaker's engine" : "The assistant's engine"}>
+          <Code2 size={12} className="shrink-0" />
+          {engine.displayName}{engineBot?.modelSelection.model ? ` · ${engineBot.modelSelection.model}` : ""}
         </span>
       )}
       {taskBot && (
