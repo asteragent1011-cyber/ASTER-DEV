@@ -11,7 +11,7 @@ import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { ideApi, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/lib/ide/api";
 import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, parentOf, shortcutLabel } from "@/lib/ide/workbench";
-import { announceOpenRoot, useCheckpointRequests, type CheckpointRequest } from "@/lib/ide/open-workspace";
+import { announceOpenWorkspace, useCheckpointRequests, type CheckpointRequest } from "@/lib/ide/open-workspace";
 import { timelineRevision } from "@/lib/ide/timeline";
 import { isProjectPath, parseMemoryDocPath } from "@/lib/ide/documents";
 import { relativeTime } from "@/lib/memory";
@@ -62,8 +62,9 @@ export default function IdeWorkbench() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const workspace = workspaces?.find((candidate) => candidate.id === workspaceId) ?? null;
-  const openRoot = workspace?.root ?? null;
-  useEffect(() => { if (workspaces) announceOpenRoot(openRoot); }, [workspaces, openRoot]);
+  useEffect(() => {
+    if (workspaces) announceOpenWorkspace(workspace && { id: workspace.id, root: workspace.root });
+  }, [workspaces, workspace]);
   const choose = (id: string | null) => {
     setWorkspaceId(id);
     if (id) localStorage.setItem(LAST_WORKSPACE, id);

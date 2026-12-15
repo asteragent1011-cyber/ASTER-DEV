@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCheckpointRequest } from "./open-workspace";
+import { parseCheckpointRequest, parseOpenWorkspace } from "./open-workspace";
+
+describe("parseOpenWorkspace", () => {
+  it("accepts only a complete workspace", () => {
+    expect(parseOpenWorkspace('{"id":"w","root":"/p"}')).toEqual({ id: "w", root: "/p" });
+    for (const raw of [null, "{", "null", "3", '{"root":"/p"}']) expect(parseOpenWorkspace(raw)).toBeNull();
+  });
+});
 
 describe("parseCheckpointRequest", () => {
   it("accepts only a complete request", () => {

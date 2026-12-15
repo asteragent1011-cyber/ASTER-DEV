@@ -1,7 +1,7 @@
 import { ClipboardList, SquareCode } from "lucide-react";
 
 import { t } from "@/lib/i18n";
-import { showCheckpointInIde, useOpenRoot } from "@/lib/ide/open-workspace";
+import { showCheckpointInIde, useOpenWorkspace } from "@/lib/ide/open-workspace";
 import type { Message } from "@/state/store";
 
 /** The work digest as one quiet chip under a reply: how many tool calls the
@@ -10,7 +10,7 @@ import type { Message } from "@/state/store";
  * calls), because it is the summary of exactly those. When the IDE has the
  * turn's folder open, the turn's checkpoint opens there. */
 export function DigestChip({ message }: { message: Message }) {
-  const openRoot = useOpenRoot();
+  const openRoot = useOpenWorkspace()?.root;
   const digest = message.digest;
   if (!digest) return null;
   const tools = digest.toolCalls ?? `${digest.tools.reduce((n, tool) => n + tool.count, 0)}${digest.toolsDropped ? "+" : ""}`;
