@@ -53,9 +53,11 @@ describe("safe-path", () => {
     const outside = join(base, "outside");
     mkdirSync(outside);
     writeFileSync(join(outside, "secret.txt"), "nope");
-    symlinkSync(outside, join(root, "escape"));
-    symlinkSync(join(root, "src"), join(root, "inner"));
-    symlinkSync(join(base, "missing-target"), join(root, "dangling"));
+    // "junction": Windows makes folder links without admin rights only as
+    // junctions; other platforms ignore the type.
+    symlinkSync(outside, join(root, "escape"), "junction");
+    symlinkSync(join(root, "src"), join(root, "inner"), "junction");
+    symlinkSync(join(base, "missing-target"), join(root, "dangling"), "junction");
     expectPathError(() => resolveInRoot(root, "escape/secret.txt"), 403);
     expectPathError(() => resolveInRoot(root, "escape/new.txt", { write: true }), 403);
     expectPathError(() => resolveInRoot(root, "dangling", { write: true }), 403);
