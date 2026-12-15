@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EDITOR_CONTEXT_LIMITS, renderEditorContext, splitEditorContext, appendEditorContext } from "../../../shared/ide/editor-context";
-import { ACTIVITY_BAR_WIDTH, ASSISTANT_MIN_WIDTH, EDITOR_MIN_WIDTH, PANE_SEPARATOR_WIDTH, captureEditorContext, codingAffinity, fitPanes, fuzzyScore, splitCodingBlobs, gitBadge, gitDecorations, languageForPath, localServerUrls, rankFiles, terminalTail } from "./workbench";
+import { ACTIVITY_BAR_WIDTH, ASSISTANT_MIN_WIDTH, EDITOR_MIN_WIDTH, PANE_SEPARATOR_WIDTH, baseName, captureEditorContext, codingAffinity, fitPanes, parentOf, shortcutLabel, fuzzyScore, splitCodingBlobs, gitBadge, gitDecorations, languageForPath, localServerUrls, rankFiles, terminalTail } from "./workbench";
 import { busyElsewhere } from "@/components/ide/AssistantPane";
 import type { Bot, Group } from "@/state/store";
 
@@ -153,5 +153,20 @@ describe("splitCodingBlobs", () => {
 
   it("matches whole words only", () => {
     expect(codingAffinity({ name: "x", description: "contest capital codename" })).toBe(0);
+  });
+});
+
+describe("Windows paths and shortcuts", () => {
+  it("splits a Windows workspace root on backslashes", () => {
+    expect(parentOf("C:\\Users\\me\\Projects\\site")).toBe("C:\\Users\\me\\Projects");
+    expect(baseName("C:\\Users\\me\\Projects\\site")).toBe("site");
+    expect(parentOf("src/app.ts")).toBe("src");
+  });
+
+  it("writes shortcuts the way each OS does", () => {
+    expect(shortcutLabel("P", {}, "darwin")).toBe("⌘P");
+    expect(shortcutLabel("F", { shift: true }, "darwin")).toBe("⇧⌘F");
+    expect(shortcutLabel("P", {}, "win32")).toBe("Ctrl+P");
+    expect(shortcutLabel("F", { shift: true }, "win32")).toBe("Ctrl+Shift+F");
   });
 });

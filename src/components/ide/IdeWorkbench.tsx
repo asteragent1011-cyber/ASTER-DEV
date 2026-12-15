@@ -11,7 +11,7 @@ import { Bot as BotIcon, Brain, Files, FolderOpen, GitBranch, Loader2, PanelBott
 import { ApiError, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { ideApi, isSaveConflict, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/lib/ide/api";
-import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, languageForPath, parentOf } from "@/lib/ide/workbench";
+import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, languageForPath, parentOf, shortcutLabel } from "@/lib/ide/workbench";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { applySkinTheme, setupMonaco } from "./monaco-setup";
 import { EditorArea, type EditorCallbacks, type RevealRequest, type TabInfo } from "./EditorArea";
@@ -608,7 +608,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
 
   const activity: Array<{ id: Panel; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: "explorer", label: "Explorer", icon: <Files size={20} /> },
-    { id: "search", label: "Search (⇧⌘F)", icon: <Search size={20} /> },
+    { id: "search", label: `Search (${shortcutLabel("F", { shift: true })})`, icon: <Search size={20} /> },
     { id: "scm", label: "Source control", icon: <GitBranch size={20} />, badge: git?.files.length || undefined },
     { id: "memory", label: "Project memory", icon: <Brain size={20} /> },
   ];

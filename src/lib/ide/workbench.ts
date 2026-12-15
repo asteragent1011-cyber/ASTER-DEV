@@ -3,12 +3,20 @@
 // Monaco and xterm so they are unit-tested in Node.
 import { EDITOR_CONTEXT_LIMITS, clipHead, clipTail, plainTerminalText, type EditorContext } from "../../../shared/ide/editor-context";
 import type { GitFileStatus } from "./api";
+import { hostPlatform } from "@/lib/host-platform";
 
 /** Rule files the IDE points every bot at when present (MemoryPanel). */
 /** True in the IDE's own window (electron openIdeWindow loads `?ide=1`):
  * the page shows the workbench alone, without the app's rail and chat list. */
 export function isIdeWindow(search: string = typeof location === "undefined" ? "" : location.search): boolean {
   return new URLSearchParams(search).get("ide") === "1";
+}
+
+/** A shortcut as this OS writes it: "⌘P" / "⇧⌘F" on macOS, "Ctrl+P" /
+ * "Ctrl+Shift+F" on Windows and Linux. */
+export function shortcutLabel(key: string, { shift = false } = {}, platform: string = hostPlatform()): string {
+  if (platform === "darwin") return `${shift ? "⇧" : ""}⌘${key}`;
+  return `Ctrl+${shift ? "Shift+" : ""}${key}`;
 }
 
 export const PROJECT_MEMORY_FILES = ["AGENTS.md", "CLAUDE.md", ".aster/MEMORY.md"] as const;

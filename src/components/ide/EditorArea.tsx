@@ -6,6 +6,7 @@ import type * as Monaco from "monaco-editor";
 import { AlertTriangle, ChevronRight, Circle, FileWarning, GitCompare, Loader2, Sparkles, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { shortcutLabel } from "@/lib/ide/workbench";
 
 export interface TabInfo {
   key: string;
@@ -226,7 +227,7 @@ export const EditorArea = memo(function EditorArea({
       <div className="relative min-h-0 flex-1 bg-card">
         {!active ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-[12.5px] text-ink-tertiary">
-            <span>Open a file from the explorer, or press ⌘P.</span>
+            <span>Open a file from the explorer, or press {shortcutLabel("P")}.</span>
             <span>Select code and ask the assistant about it. Ctrl+` opens a terminal.</span>
           </div>
         ) : active.status === "loading" || !monaco ? (
