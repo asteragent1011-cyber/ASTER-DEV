@@ -870,6 +870,7 @@ export function Composer({
                 change with the language — see MessagesList in ChatView */}
             <PendingApprovalPanel
               pending={approval}
+              threadId={threadId}
               count={approvals.length}
               index={0}
               locale={activeLocale()}

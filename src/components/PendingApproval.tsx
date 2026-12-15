@@ -7,12 +7,13 @@
 // the detail printed raw in a monospace block that is NEVER truncated
 // (it scrolls instead), and the buttons ordered least-destructive-last so
 // the primary action sits under your thumb.
-import { memo } from "react";
+import { Suspense, lazy, memo } from "react";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
+import { useOpenWorkspace } from "@/lib/ide/open-workspace";
 import { toolLabel } from "./ApprovalCard";
 import { reviewedSkillSha256 } from "../../shared/skill-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -133,12 +134,20 @@ function label(pending: Pending): string {
   return key ? t(key) : t("approval.label.requested");
 }
 
+/** The tools whose request says which file changes and how. */
+const FILE_EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "edit"]);
+
+// Monaco loads with the first preview, never with the chat.
+const ApprovalDiff = lazy(() => import("./ide/ApprovalDiff"));
+
 export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   pending,
+  threadId,
   count,
   index,
 }: {
   pending: Pending;
+  threadId: string;
   count: number;
   index: number;
   /** The active locale. Not read here: it is the memo key, the same way the
@@ -147,6 +156,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   locale?: string;
 }) {
   const heldNote = tFromServer(pending.heldCode, pending.held);
+  const workspace = useOpenWorkspace();
   return (
     <div
       role="region"
@@ -201,6 +211,11 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       </pre>
       {pending.message.card?.skillRequest && (
         <SkillRequestPreview request={pending.message.card.skillRequest} />
+      )}
+      {workspace && FILE_EDIT_TOOLS.has(pending.tool) && (
+        <Suspense fallback={null}>
+          <ApprovalDiff key={pending.requestId} workspaceId={workspace.id} threadId={threadId} requestId={pending.requestId} />
+        </Suspense>
       )}
       {heldNote && <div className="mt-2 text-[12px] text-warning">{heldNote}</div>}
     </div>

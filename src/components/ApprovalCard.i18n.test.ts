@@ -72,6 +72,7 @@ describe("German approval cards", () => {
     const { pending } = commandApproval();
 
     const markup = renderToStaticMarkup(createElement(PendingApprovalPanel, {
+      threadId: "thread",
       pending,
       count: 3,
       index: 1,
@@ -182,6 +183,7 @@ describe("Brazilian Portuguese approval cards", () => {
     const { pending } = commandApproval();
 
     const markup = renderToStaticMarkup(createElement(PendingApprovalPanel, {
+      threadId: "thread",
       pending,
       count: 3,
       index: 1,

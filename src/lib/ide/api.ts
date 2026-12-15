@@ -3,6 +3,7 @@
 // these are plain same-origin fetches.
 import { api } from "@/state/store";
 import type { CheckpointFile, CheckpointFileChange, TimelineEntry } from "../../../shared/ide/checkpoints";
+import type { ProposedFileEdit } from "../../../shared/ide/file-edits";
 
 export interface IdeAssistant {
   kind: "bot" | "room";
@@ -93,6 +94,9 @@ export const ideApi = {
     api<CheckpointFile>(`/api/ide/checkpoints/${hash}/file?ws=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`),
   restoreCheckpoint: (botId: string, root: string, hash: string) =>
     api(`/api/bots/${encodeURIComponent(botId)}/checkpoints/restore`, { method: "POST", body: JSON.stringify({ cwd: root, hash }) }),
+  /** What an open approval would do to this folder's files. */
+  proposedEdits: (id: string, threadId: string, requestId: string) =>
+    api<{ files: ProposedFileEdit[]; outside: number }>(`${base(id)}/proposed-edits?thread=${encodeURIComponent(threadId)}&request=${encodeURIComponent(requestId)}`),
   eventsUrl: (id: string) => `${base(id)}/events`,
 };
 
