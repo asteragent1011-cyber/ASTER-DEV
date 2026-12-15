@@ -442,7 +442,9 @@ function Bubble({
         )}
         <div
           className={cn(
-            "w-fit max-w-[min(42rem,78%)] rounded-2xl text-[15px] leading-relaxed",
+            // shrink-0: in a narrow column the time and Dev Mode label beside
+            // it give way (they truncate), not the bubble.
+            "w-fit max-w-[min(42rem,78%)] shrink-0 rounded-2xl text-[15px] leading-relaxed",
             emerging && "turn-answer",
             user && webhookView
               ? "overflow-hidden border border-accent/25 bg-card text-ink shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
@@ -580,7 +582,7 @@ function Bubble({
           {formatTime(message.at)}
         </span>
         {devMode && !user && engineLabel(message.engine) && (
-          <span data-dev-engine className="ml-2 self-end whitespace-nowrap pb-1 font-mono text-[10.5px] text-ink-tertiary">
+          <span data-dev-engine className="ml-2 min-w-0 self-end truncate pb-1 font-mono text-[10.5px] text-ink-tertiary" title={engineLabel(message.engine) ?? undefined}>
             {engineLabel(message.engine)}
           </span>
         )}
