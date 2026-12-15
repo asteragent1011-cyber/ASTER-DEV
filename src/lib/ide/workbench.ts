@@ -19,6 +19,12 @@ export function shortcutLabel(key: string, { shift = false } = {}, platform: str
   return `Ctrl+${shift ? "Shift+" : ""}${key}`;
 }
 
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export const PROJECT_MEMORY_FILES = ["AGENTS.md", "CLAUDE.md", ".aster/MEMORY.md"] as const;
 
 /** Subsequence match score for Quick Open: contiguous runs, word starts

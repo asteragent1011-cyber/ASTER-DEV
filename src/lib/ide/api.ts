@@ -28,6 +28,7 @@ export interface TreeEntry {
 
 export type FileRead =
   | { path: string; kind: "text"; content: string; etag: string; size: number }
+  | { path: string; kind: "image"; version: string; size: number }
   | { path: string; kind: "binary" | "tooLarge"; size: number };
 
 export interface SearchMatch {
@@ -73,6 +74,8 @@ export const ideApi = {
   unbind: (id: string) => api<{ workspace: IdeWorkspace }>(`${base(id)}/unbind`, { method: "POST" }).then((body) => body.workspace),
   tree: (id: string, path: string) => api<{ entries: TreeEntry[]; truncated: boolean }>(`${base(id)}/tree${q(path)}`),
   read: (id: string, path: string) => api<FileRead>(`${base(id)}/file${q(path)}`),
+  /** For an <img>; `version` makes a changed picture load again. */
+  imageUrl: (id: string, path: string, version: string) => `${base(id)}/image${q(path)}&v=${encodeURIComponent(version)}`,
   write: (id: string, path: string, content: string, etag: string | null) =>
     api<{ path: string; etag: string; size: number }>(`${base(id)}/file`, { method: "PUT", body: JSON.stringify({ path, content, etag }) }),
   mkdir: (id: string, path: string) => api<{ path: string }>(`${base(id)}/mkdir`, { method: "POST", body: JSON.stringify({ path }) }),

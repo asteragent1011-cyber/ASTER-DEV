@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronRight, Circle, FileWarning, GitCompare, Loader2, 
 
 import { cn } from "@/lib/cn";
 import { shortcutLabel } from "@/lib/ide/workbench";
+import { ImagePreview } from "./ImagePreview";
 
 export interface TabInfo {
   key: string;
@@ -14,8 +15,10 @@ export interface TabInfo {
   kind: "file" | "diff";
   /** shown after the file name on a diff tab */
   label?: string;
-  status: "loading" | "ready" | "binary" | "tooLarge" | "error";
+  status: "loading" | "ready" | "image" | "binary" | "tooLarge" | "error";
   error?: string;
+  /** set when status is "image" */
+  image?: { src: string; size: number };
   dirty: boolean;
   /** the file changed (or vanished) on disk while it had unsaved edits */
   disk?: "changed" | "deleted";
@@ -235,6 +238,8 @@ export const EditorArea = memo(function EditorArea({
             <span>Open a file from the explorer, or press {shortcutLabel("P")}.</span>
             <span>Select code and ask the assistant about it. Ctrl+` opens a terminal.</span>
           </div>
+        ) : active.status === "image" && active.image ? (
+          <ImagePreview key={active.image.src} src={active.image.src} size={active.image.size} name={active.path.slice(active.path.lastIndexOf("/") + 1)} />
         ) : active.status === "loading" || !monaco ? (
           <div className="flex h-full items-center justify-center text-ink-tertiary"><Loader2 size={16} className="animate-spin" /></div>
         ) : active.status !== "ready" ? (

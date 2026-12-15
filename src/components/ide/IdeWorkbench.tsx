@@ -247,10 +247,11 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
 
   /** Load a file into a model once. "missing" files get an empty model
    * when allowed (a diff of a deleted file). */
-  const ensureEntry = useCallback(async (path: string, opts: { allowMissing?: boolean } = {}): Promise<{ ok: true } | { ok: false; status: TabInfo["status"]; error?: string }> => {
+  const ensureEntry = useCallback(async (path: string, opts: { allowMissing?: boolean } = {}): Promise<{ ok: true } | { ok: false; status: TabInfo["status"]; error?: string; image?: TabInfo["image"] }> => {
     if (filesRef.current.has(path)) return { ok: true };
     try {
       const read = await ideApi.read(id, path);
+      if (read.kind === "image") return { ok: false, status: "image", image: { src: ideApi.imageUrl(id, path, read.version), size: read.size } };
       if (read.kind !== "text") return { ok: false, status: read.kind };
       if (!filesRef.current.has(path)) createEntry(path, read.content, read.etag);
       return { ok: true };
@@ -275,7 +276,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const openFile = useCallback(async (path: string, at?: { line: number; column: number; length: number }) => {
     upsertTab({ key: path, path, kind: "file", status: filesRef.current.has(path) ? "ready" : "loading", dirty: false });
     const result = await ensureEntry(path);
-    patchTab(path, result.ok ? { status: "ready" } : { status: result.status, error: result.error });
+    patchTab(path, result.ok ? { status: "ready" } : { status: result.status, error: result.error, image: result.image });
     if (at) setReveal({ path, ...at, nonce: Date.now() });
     rerender();
   }, [upsertTab, ensureEntry, patchTab]);
@@ -285,7 +286,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     upsertTab({ key, path, kind: "diff", label: against === "head" ? "HEAD ↔ working" : "disk ↔ yours", status: "loading", dirty: false });
     const result = await ensureEntry(path, { allowMissing: true });
     if (!result.ok) {
-      patchTab(key, { status: result.status, error: result.error });
+      patchTab(key, { status: result.status, error: result.error, image: result.image });
       return;
     }
     let original: string;
@@ -426,6 +427,14 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     setFiles(null);
     const changed = batch.all ? [...filesRef.current.keys()] : (batch.paths ?? []).filter((path) => filesRef.current.has(path));
     if (batch.all || (batch.paths ?? []).some((path) => (PROJECT_MEMORY_FILES as readonly string[]).includes(path) || path === ".aster")) void checkMemoryFiles();
+    // pictures have no model: look again so the preview follows the file
+    const pictures = tabsRef.current.filter((tab) => tab.image && (batch.all || batch.paths?.includes(tab.path)));
+    for (const tab of pictures) {
+      const result = await ensureEntry(tab.path);
+      // a file being rewritten can be missing for a moment: keep its image
+      // info so the next change brings the preview back
+      patchTab(tab.key, result.ok ? { status: "ready", image: undefined } : { status: result.status, error: result.error, image: result.image ?? tab.image });
+    }
     for (const path of changed) {
       const entry = filesRef.current.get(path);
       if (!entry) continue;
@@ -454,7 +463,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
         }
       }
     }
-  }, [id, refreshGit, checkMemoryFiles, syncDirty, patchTab]);
+  }, [id, refreshGit, checkMemoryFiles, syncDirty, patchTab, ensureEntry]);
 
   const onDiskChangeRef = useRef(onDiskChange);
   onDiskChangeRef.current = onDiskChange;
@@ -739,7 +748,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
         <StatusBar
           workspace={workspace}
           git={git}
-          cursor={active?.kind === "file" ? cursor : null}
+          cursor={active?.kind === "file" && active.status === "ready" ? cursor : null}
           language={entry && active?.kind === "file" ? entry.model.getLanguageId() : null}
           terminalOpen={terminalOpen}
           onToggleTerminal={() => setTerminalOpen((open) => !open)}

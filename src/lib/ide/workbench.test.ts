@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EDITOR_CONTEXT_LIMITS, renderEditorContext, splitEditorContext, appendEditorContext } from "../../../shared/ide/editor-context";
-import { ACTIVITY_BAR_WIDTH, ASSISTANT_MIN_WIDTH, EDITOR_MIN_WIDTH, PANE_SEPARATOR_WIDTH, baseName, captureEditorContext, codingAffinity, fitPanes, parentOf, shortcutLabel, fuzzyScore, splitCodingBlobs, gitBadge, gitDecorations, languageForPath, localServerUrls, rankFiles, terminalTail } from "./workbench";
+import { ACTIVITY_BAR_WIDTH, ASSISTANT_MIN_WIDTH, EDITOR_MIN_WIDTH, PANE_SEPARATOR_WIDTH, baseName, captureEditorContext, codingAffinity, fitPanes, formatFileSize, parentOf, shortcutLabel, fuzzyScore, splitCodingBlobs, gitBadge, gitDecorations, languageForPath, localServerUrls, rankFiles, terminalTail } from "./workbench";
 import { busyElsewhere } from "@/components/ide/AssistantPane";
 import type { Bot, Group } from "@/state/store";
 
@@ -169,4 +169,8 @@ describe("Windows paths and shortcuts", () => {
     expect(shortcutLabel("P", {}, "win32")).toBe("Ctrl+P");
     expect(shortcutLabel("F", { shift: true }, "win32")).toBe("Ctrl+Shift+F");
   });
+});
+
+it("writes file sizes in the unit people read", () => {
+  expect([0, 1023, 1024, 1536, 5 * 1024 * 1024].map(formatFileSize)).toEqual(["0 B", "1023 B", "1.0 KB", "1.5 KB", "5.0 MB"]);
 });
