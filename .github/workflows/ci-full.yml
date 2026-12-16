@@ -341,7 +341,7 @@ jobs:
 
   ios:
     # The simulator UI suite (about 90 minutes of iPhone + iPad runs) lives in
-    # ios-thread-ui.yml: nightly, on main pushes that touch ios/, and by hand.
+    # ios-thread-ui.yml: on main pushes that touch ios/, and by hand.
     # Here it held three of the account's five macOS runners at a time.
     name: Swift tests + iOS build
     runs-on: macos-latest
