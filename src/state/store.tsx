@@ -869,7 +869,6 @@ export interface InstanceInfo {
 export type AppSettingsSection =
   | "general"
   | "desktopWorkspaces"
-  | "organization"
   | "appearance"
   | "experimental"
   | "connections"

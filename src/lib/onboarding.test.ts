@@ -3,7 +3,6 @@ import {
   beatWidth,
   beatsFor,
   cloudSignInDue,
-  companyModelCount,
   completionPatch,
   EMPTY_ONBOARDING,
   engineSummary,
@@ -13,7 +12,6 @@ import {
   hintSeenPatch,
   LOCAL_VIEWER,
   nextBeat,
-  organisationSignIn,
   previousBeat,
   welcomeDue,
   welcomeViewer,
@@ -132,57 +130,16 @@ describe("first run on an OMB Cloud home", () => {
   });
 });
 
-describe("organisation sign-in in the engines beat", () => {
-  const bridge = { begin: () => {} };
-
-  it("is offered only by the packaged local desktop", () => {
-    expect(organisationSignIn({ organization: bridge }, { hosted: false })).toBe(bridge);
-    expect(organisationSignIn(undefined, { hosted: false })).toBeUndefined();
-    expect(organisationSignIn({}, { hosted: false })).toBeUndefined();
-    expect(organisationSignIn({ organization: bridge, remoteClient: { active: true } }, { hosted: false })).toBeUndefined();
-    expect(organisationSignIn({ organization: bridge }, { hosted: true })).toBeUndefined();
-    expect(organisationSignIn({ organization: bridge, remoteClient: { active: false } }, { hosted: false })).toBe(bridge);
-  });
-
-  it("counts the models the organisation approved", () => {
-    expect(companyModelCount(null)).toBe(0);
-    expect(companyModelCount({})).toBe(0);
-    expect(companyModelCount({ providers: [
-      { configured: true, models: ["a", "b"] },
-      { configured: false, models: ["c"] },
-      { configured: true, models: ["d"] },
-    ] })).toBe(3);
-  });
-});
-
 describe("engineSummary", () => {
-  type Row = { id: string; install?: object; managed?: object; ok: boolean };
-  const ok = (row: Row) => row.ok;
-  const personal = (id: string, ready: boolean): Row => ({ id, install: {}, ok: ready });
-  const company = (id: string, ready: boolean): Row => ({ id, managed: { organizationId: "org", organizationName: "Org" }, ok: ready });
-
-  it("counts a signed-in Company engine as ready when nothing personal is", () => {
-    const rows = [personal("claude", false), personal("codex", false), company("company.claude", true)];
-    const summary = engineSummary(rows, ok, { company: true });
-    expect(summary.allReady).toBe(true);
-    expect(summary.company).toBe(1);
-    // personal rows stay listed, below, as before
-    expect(summary.ready.map((row) => row.id)).toEqual([]);
-    expect(summary.setup.map((row) => row.id)).toEqual(["claude", "codex"]);
-  });
-
-  it("does not count a Company engine that cannot run", () => {
-    const summary = engineSummary([personal("claude", false), company("company.claude", false)], ok, { company: true });
-    expect(summary.company).toBe(0);
-    expect(summary.allReady).toBe(false);
-  });
-
-  it("counts exactly as before where organisation sign-in is not offered", () => {
-    const rows = [personal("claude", true), personal("codex", false), company("company.claude", true)];
-    const summary = engineSummary(rows, ok, { company: false });
-    expect(summary).toEqual({ ready: [rows[0]], setup: [rows[1]], company: 0, allReady: false });
-    expect(engineSummary([personal("claude", true)], ok, { company: false }).allReady).toBe(true);
-    expect(engineSummary([], ok, { company: false }).allReady).toBe(false);
+  it("splits installable engines into ready and to set up", () => {
+    type Row = { id: string; install?: object; ok: boolean };
+    const ok = (row: Row) => row.ok;
+    const claude = { id: "claude", install: {}, ok: true };
+    const codex = { id: "codex", install: {}, ok: false };
+    const api = { id: "api", ok: true };
+    expect(engineSummary<Row>([claude, codex, api], ok)).toEqual({ ready: [claude], setup: [codex], allReady: false });
+    expect(engineSummary<Row>([claude], ok).allReady).toBe(true);
+    expect(engineSummary<Row>([], ok).allReady).toBe(false);
   });
 });
 
