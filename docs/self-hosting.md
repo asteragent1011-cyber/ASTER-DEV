@@ -78,14 +78,16 @@ is present. Three ways to make the server reachable from elsewhere:
   own certificate and the link uses this machine's MagicDNS name, so only
   devices on your tailnet can reach it. Needs Tailscale signed in and HTTPS
   certificates enabled for the tailnet (admin console → DNS).
-- **A public address, no domain, no proxy, no open port:**
+- **A public address from your own account service, no proxy, no open port.**
+  ASTER ships no default service: deploy `cloudflare/control-plane` and set
+  `OMB_CONTROL_PLANE_URL` to its address first.
 
   ```sh
   pnpm aster login          # once: an emailed code signs this machine in
   pnpm aster serve --tunnel
   ```
 
-  `login` reserves an address like `https://c-….openmausbot.com` for this
+  `login` reserves an address like `https://c-….<your domain>` for this
   machine; `serve --tunnel` connects it through a Cloudflare tunnel (the same
   one the desktop app uses for its companion) and prints the pairing link at
   that address. The first run downloads `cloudflared` (pinned version and
@@ -575,8 +577,9 @@ in `config.json` under `signIn.admins` and `signIn.members` and can be changed
 through the settings API without a restart; the environment variables win
 when set, which is how a container or a service unit is bootstrapped.
 
-The code itself comes from `accounts.openmausbot.com`, the ASTER
-account service, so your server needs no email credentials. Your server asks
+The code itself comes from the account service named by
+`OMB_CONTROL_PLANE_URL` (your deployment of `cloudflare/control-plane`).
+Without one, email sign-in stays off and people use pairing codes. Your server asks
 it to send the code, checks the answer, and then issues its own session
 cookie: the browser only ever talks to your server, and who is welcome is
 decided only by your allow-list. Wrong codes count against the same lockout

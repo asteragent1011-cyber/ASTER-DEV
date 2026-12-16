@@ -35,6 +35,7 @@ function prompts(script: { choices?: Array<number | Error>; confirms?: boolean[]
 
 function dependencies() {
   return {
+    managedAddress: true,
     accountReady: vi.fn<NonNullable<PhoneSetupDependencies["accountReady"]>>().mockReturnValue(false),
     login: vi.fn<PhoneSetupDependencies["login"]>().mockResolvedValue(0),
   };
@@ -113,7 +114,7 @@ describe("optional phone setup", () => {
     const ui = prompts({ choices: [2, 0], confirms: [true] });
     expect((await runPhoneSetup(options, ui.io, deps)).phone).toBe("android");
     expect(deps.login).not.toHaveBeenCalled();
-    expect(ui.lines.join("\n")).toContain("saved OpenMausBot account");
+    expect(ui.lines.join("\n")).toContain("saved account");
     ui.consumed();
   });
 
@@ -157,6 +158,16 @@ describe("optional phone setup", () => {
     });
     expect(ui.lines.join("\n")).not.toContain("user:secret");
     expect(ui.lines.join("\n")).not.toContain("code=credential");
+    expect(deps.login).not.toHaveBeenCalled();
+    ui.consumed();
+  });
+
+  it("offers no managed address without an account service", async () => {
+    const deps = { ...dependencies(), managedAddress: false };
+    const ui = prompts({ choices: [1, 0], confirms: [true] });
+    const result = await runPhoneSetup(options, ui.io, deps);
+    expect(result.options).toMatchObject({ tailscale: true, tunnel: false });
+    expect(vi.mocked(ui.io.choose).mock.calls[1]![1].join("\n")).not.toContain("Managed HTTPS");
     expect(deps.login).not.toHaveBeenCalled();
     ui.consumed();
   });

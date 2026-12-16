@@ -2031,6 +2031,7 @@
   "remote.checking": "Checking device access…",
   "remote.worksAway": "Works away from home",
   "remote.tailscaleCard.subtitle": "Optional — for people who already use Tailscale. Secure HTTPS above remains the recommended setup.",
+  "remote.tailscaleCard.awaySubtitle": "Works away from this Wi-Fi too. Both devices need Tailscale.",
   "remote.pairOverTailscale": "Pair over Tailscale",
   "remote.checkAgain": "Check again",
   "remote.turnOnAndCheck": "Turn on device access & check",

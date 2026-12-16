@@ -83,7 +83,7 @@ export function deriveTailscalePairingStatus(
 }
 
 export function pairingSurfaceCopy(
-  route: Pick<PhoneSetupController, "localFallback" | "tailscaleFallback">,
+  route: Pick<PhoneSetupController, "accountService" | "localFallback" | "tailscaleFallback">,
 ): { title: string; subtitle: string } {
   if (route.tailscaleFallback) {
     return {
@@ -91,7 +91,7 @@ export function pairingSurfaceCopy(
       subtitle: t("remote.pairing.tailscale.subtitle"),
     };
   }
-  if (route.localFallback) {
+  if (route.localFallback || !route.accountService) {
     return {
       title: t("remote.pairing.wifi.title"),
       subtitle: t("remote.pairing.wifi.subtitle"),
@@ -279,7 +279,7 @@ export function CompanionSection({ profileEmail = "" }: { profileEmail?: string 
 
           <div className="border-t border-hairline/30 pt-4">
             <div className="text-[13px] text-ink">{t("remote.pairing.tailscale.title")}</div>
-            <div className="mt-0.5 text-[11.5px] leading-relaxed text-ink-secondary">{t("remote.tailscaleCard.subtitle")}</div>
+            <div className="mt-0.5 text-[11.5px] leading-relaxed text-ink-secondary">{c.accountService ? t("remote.tailscaleCard.subtitle") : t("remote.tailscaleCard.awaySubtitle")}</div>
             <div className="mt-3">
               <div className="rounded-xl bg-inset px-3 py-3" aria-live="polite">
                 <div className="flex items-start gap-2.5">
@@ -338,7 +338,7 @@ export function CompanionSection({ profileEmail = "" }: { profileEmail?: string 
             />
           </div>
 
-          <div className="border-t border-hairline/30 pt-4">
+          {c.accountService && <div className="border-t border-hairline/30 pt-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-2.5">
                 <Cloud size={15} className="mt-0.5 shrink-0 text-accent" />
@@ -377,7 +377,7 @@ export function CompanionSection({ profileEmail = "" }: { profileEmail?: string 
               </button>
             )}
             {accountActionError && <div className="mt-2 text-[12px] text-danger">{accountActionError}</div>}
-          </div>
+          </div>}
 
           <div className="border-t border-hairline/30 pt-4">
             <div className="text-[13px] text-ink">{t("remote.connection.title")}</div>

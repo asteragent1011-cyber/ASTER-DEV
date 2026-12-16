@@ -757,8 +757,12 @@ async function ensurePhoneSecretIdentity() {
   }
 }
 
+function accountServiceConfigured() {
+  return Boolean(resolveCompanionControlPlaneURL());
+}
+
 function publicManagedCompanionState() {
-  const access = managedCompanionTunnelAccess(secureCredentials);
+  const access = accountServiceConfigured() ? managedCompanionTunnelAccess(secureCredentials) : null;
   const status = managedCompanionConnector?.getStatus();
   if (status) {
     const publicState = {
@@ -850,6 +854,9 @@ function reconcileCompanionAdvertisement(
 }
 
 async function startManagedCompanionConnection({ waitForVerification = true } = {}) {
+  // Without an account service, a tunnel saved by an older build stays down:
+  // nothing here could renew or release it.
+  if (!accountServiceConfigured()) return publicManagedCompanionState();
   if (companionAccountCleanupPending(secureCredentials)) {
     return publicManagedCompanionState();
   }
@@ -963,10 +970,7 @@ function installationDisplayName() {
 
 function ensureCompanionAccountService() {
   if (companionAccountService) return companionAccountService;
-  const baseURL = resolveCompanionControlPlaneURL({
-    isPackaged: app.isPackaged,
-    environment: process.env,
-  });
+  const baseURL = resolveCompanionControlPlaneURL();
   let client = null;
   if (baseURL) {
     try {
@@ -2331,6 +2335,7 @@ function createWindow({ deferNavigation = false, unlocked = false, ide = false }
       // renderer's remote-only feature gates. Keep the two facts independent:
       // upstream's origin boundary must not erase the client-mode marker.
       additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
+        ...(accountServiceConfigured() ? ["--aster-account-service=1"] : []),
         ...(app.isPackaged && !desktopRemoteAccess && ASTER_UPSTREAM_CLOUD ? ["--omb-company-desktop=1"] : [])],
     },
   });
@@ -4045,7 +4050,7 @@ app.whenReady().then(async () => {
   secureCredentials = secureCredentialState.read();
   if (app.isPackaged) await ensurePhoneSecretIdentity();
   desktopRemoteAccess = desktopCompanionAccess(secureCredentials);
-  const hostedAccount = desktopRemoteAccess ? null : ensureCompanionAccountService();
+  const hostedAccount = desktopRemoteAccess || !accountServiceConfigured() ? null : ensureCompanionAccountService();
   // Display capture remains user-initiated. The renderer first sends a
   // short-lived one-shot intent, then calls getDisplayMedia in the same click.
   // The handler binds that request to the same frame/origin, rejects audio,

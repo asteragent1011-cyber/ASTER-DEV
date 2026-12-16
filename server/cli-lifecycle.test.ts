@@ -83,7 +83,7 @@ beforeEach(() => {
   mocks.tailscaleStatus.mockResolvedValue({ status: { cli: "/fixture/tailscale", dnsName: "fixture.tail.test", addresses: [], backendState: "Running" } });
   mocks.tailscaleServe.mockResolvedValue({ origin: "https://fixture.tail.test" });
   mocks.tailscaleServeOff.mockResolvedValue(undefined);
-  mocks.createTunnelAccount.mockReturnValue({ credentials: { status: "available", read: () => ({}) }, service: { retry: async () => ({}) } });
+  mocks.createTunnelAccount.mockReturnValue({ controlPlane: "https://accounts.example.test", credentials: { status: "available", read: () => ({}) }, service: { retry: async () => ({}) } });
   mocks.describeTunnelAccount.mockReturnValue({ email: "fixture@example.test" });
   mocks.tunnelAccess.mockReturnValue({ endpoint: "https://fixture.openmausbot.test" });
   mocks.ensureCloudflared.mockResolvedValue("/fixture/cloudflared");
@@ -149,6 +149,7 @@ describe("CLI startup lifecycle", () => {
   });
 
   it("does not start a tunnel after SIGINT during the final readiness response", async () => {
+    vi.stubEnv("OMB_CONTROL_PLANE_URL", "http://127.0.0.1:9");
     let healthRequests = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => {
       expect(String(url)).toBe(`http://127.0.0.1:${options.port}/api/health`);

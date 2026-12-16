@@ -192,6 +192,9 @@ export interface PhoneSetupController {
   accountBusy: boolean;
   error: string | null;
   accountError: string | null;
+  /** False when this build names no account service: pairing is Wi-Fi or
+   * Tailscale only, and nothing asks for an email. */
+  accountService: boolean;
   pairingLink: string | null;
   secondsLeft: number;
   address: string | undefined;
@@ -512,22 +515,28 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     if (decision === "start") void runPairingAttemptRef.current(request);
   }, []);
 
+  const accountService = companionAccountBridge() !== null;
+
   const start = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
     if (!baseline) return;
     const generation = ++setupGeneration.current;
     dispatchFlow({ type: "start", deviceIds: baseline });
+    if (!accountService) dispatchFlow({ type: "use-local" });
     setError(null);
     setAccountError(null);
     setSetupTimedOut(false);
-    if (
+    if (!accountService) {
+      setProvisioning(true);
+      void openPairing("local", undefined, generation);
+    } else if (
       phonePairingGate(account, state, false) === "open"
       || (account?.available && (account.status === "ready" || account.status === "connecting"))
     ) {
       setProvisioning(true);
       void openPairing("automatic", account, generation);
     }
-  }, [account, openPairing, state]);
+  }, [account, accountService, openPairing, state]);
 
   const useLocal = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
@@ -837,6 +846,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     accountBusy,
     error,
     accountError,
+    accountService,
     pairingLink,
     secondsLeft: state?.pairing
       ? Math.max(0, Math.round((state.pairing.expiresAt - now) / 1000))
@@ -1042,13 +1052,15 @@ export function PhoneSetupFlowView({
           <Mail size={20} />
         </div>
         <h2 className="mt-3 text-[18px] font-semibold text-ink">
-          {unavailable || failed ? t("phone.signIn.attention") : t("phone.signIn.title")}
+          {!c.accountService ? t("remote.status.attention") : unavailable || failed ? t("phone.signIn.attention") : t("phone.signIn.title")}
         </h2>
         <p
           role={c.setupTimedOut ? "alert" : undefined}
           className="mt-1 text-[13px] leading-relaxed text-ink-secondary"
         >
-          {unavailable
+          {!c.accountService
+            ? t("phone.error.pairingPrepare")
+            : unavailable
             ? t("phone.signIn.unavailable")
             : c.setupTimedOut
               ? t("phone.signIn.timedOut")
@@ -1115,7 +1127,7 @@ export function PhoneSetupFlowView({
           </div>
         )}
 
-        {(unavailable || failed) && (
+        {c.accountService && (unavailable || failed) && (
           <button
             disabled={c.accountBusy}
             onClick={c.retryAccount}
@@ -1125,9 +1137,13 @@ export function PhoneSetupFlowView({
           </button>
         )}
         {actionError && <p role="alert" className="mt-3 text-[12.5px] text-danger">{actionError}</p>}
-        <div className="my-4 flex items-center gap-3 text-[11px] text-ink-secondary">
-          <span className="h-px flex-1 bg-hairline/40" /> {t("phone.signIn.or")} <span className="h-px flex-1 bg-hairline/40" />
-        </div>
+        {c.accountService ? (
+          <div className="my-4 flex items-center gap-3 text-[11px] text-ink-secondary">
+            <span className="h-px flex-1 bg-hairline/40" /> {t("phone.signIn.or")} <span className="h-px flex-1 bg-hairline/40" />
+          </div>
+        ) : (
+          <div className="h-5" />
+        )}
         {variant === "onboarding" && c.tailscaleAvailable && (
           <>
             <button
@@ -1147,7 +1163,7 @@ export function PhoneSetupFlowView({
           onClick={c.useLocal}
           className={`${variant === "onboarding" && c.tailscaleAvailable ? "mt-3" : ""} flex items-center justify-center gap-2 rounded-lg border border-hairline/50 py-2.5 text-[13px] text-ink hover:bg-control disabled:opacity-40`}
         >
-          <Wifi size={15} /> {t("phone.signIn.wifiInstead")}
+          <Wifi size={15} /> {c.accountService ? t("phone.signIn.wifiInstead") : t("remote.wifi.pair")}
         </button>
         <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-secondary">
           {t("phone.signIn.wifiNote")}

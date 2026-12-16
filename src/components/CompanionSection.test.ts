@@ -198,12 +198,15 @@ describe("companion pairing availability", () => {
 
 describe("Tailscale pairing onboarding", () => {
   it("keeps HTTPS as the recommended default surface", () => {
-    expect(pairingSurfaceCopy({ localFallback: false, tailscaleFallback: false })).toEqual({
+    expect(pairingSurfaceCopy({ accountService: true, localFallback: false, tailscaleFallback: false })).toEqual({
       title: "Secure HTTPS pairing",
       subtitle: "Recommended — the simplest setup, and it keeps working when the paired device leaves this Wi-Fi.",
     });
-    expect(pairingSurfaceCopy({ localFallback: false, tailscaleFallback: true }).title).toBe(
+    expect(pairingSurfaceCopy({ accountService: true, localFallback: false, tailscaleFallback: true }).title).toBe(
       "Tailscale pairing",
+    );
+    expect(pairingSurfaceCopy({ accountService: false, localFallback: false, tailscaleFallback: false }).title).toBe(
+      "Direct Wi-Fi pairing",
     );
   });
 

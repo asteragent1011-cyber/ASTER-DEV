@@ -111,15 +111,16 @@ const bridge = {
     wakeState: () => ipcRenderer.invoke("routines:wake-state"),
     keepAwake: (enabled) => ipcRenderer.invoke("routines:keep-awake", enabled),
   },
-  /** Optional account-backed HTTPS access for Companion. Secrets stay in the
-   * main process; the renderer sees only status and narrow user actions. */
-  companionAccount: {
+  /** Optional account-backed HTTPS access for Companion, present only when an
+   * account service is configured. Secrets stay in the main process; the
+   * renderer sees only status and narrow user actions. */
+  companionAccount: process.argv.includes("--aster-account-service=1") ? {
     state: () => ipcRenderer.invoke("companion-account:state"),
     requestCode: (email) => ipcRenderer.invoke("companion-account:request-code", email),
     verifyCode: (email, code) => ipcRenderer.invoke("companion-account:verify-code", email, code),
     retry: () => ipcRenderer.invoke("companion-account:retry"),
     signOut: () => ipcRenderer.invoke("companion-account:sign-out"),
-  },
+  } : undefined,
   /** Full/Custom and transitions out of Custom are deliberately unavailable
    * through the loopback API. The local renderer applies those changes over
    * the embedded server's private utilityProcess port. */
