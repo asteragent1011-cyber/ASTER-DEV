@@ -62,9 +62,7 @@ const fixtureEnv = {
   XDG_DATA_HOME: join(home, ".local", "share"),
   OMB_DATA_DIR: join(home, ".openmausbot"),
   OMB_PORT: String(port),
-  // Not a genuine key: enough to make the server look for its enterprise
-  // layer and say whether it found one (checked below), never enough to
-  // unlock anything.
+  // Not a genuine key: the server must ignore it and say so (checked below).
   OMB_LICENSE_KEY: "omb1.not.real",
   ...(browserBundle ? {
     OMB_RESOURCES_PATH: staging,
@@ -151,10 +149,8 @@ writeFileSync(
   ].join("\n"),
 );
 
-// The packaged tree carries the bundled enterprise layer inside the server
-// root (server/enterprise/server/index.js). server/enterprise.ts must find it
-// there, or a licensed install silently runs the open-source edition.
-const layerShipped = existsSync(join(staging, "server", "enterprise", "server", "index.js"));
+// A licence key never changes the edition, and no licensed layer is packaged.
+const layerShipped = existsSync(join(staging, "server", "enterprise"));
 let editionReport = null;
 if (listening) {
   try {
@@ -261,9 +257,8 @@ if (searchReport?.status !== 200 || !Array.isArray(searchReport.body?.hits)) {
   process.exit(1);
 }
 
-if (layerShipped && (!editionReport || editionReport.error || String(editionReport.notice ?? "").includes("no enterprise layer exists"))) {
-  console.error("the packaged server ships an enterprise layer but did not find it:");
-  console.error(JSON.stringify(editionReport, null, 2));
+if (layerShipped || editionReport?.edition !== "oss" || editionReport.features?.length !== 0) {
+  console.error("the packaged server must be the open-source edition with no licensed layer:", { layerShipped, editionReport });
   process.exit(1);
 }
 
@@ -305,5 +300,5 @@ console.log(`packaged server started with no node_modules in reach (port ${port}
 console.log(`all ${count} spawned proxy paths resolve inside the packaged server dir ✓`);
 console.log("packaged MCP stdio server reached the API and flushed its final frames ✓");
 console.log("packaged backup worker exported an encrypted archive ✓");
-if (layerShipped) console.log("packaged server found its enterprise layer inside the server dir ✓");
+console.log("packaged server is the open-source edition and ignored a licence key ✓");
 if (browserBundle) console.log(`packaged browser discovered without installation; access remains opt-in ✓ ${JSON.stringify(browserReport)}`);

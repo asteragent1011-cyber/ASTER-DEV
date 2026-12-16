@@ -26,7 +26,7 @@ pieces together. ASTER is a fork of OpenMausBot; much of the internal naming
 | `deploy/` | Self-hosting: `fly/`, `local/`, `podman/` (Caddy); root `Dockerfile` + `compose.yaml` |
 | `scripts/` | Build, packaging, smoke/verify scripts, `mcp-server.ts`, `control-omb.ts` / `control-aster.ts` |
 | `docs/` | Feature docs, `verification/` recipes, `plans/`, `specs/`, `design/` |
-| `enterprise/`, `evals/`, `skills/`, `ios/`, `android/` | Licensed features, agent evals, bundled skills, mobile clients |
+| `evals/`, `skills/`, `ios/`, `android/` | Agent evals, bundled skills, mobile clients |
 | `third_party/` | Licences and notices for vendored or adapted code |
 
 pnpm workspace members: `.`, `apps/docs`, `cloudflare/control-plane`.
