@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appPath, asarFiles, auditApp, buildEnv, builderArgs, hasDeveloperId, dmgPath, forbiddenPaths, listAsarEntries, parseArgs } from "./package-dmg.mjs";
+import { appPath, asarFiles, auditApp, buildEnv, builtCommit, builderArgs, hasDeveloperId, dmgPath, forbiddenPaths, listAsarEntries, parseArgs } from "./package-dmg.mjs";
 
 const fixtures = [];
 function fixture() { const dir = mkdtempSync(join(tmpdir(), "aster-dmg-test-")); fixtures.push(dir); return dir; }
@@ -65,6 +65,22 @@ describe("package:dmg", () => {
     writeAsar(file, { files: { "package.json": { size: 2, offset: "0" }, electron: { files: { "main.mjs": { size: 1, offset: "2" }, ".env": { size: 1, offset: "3" } } } } });
     expect(asarFiles(file)).toEqual(["package.json", "electron/", "electron/main.mjs", "electron/.env"]);
     expect(listAsarEntries({ files: {} })).toEqual([]);
+  });
+
+  it("reads the build commit stamped into the packaged package.json", () => {
+    const app = join(fixture(), "ASTER.app");
+    const resources = join(app, "Contents", "Resources");
+    mkdirSync(resources, { recursive: true });
+    const body = JSON.stringify({ asterBuildCommit: "abc123" });
+    const file = join(resources, "app.asar");
+    writeAsar(file, { files: { "main.mjs": { size: 2, offset: "0" }, "package.json": { size: body.length, offset: "2" } } });
+    appendFileSync(file, `//${body}`);
+    expect(builtCommit(app)).toBe("abc123");
+  });
+
+  it("refuses source maps and tests, which would publish private source", () => {
+    expect(forbiddenPaths(["ui/assets/index.js.map", "electron/main.node-test.mjs", "server/store.test.ts", "server/test-kit.js", "ui/map.js"]))
+      .toEqual(["ui/assets/index.js.map", "electron/main.node-test.mjs", "server/store.test.ts"]);
   });
 
   it("audits files on disk and inside the asar", () => {
