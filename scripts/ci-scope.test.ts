@@ -4,11 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { selectCiScope } from "./ci-scope.mjs";
+import { needsRuntimeChecks } from "./ci-scope.mjs";
 
 const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
-const ALL_OS = JSON.stringify(["macos-latest", "ubuntu-latest", "windows-latest"]);
-const PR_OS = JSON.stringify(["ubuntu-latest", "windows-latest"]);
 const temporaryDirectories: string[] = [];
 afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
@@ -46,45 +44,45 @@ function run(directory: string, event: string, payload: unknown) {
 }
 
 describe("CI path scope", () => {
-  it("skips runtime and mobile only for explicit documentation and metadata", () => {
-    expect(selectCiScope(["README.md", "AGENTS.md", "docs/guide.md", "docs/nested/guide.md", ".github/FUNDING.yml"]))
-      .toEqual({ runtime: false, mobile: false });
+  it("skips the runtime checks only for explicit documentation and metadata", () => {
+    expect(needsRuntimeChecks(["README.md", "AGENTS.md", "docs/guide.md", "docs/nested/guide.md", ".github/FUNDING.yml"]))
+      .toBe(false);
   });
 
   it("keeps runtime checks for renderer-only changes mixed with docs", () => {
-    expect(selectCiScope(["src/App.tsx", "public/icon.svg", "index.html", "docs/guide.md"]))
-      .toEqual({ runtime: true, mobile: false });
+    expect(needsRuntimeChecks(["src/App.tsx", "public/icon.svg", "index.html", "docs/guide.md"]))
+      .toBe(true);
   });
 
   it("keeps filenames containing newlines as one source path", () => {
-    expect(selectCiScope(["src/first.md\nsecond.md"])).toEqual({ runtime: true, mobile: false });
+    expect(needsRuntimeChecks(["src/first.md\nsecond.md"])).toBe(true);
   });
 
   it.each([
     [], [""], ["docs/../server/file.md"], ["ios/Fixtures/chat.json"], ["android/app/build.gradle.kts"],
     [".github/workflows/ci.yml"], ["scripts/ci-scope.mjs"], [".gitattributes"], ["server/index.ts", "ios/App/App.swift"],
   ])("runs everything conservatively for %j", (...files) => {
-    expect(selectCiScope(files)).toEqual({ runtime: true, mobile: true });
+    expect(needsRuntimeChecks(files)).toBe(true);
   });
 
   it.each([
     ["server/index.ts"], ["shared/types.ts"], ["electron/main.mjs"], ["companion/src/index.ts"],
     ["package.json"], ["pnpm-lock.yaml"], ["vite.config.ts"], [".github/workflows/release.yml"],
     ["docs/fixture.json"], ["unknown/file"], ["src/App.tsx", "server/index.ts"], ["scripts/capture-companion-fixtures.mjs"],
-  ])("runs the runtime suite without native mobile builds for %j", (...files) => {
-    expect(selectCiScope(files)).toEqual({ runtime: true, mobile: false });
+  ])("runs the runtime suite for %j", (...files) => {
+    expect(needsRuntimeChecks(files)).toBe(true);
   });
 });
 
 describe("CI scope CLI", () => {
-  it("omits both groups for a docs-only pull request", () => {
+  it("skips the suite for a docs-only pull request", () => {
     const { directory, git, base } = fixture("docs/guide.md");
     writeFileSync(join(directory, "docs/guide.md"), "updated guide\n");
     git("commit", "--quiet", "-am", "docs");
     const { output, stderr } = run(directory, "pull_request", {
       pull_request: { base: { sha: base }, head: { sha: git("rev-parse", "HEAD") } },
     });
-    expect(output).toBe(`runtime=false\nmobile=false\nvitest_os=${PR_OS}\n`);
+    expect(output).toBe("runtime=false\n");
     expect(stderr).toBe("");
   });
 
@@ -100,7 +98,7 @@ describe("CI scope CLI", () => {
     const { output, stderr } = run(directory, "pull_request", {
       pull_request: { base: { sha: base }, head: { sha: git("rev-parse", "HEAD") } },
     });
-    expect(output).toBe(`runtime=false\nmobile=false\nvitest_os=${PR_OS}\n`);
+    expect(output).toBe("runtime=false\n");
     expect(stderr).toBe("");
   });
 
@@ -113,7 +111,7 @@ describe("CI scope CLI", () => {
     const { output, stderr } = run(directory, "pull_request", {
       pull_request: { base: { sha: base }, head: { sha: git("rev-parse", "HEAD") } },
     });
-    expect(output).toBe(`runtime=true\nmobile=false\nvitest_os=${PR_OS}\n`);
+    expect(output).toBe("runtime=true\n");
     expect(stderr).toBe("");
   });
 
@@ -125,7 +123,7 @@ describe("CI scope CLI", () => {
     const { output } = run(directory, "pull_request", {
       pull_request: { base: { sha: base }, head: { sha: git("rev-parse", "HEAD") } },
     });
-    expect(output).toBe(`runtime=true\nmobile=false\nvitest_os=${PR_OS}\n`);
+    expect(output).toBe("runtime=true\n");
   });
 
   it.each(["missing", "invalid", "unavailable", "empty"])("falls back loudly for a %s diff", (kind) => {
@@ -134,12 +132,12 @@ describe("CI scope CLI", () => {
       pull_request: { base: { sha: base }, head: { sha: kind === "invalid" ? "--help" : kind === "unavailable" ? "f".repeat(40) : base } },
     };
     const { output, stderr } = run(directory, "pull_request", payload);
-    expect(output).toBe(`runtime=true\nmobile=true\nvitest_os=${ALL_OS}\n`);
+    expect(output).toBe("runtime=true\n");
     expect(stderr).toContain("using all checks");
   });
 
   it.each(["push", "merge_group", "workflow_dispatch"])("runs everything for %s", (event) => {
     const { directory } = fixture();
-    expect(run(directory, event, {}).output).toBe(`runtime=true\nmobile=true\nvitest_os=${ALL_OS}\n`);
+    expect(run(directory, event, {}).output).toBe("runtime=true\n");
   });
 });

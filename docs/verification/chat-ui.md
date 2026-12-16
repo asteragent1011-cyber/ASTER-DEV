@@ -134,7 +134,7 @@ unasserted user outcome.
 
 It runs when an agent-browser binary resolves and is skipped with a printed
 reason otherwise; `OMB_UI_E2E=1` forces the verified download. The `ui-smoke`
-job in `.github/workflows/ci.yml` runs it on Ubuntu 24.04 and uploads the
+job in `.github/workflows/ci-full.yml` runs it on Ubuntu 24.04 and uploads the
 screenshot; it is not one of the required checks.
 
 ## Thinking timer across thread switches

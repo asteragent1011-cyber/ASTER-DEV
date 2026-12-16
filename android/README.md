@@ -19,7 +19,7 @@ cd android
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-CI also builds the preview APK described below (`.github/workflows/ci.yml`).
+The manual **Full checks** workflow also builds the preview APK described below (`.github/workflows/ci-full.yml`).
 Gradle caches aggressively — a suspiciously fast `BUILD SUCCESSFUL` usually means nothing ran.
 Prefix `cleanTest` when a test count matters:
 

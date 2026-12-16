@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-const requiredRuntimeJobs = ["vitest", "behavior-evals", "packaged-server", "windows-cua", "electron-smokes"];
+const readWorkflow = (name: string) => parse(readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8"));
+const workflow = readWorkflow("ci.yml");
+const full = readWorkflow("ci-full.yml");
+const requiredRuntimeJobs = ["vitest"];
+type Job = { "runs-on": string; needs?: unknown; if?: string; strategy?: { matrix?: { os?: string[] } }; steps: { run?: string; uses?: string }[] };
 
 function runGate(needs: Record<string, unknown>) {
   // Execute the actual gate, not a duplicate of its success/failure logic.
@@ -41,7 +44,7 @@ describe("CI concurrency", () => {
   });
 
   it("stops a closed PR's run by joining ci.yml's PR group", () => {
-    const stop = parse(readFileSync(new URL("../.github/workflows/ci-stop-closed.yml", import.meta.url), "utf8"));
+    const stop = readWorkflow("ci-stop-closed.yml");
     expect(stop.on).toEqual({ pull_request: { types: ["closed"] } });
     expect(stop.concurrency).toEqual({ group: "ci-${{ github.ref }}", "cancel-in-progress": true });
     // For pull_request events ci.yml's group expression reduces to github.ref.
@@ -54,30 +57,46 @@ describe("CI concurrency", () => {
     expect(workflow.jobs.gate.needs).toEqual(["static", ...requiredRuntimeJobs]);
   });
 
-  it("schedules one read-only final gate over the selected platform matrix", () => {
+  it("schedules one read-only final gate over the test shards", () => {
     expect(workflow.jobs.gate.name).toBe("CI");
     expect(workflow.jobs.gate.strategy).toBeUndefined();
     expect(workflow.permissions).toEqual({ contents: "read" });
-    expect(workflow.jobs.vitest.strategy.matrix).toEqual({
-      os: "${{ fromJSON(needs.static.outputs.vitest_os) }}", shard: [1, 2, 3, 4],
-    });
+    expect(workflow.jobs.vitest.strategy.matrix).toEqual({ shard: [1, 2, 3, 4] });
   });
 
-  it("keeps each PR to one macOS job unless native code changed", () => {
-    const macosJobs = Object.entries(workflow.jobs as Record<string, { "runs-on": string; strategy?: { matrix?: { os?: unknown } } }>)
-      .filter(([, job]) => job["runs-on"] === "macos-latest" || JSON.stringify(job.strategy?.matrix?.os ?? "").includes("macos"))
-      .map(([name]) => name);
-    expect(macosJobs.sort()).toEqual(["electron-smokes", "ios"]);
-    const smokes = workflow.jobs["electron-smokes"].steps.map((step: { run?: string }) => step.run);
-    expect(smokes).toContain("pnpm test:packaged-server");
-    expect(workflow.jobs.ios.steps.some((step: { run?: string }) => step.run?.includes("verify-ios-thread-navigation"))).toBe(false);
-    const ui = parse(readFileSync(new URL("../.github/workflows/ios-thread-ui.yml", import.meta.url), "utf8"));
-    expect(ui.jobs["thread-ui"].steps.some((step: { run?: string }) => step.run === "bash scripts/verify-ios-thread-navigation-ci.sh")).toBe(true);
-    expect(Object.keys(ui.on).sort()).toEqual(["push", "schedule", "workflow_dispatch"]);
+  it("keeps automatic CI on Linux and free of installer builds", () => {
+    expect(Object.keys(workflow.jobs)).toEqual(["static", "vitest", "gate"]);
+    for (const job of Object.values(workflow.jobs) as Job[]) {
+      expect(job["runs-on"]).toBe("ubuntu-latest");
+      for (const step of job.steps) {
+        expect(step.run ?? "").not.toMatch(/package:|electron-builder|gradlew|xcodebuild/);
+        expect(step.uses ?? "").not.toContain("upload-artifact");
+      }
+    }
+  });
+
+  it("keeps every other platform check runnable by hand", () => {
+    expect(full.on).toEqual({ workflow_dispatch: null });
+    expect(full.permissions).toEqual({ contents: "read" });
+    expect(full.jobs.vitest.strategy.matrix).toEqual({ os: ["macos-latest", "windows-latest"], shard: [1, 2, 3, 4] });
+    expect(Object.keys(full.jobs)).toEqual(expect.arrayContaining([
+      "behavior-evals", "packaged-server", "windows-cua", "electron-smokes", "package-linux", "ios", "android",
+    ]));
+    for (const job of Object.values(full.jobs) as Job[]) {
+      expect(job.needs).toBeUndefined();
+      expect(job.if).toBeUndefined();
+    }
+  });
+
+  it("never builds installers or deploys on a push", () => {
+    for (const name of ["release.yml", "package-win.yml", "package-linux.yml", "deploy-composio-broker.yml"]) {
+      expect(Object.keys(readWorkflow(name).on), name).toEqual(["workflow_dispatch"]);
+    }
+    expect(readWorkflow("deploy-composio-broker.yml").jobs["deploy-composio-broker"].if).toBe("github.ref == 'refs/heads/main'");
   });
 
   it("makes a release wait for its commit's CI gate before any draft", () => {
-    const release = parse(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"));
+    const release = readWorkflow("release.yml");
     expect(release.jobs.assemble.needs).toContain("ci");
     expect(release.jobs.ci.needs).toBe("prepare");
     const wait = release.jobs.ci.steps[0];
@@ -114,26 +133,16 @@ describe("CI concurrency", () => {
     expect(workflow.jobs.static.if).toBeUndefined();
     expect(workflow.jobs.static.steps[0].with["fetch-depth"]).toBe(0);
     expect(workflow.jobs.static.steps.find((step: { id?: string }) => step.id === "scope").run).toBe("node scripts/ci-scope.mjs");
-    expect(workflow.jobs.static.outputs).toEqual({
-      runtime: "${{ steps.scope.outputs.runtime }}", mobile: "${{ steps.scope.outputs.mobile }}",
-      vitest_os: "${{ steps.scope.outputs.vitest_os }}",
-    });
+    expect(workflow.jobs.static.outputs).toEqual({ runtime: "${{ steps.scope.outputs.runtime }}" });
     expect(workflow.jobs.static.steps.some((step: { run?: string }) =>
       step.run === "pnpm exec vitest run scripts/ci-scope.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts",
     )).toBe(true);
-    // The broker deploy chains off control-plane (itself gated on static) and
-    // must only ever run for a push to main, never a PR or merge-queue run.
-    expect(workflow.jobs["deploy-composio-broker"].needs).toEqual(["control-plane"]);
-    expect(workflow.jobs["deploy-composio-broker"].if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
-    for (const [name, job] of Object.entries(workflow.jobs) as [string, { needs?: string; if?: string }][]) {
-      if (["static", "gate", "deploy-composio-broker"].includes(name)) continue;
-      expect(job.needs).toBe("static");
-      expect(job.if).toBe(`needs.static.outputs.${["ios", "android"].includes(name) ? "mobile" : "runtime"} == 'true'`);
-    }
+    expect(workflow.jobs.vitest.needs).toBe("static");
+    expect(workflow.jobs.vitest.if).toBe("needs.static.outputs.runtime == 'true'");
   });
 
   it("keeps the redundant Windows workflow available only for manual debugging", () => {
-    const smoke = parse(readFileSync(new URL("../.github/workflows/shared-terminal-smoke.yml", import.meta.url), "utf8"));
+    const smoke = readWorkflow("shared-terminal-smoke.yml");
     expect(smoke.on).toEqual({ workflow_dispatch: null });
     const commands = smoke.jobs.windows.steps.map((step: { run?: string }) => step.run);
     expect(commands).toContain("node --test electron/shared-computer-access.node-test.mjs");
