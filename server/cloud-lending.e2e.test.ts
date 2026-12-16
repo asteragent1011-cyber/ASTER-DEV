@@ -186,20 +186,16 @@ it("the person's Mac, lent through the real connector, is usable by the owner's 
   const folderPath = realpathSync(mkdtempSync(join(tmpdir(), "omb-cloud-lent-folder-")));
   writeFileSync(join(folderPath, "plan.md"), "from the Mac");
   const env = { id: "my-cloud", name: "My Cloud", origin: base };
-  let maintainerChecks = 0;
   connector = createComputerSharing({
     file: join(home, "desktop-profile", "computer-sharing.json"), environments: () => [env], cuaConnection: async () => null,
-    // The Mac's own maintainer flag is off; its verified Cloud sign-in is what lets it lend.
-    enabled: async () => { maintainerChecks++; return false; },
-    cloud: () => ({ status: "connected", accountId: "acct_fixture", origin: base }),
+    enabled: async () => true,
     home: join(home, "mac-home"),
     // The desktop's cookie for its Cloud, as a bearer; the edge headers as Caddy adds them.
     fetch: (url: string, init: RequestInit) => fetch(url, { ...init, headers: { ...init.headers as Record<string, string>, authorization: `Bearer ${owner}`, host: HOST, "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https", origin: `https://${HOST}` } }),
   });
   const folder = { id: randomUUID(), name: "Plans", path: folderPath, write: false };
-  await connector.saveCloud(env, { folders: [folder], screen: false });
-  await expect.poll(() => connector!.cloudState(env).connected, { timeout: 8000 }).toBe(true);
-  expect(maintainerChecks).toBe(0);
+  await connector.save(env, { folders: [folder], terminal: false, computer: false }, await connector.identity(env));
+  await expect.poll(() => connector!.state(env.id).connected, { timeout: 8000 }).toBe(true);
 
   const status = (await api("GET", "/api/shared-computers", { token: owner })).body.computers;
   expect(status).toHaveLength(1);

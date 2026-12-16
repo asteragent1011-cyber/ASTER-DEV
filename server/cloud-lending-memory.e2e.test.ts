@@ -239,13 +239,13 @@ await import(${JSON.stringify(fake)});
   const env = { id: "my-cloud", name: "My Cloud", origin: base };
   connector = createComputerSharing({
     file: join(home, "desktop-profile", "computer-sharing.json"), environments: () => [env], cuaConnection: async () => null,
-    enabled: async () => false, cloud: () => ({ status: "connected", accountId: "acct_fixture", origin: base }), home: join(home, "mac-home"),
+    enabled: async () => true, home: join(home, "mac-home"),
     fetch: (url: string, init: RequestInit) => fetch(url, { ...init, headers: { ...init.headers as Record<string, string>, authorization: `Bearer ${owner}`, host: HOST, "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https", origin: `https://${HOST}` } }),
   });
   folderId = randomUUID();
-  await connector.saveCloud(env, { folders: [{ id: folderId, name: "Plans", path: folderPath, write: false }], screen: false });
-  for (const deadline = Date.now() + 8000; !connector.cloudState(env).connected;) {
-    if (Date.now() > deadline) throw new Error(`the Mac never connected: ${JSON.stringify(connector.cloudState(env))}`);
+  await connector.save(env, { folders: [{ id: folderId, name: "Plans", path: folderPath, write: false }], terminal: false, computer: false }, await connector.identity(env));
+  for (const deadline = Date.now() + 8000; !connector.state(env.id).connected;) {
+    if (Date.now() > deadline) throw new Error(`the Mac never connected: ${JSON.stringify(connector.state(env.id))}`);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   lentId = (await api("GET", "/api/shared-computers", { token: owner })).body.computers[0].id;
