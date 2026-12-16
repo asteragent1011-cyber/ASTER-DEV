@@ -624,7 +624,7 @@
   "settings.profiles.busyOne": "{names} अब भी चल रहा है। यह ब्राउज़र प्रोफ़ाइल हटाने से पहले उस बॉट को रोकें।",
   "settings.profiles.busyMany": "{names} अब भी चल रहे हैं। यह ब्राउज़र प्रोफ़ाइल हटाने से पहले उन बॉट को रोकें।",
   "settings.connections.title": "कनेक्शन",
-  "settings.connections.subtitle": "जुड़े हुए ऐप इंस्टॉल किए गए ऐप में अपने आप काम करते हैं। बाकी वैकल्पिक सेवा कुंजियाँ इसी कंप्यूटर पर रहती हैं।",
+  "settings.connections.subtitle": "Gmail, GitHub, Slack और दूसरे ऐप जोड़ने के लिए अपनी Composio कुंजी डालें। सेवा कुंजियाँ इसी कंप्यूटर पर रहती हैं।",
   "settings.connections.ready": "जुड़े हुए ऐप की सेवा तैयार है",
   "settings.connections.selfHost": "जुड़े हुए ऐप खुद होस्ट करें",
   "keys.composio.label": "Composio प्रोजेक्ट कुंजी",

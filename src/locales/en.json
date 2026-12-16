@@ -1529,7 +1529,7 @@
   "settings.profiles.removed": "This profile was removed. Choose another browser profile.",
   "settings.profiles.deleteUsers": "These bots will switch to their own browser: {names}.",
   "settings.connections.title": "Connections",
-  "settings.connections.subtitle": "Connected apps work automatically in the installed app. Other optional service keys stay on this computer.",
+  "settings.connections.subtitle": "Add your own Composio key to connect Gmail, GitHub, Slack and more. Service keys stay on this computer.",
   "settings.connections.ready": "Connected apps service is ready",
   "settings.connections.selfHost": "Self-host connected apps",
   "settings.engines.title": "Engines and accounts",

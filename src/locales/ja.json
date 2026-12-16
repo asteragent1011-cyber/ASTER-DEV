@@ -626,7 +626,7 @@
   "settings.profiles.busyOne": "{names} はまだ実行中です。このブラウザープロフィールを削除する前に、そのボットを止めてください。",
   "settings.profiles.busyMany": "{names} はまだ実行中です。このブラウザープロフィールを削除する前に、それらのボットを止めてください。",
   "settings.connections.title": "接続",
-  "settings.connections.subtitle": "連携アプリはインストール版で自動的に動きます。その他の任意サービスのキーはこのコンピューターに残ります。",
+  "settings.connections.subtitle": "Gmail、GitHub、Slack などを連携するには、自分の Composio キーを追加してください。サービスのキーはこのコンピューターに残ります。",
   "settings.connections.ready": "連携アプリのサービスは準備できています",
   "settings.connections.selfHost": "連携アプリを自分でホストする",
   "keys.composio.label": "Composio のプロジェクトキー",

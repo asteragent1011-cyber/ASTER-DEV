@@ -135,7 +135,6 @@ const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
 // servers and billing, so ASTER leaves those bridges out of the renderer.
 // ASTER_UPSTREAM_CLOUD=1 restores them.
 const ASTER_UPSTREAM_CLOUD = process.env.ASTER_UPSTREAM_CLOUD === "1";
-const DEFAULT_COMPOSIO_BROKER_URL = "https://openmausbot-composio.milindsoni201.workers.dev";
 let SERVER_PORT = 8799;
 const APP_ICON = path.join(__dirname, "resources/app-icon.png");
 let desktopViewerWindow = null;
@@ -553,11 +552,10 @@ async function secureWorkspaceConfig() {
   }
 }
 
+// ASTER ships no default connected-apps service: without an operator's own
+// broker the app registers nowhere, and people add their own Composio key.
 function composioBrokerUrl() {
-  const configured = process.env.OMB_COMPOSIO_BROKER_URL?.trim();
-  return normalizeManagedComposioBrokerUrl(
-    configured || (app.isPackaged ? DEFAULT_COMPOSIO_BROKER_URL : ""),
-  );
+  return normalizeManagedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL);
 }
 
 // The packaged app has no terminal: everything about the server child's life

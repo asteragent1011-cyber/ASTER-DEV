@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
   ensureManagedComposioCredentials,
@@ -59,6 +60,19 @@ describe("managed Composio desktop registration", () => {
       OMB_COMPOSIO_BROKER_URL: "http://[::1]:8787",
       OMB_COMPOSIO_BROKER_TOKEN: TOKEN,
     });
+    expect(
+      managedComposioChildEnvironment("https://broker.example", {}, { PATH: "/usr/bin" }),
+    ).toEqual({ PATH: "/usr/bin", OMB_COMPOSIO_BROKER_URL: "https://broker.example" });
+  });
+
+  it("ships no default broker, so an unconfigured app contacts nobody", async () => {
+    const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
+    expect(main).not.toMatch(/workers\.dev/);
+    expect(main).toContain("return normalizeManagedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL);");
+    const fetchImpl = vi.fn();
+    await ensureManagedComposioCredentials({ brokerUrl: "", credentials: {}, fetchImpl, saveCredentials: vi.fn() });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(managedComposioChildEnvironment("", { composioBrokerToken: TOKEN }, {})).toEqual({});
   });
 
   it("registers a new installation and persists it", async () => {

@@ -624,7 +624,7 @@
   "settings.profiles.busyOne": "{names} est encore en cours. Arrêtez ce bot avant de supprimer ce profil de navigateur.",
   "settings.profiles.busyMany": "{names} sont encore en cours. Arrêtez ces bots avant de supprimer ce profil de navigateur.",
   "settings.connections.title": "Connexions",
-  "settings.connections.subtitle": "Les applications connectées fonctionnent automatiquement dans l'application installée. Les autres clés de service facultatives restent sur cet ordinateur.",
+  "settings.connections.subtitle": "Ajoutez votre propre clé Composio pour connecter Gmail, GitHub, Slack et d'autres. Les clés de service restent sur cet ordinateur.",
   "settings.connections.ready": "Le service d'applications connectées est prêt",
   "settings.connections.selfHost": "Héberger soi-même les applications connectées",
   "keys.composio.label": "Clé de projet Composio",

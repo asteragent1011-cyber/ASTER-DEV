@@ -624,7 +624,7 @@
   "settings.profiles.busyOne": "{names} 仍在运行。删除这个浏览器配置前请先停止该机器人。",
   "settings.profiles.busyMany": "{names} 仍在运行。删除这个浏览器配置前请先停止这些机器人。",
   "settings.connections.title": "连接",
-  "settings.connections.subtitle": "已连接应用在安装版里会自动生效。其他可选服务的密钥只留在这台电脑上。",
+  "settings.connections.subtitle": "添加你自己的 Composio 密钥，即可连接 Gmail、GitHub、Slack 等应用。服务密钥只留在这台电脑上。",
   "settings.connections.ready": "已连接应用服务已就绪",
   "settings.connections.selfHost": "自建已连接应用服务",
   "keys.composio.label": "Composio 项目密钥",
