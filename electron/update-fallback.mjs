@@ -6,8 +6,8 @@
 // changes, so an in-place update of an unsigned ASTER can never succeed.
 // Those builds update another way, in this order:
 //
-//   1. "dmg": the newest GitHub release of asteragent1011-cyber/ASTER is newer
-//      than this app and carries ASTER-<version>-<arch>.dmg → download it to
+//   1. "dmg": the newest GitHub release of asteragent1011-cyber/ASTER-Main is
+//      newer than this app and carries ASTER-<version>-<arch>.dmg → download it to
 //      ~/Downloads with progress, then open it (macOS mounts it and shows the
 //      drag-to-Applications window).
 //   2. "source": no newer release, but this Mac has a clone of the repo whose
@@ -23,8 +23,10 @@ import { createWriteStream, existsSync, readFileSync, renameSync, rmSync } from 
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-export const UPDATE_REPO = { owner: "asteragent1011-cyber", repo: "ASTER" };
-const REPO_PATTERN = /github\.com[:/]asteragent1011-cyber\/ASTER(?:\.git)?\/?$/i;
+/** Public, binaries only; electron-builder.yml names the same repo. */
+export const UPDATE_REPO = { owner: "asteragent1011-cyber", repo: "ASTER-Main" };
+/** The source repo. Clones made before it was renamed still say ASTER. */
+const SOURCE_REPO_PATTERN = /github\.com[:/]asteragent1011-cyber\/ASTER(?:-DEV)?(?:\.git)?\/?$/i;
 
 // ── versions & releases ────────────────────────────────────────────────
 
@@ -123,18 +125,18 @@ export function isDeveloperIdSigned(codesignOutput) {
 export function sourceCandidates(env = process.env, home = homedir()) {
   return [
     env.ASTER_SOURCE_DIR,
-    join(home, "Projects", "ASTER"),
-    join(home, "Developer", "ASTER"),
-    join(home, "Code", "ASTER"),
-    join(home, "ASTER"),
+    ...["Projects", "Developer", "Code", "."].flatMap((folder) => [
+      join(home, folder, "ASTER"),
+      join(home, folder, "ASTER-DEV"),
+    ]),
   ].filter(Boolean);
 }
 
 export function isAsterRemote(url) {
-  return REPO_PATTERN.test(String(url ?? "").trim());
+  return SOURCE_REPO_PATTERN.test(String(url ?? "").trim());
 }
 
-/** The first candidate that is a git clone of asteragent1011-cyber/ASTER. */
+/** The first candidate that is a git clone of the source repo. */
 export async function findSourceClone({ candidates = sourceCandidates(), git, exists = existsSync }) {
   for (const dir of candidates) {
     if (!exists(join(dir, ".git")) || !exists(join(dir, "package.json"))) continue;
