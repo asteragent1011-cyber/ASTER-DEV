@@ -363,15 +363,12 @@ pnpm aster fleet delete acme --yes # add --keep-data to keep the home folder
 Give `init` `--operator USER` (the Unix user your own workspace runs as; the
 user behind `sudo` by default) and it also installs the **fleet agent**: a
 root service on a Unix socket only that user may open. Your workspace then
-shows **Settings → Installations** (with the enterprise `admin` feature): create
-an installation, add or remove who may sign in, suspend, resume, delete, upgrade
-all, and see each one's spend this month. Every action goes through the
+reports that an agent is present, but ASTER has no screen for it: use the
+commands above. Every action goes through the
 agent's audit log at `/var/log/openmausbot/fleet.jsonl`.
 
 `https://acme.example.com` is up when `create` returns; the first admin signs
-in with an emailed code. `OMB_LICENSE_KEY` in the environment (or
-`--license-key`) is carried into every workspace so a partner's white-label
-key covers them all. Not root? Every command prints the exact steps to run as
+in with an emailed code. Not root? Every command prints the exact steps to run as
 root instead, and `--dry-run` always prints.
 
 ## Signing the engines in without a terminal
@@ -847,7 +844,9 @@ curl -H "Authorization: Bearer $TOKEN" -o activity.csv \
 starts 30 days ago. Nothing here is sent to your organization's cloud Admin,
 which keeps its own activity log.
 
-## Spend limits and sell prices (enterprise)
+## Spend limits and sell prices
+
+ASTER ships with these features off, and no setting turns them on.
 
 With the `budgets` entitlement, **Settings → Usage → Monthly spend limit**
 caps the workspace: once the month's cost reaches it, no bot starts a turn,

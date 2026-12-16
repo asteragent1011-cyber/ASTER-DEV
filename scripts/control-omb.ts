@@ -381,6 +381,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // A test's key for relaying an organization library into the fixture
   // (POST /api/testing/org-library); the route does not exist without it.
   if (parentEnv.OMB_TEST_ORG_LIBRARY_KEY) childEnv.OMB_TEST_ORG_LIBRARY_KEY = parentEnv.OMB_TEST_ORG_LIBRARY_KEY;
+  // Core features that ship off (server/edition.ts), for the tests that cover them.
+  if (parentEnv.OMB_TEST_FEATURES) childEnv.OMB_TEST_FEATURES = parentEnv.OMB_TEST_FEATURES;
   // The folder holding git, for a recipe about checkpoints or source control:
   // the sealed PATH has none, so the server runs without those features.
   if (parentEnv.OMB_TEST_GIT_DIR) childEnv.PATH = [childEnv.PATH, parentEnv.OMB_TEST_GIT_DIR].join(delimiter);
@@ -398,9 +400,6 @@ export async function launchVerificationServer(
   signal?: AbortSignal,
   localVm?: { binDir: string; host: string; sshKey: string; staticDir: string },
   browser?: { binaryPath: string; executablePath: string },
-  /** A stand-in enterprise layer (the folder shape core loads) and the key
-   * it should accept, so a recipe can prove entitled behaviour offline. */
-  enterprise?: { dir: string; licenseKey: string },
   room?: { scripted: boolean },
   /** Optional repository-owned fake providers for multi-engine setup checks. */
   extraProviders: Array<"codex"> = [],
@@ -464,7 +463,6 @@ export async function launchVerificationServer(
     CONTAINER_SSHKEY: localVm.sshKey,
     OMB_STATIC_DIR: localVm.staticDir,
   });
-  if (enterprise) Object.assign(childEnv, { OMB_ENTERPRISE_DIR: enterprise.dir, OMB_LICENSE_KEY: enterprise.licenseKey });
   if (browser) Object.assign(childEnv, {
     OMB_AGENT_BROWSER_PATH: browser.binaryPath,
     AGENT_BROWSER_EXECUTABLE_PATH: browser.executablePath,

@@ -26,7 +26,7 @@ import {
 } from "./opencode-go.ts";
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { cloudHomeConfigured } from "../../cloud-home.ts";
-import { hostedWorkspaceConfigured } from "../../enterprise.ts";
+import { hostedWorkspaceConfigured } from "../../edition.ts";
 import { TASK_WORKSPACES_DIR, workspaceDir } from "../../workspace.ts";
 import type { ModelCatalog, ProviderInstance, SendTurnInput } from "../../contracts.ts";
 

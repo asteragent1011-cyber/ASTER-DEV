@@ -1,6 +1,6 @@
 // App settings → Usage → Budget and Prices: a monthly spend limit for the
 // workspace and the operator's own sell prices per model. Both are
-// enterprise entitlements (`budgets`, `billing`); the cards render only
+// `budgets` and `billing` features; the cards render only
 // when the server reports them, and edit the same config the server reads.
 import { useEffect, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";

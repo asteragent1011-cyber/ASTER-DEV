@@ -9,7 +9,7 @@ import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { cloudHomeConfigured } from "../../cloud-home.ts";
 import { DATA_DIR } from "../../config.ts";
-import { hostedWorkspaceConfigured } from "../../enterprise.ts";
+import { hostedWorkspaceConfigured } from "../../edition.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { createAcpDriver, offeredModels, type AccountErrorCode, type AcpSupport } from "./core.ts";
 import type { ModelCatalog, ProviderErrorCode } from "../../contracts.ts";
