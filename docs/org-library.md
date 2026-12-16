@@ -1,5 +1,9 @@
 # The organization library
 
+> ASTER's desktop app no longer connects to an organization, so nothing sends a
+> catalog and the shelf has no screen. The server side below stays because
+> presets share its storage.
+
 An organization's Admin can share packages (whole teams, or skills on their
 own) with the desktops that belong to it, and with its Customers. In
 ASTER they appear under **Templates → From {Organization}**, the first
@@ -68,7 +72,7 @@ package that disappears from the catalog changes nothing: copies stay.
 
 ## How the catalog arrives
 
-This runtime never talks to Admin. Electron main (`electron/managed-desktop.mjs`)
+This runtime never talks to Admin. Electron main (upstream only)
 owns the Admin connection: it fetches the catalog and each release file,
 checks their SHA-256, and writes the files to
 `DATA_DIR/org-library/blobs/<sha256>.json`. It then relays the catalog over
