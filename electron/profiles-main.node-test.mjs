@@ -9,7 +9,7 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
 
-function loadPreload({ localOrigin, pageOrigin }) {
+function loadPreload({ localOrigin, pageOrigin, args = [] }) {
   const invoked = [];
   const exposed = {};
   const electronEntry = require.resolve("electron");
@@ -27,7 +27,7 @@ function loadPreload({ localOrigin, pageOrigin }) {
   const argv = process.argv;
   const hadLocation = "location" in globalThis;
   const previousLocation = globalThis.location;
-  process.argv = localOrigin ? [...argv, `--omb-local-origin=${localOrigin}`] : argv;
+  process.argv = localOrigin ? [...argv, `--omb-local-origin=${localOrigin}`, ...args] : argv;
   globalThis.location = { origin: pageOrigin };
   delete require.cache[require.resolve("./preload.cjs")];
   try {
@@ -118,7 +118,7 @@ test("a new window is held behind the profile picker until it is unlocked", () =
   // the launch picker's unlock covers only the first window of the launch
   assert.match(main, /function consumeLaunchUnlock\(\) \{\s*const unlocked = launchUnlocked;\s*launchUnlocked = false;/);
   assert.match(create, /show: !gated && /);
-  assert.match(create, /if \(gated\) \{\s*void unlockGatedWindow\(win, \{ deferNavigation \}\);\s*return win;\s*\}/);
+  assert.match(create, /if \(gated\) \{\s*void unlockGatedWindow\(win\);\s*return win;\s*\}/);
   assert.ok(create.indexOf("if (gated)") < create.indexOf("loadMainWindowURL(win)"), "unlock comes before any load");
   // the rule is the launch rule: several profiles, or a PIN on the open one
   assert.match(main, /function windowNeedsUnlock\(\) \{[\s\S]*?return needsLaunchPicker\(readRegistry\(profilesRoot\(\)\)\);\s*\} catch \{\s*return true;/);
@@ -128,10 +128,6 @@ test("a new window is held behind the profile picker until it is unlocked", () =
   assert.match(main, /if \(!result \|\| result\.switched\) \{\s*win\.destroy\(\);/);
   // only the launch picker and a completed switch skip the gate
   assert.equal((main.match(/createWindow\(\{ unlocked: true \}\)/g) ?? []).length, 2);
-  assert.equal((main.match(/createWindow\(\{ \.\.\.options, unlocked: true \}\)/g) ?? []).length, 2);
-  // actions that navigate the window themselves unlock first
-  assert.doesNotMatch(main, /mainWindow && !mainWindow\.isDestroyed\(\) \? mainWindow : createWindow\(/);
-  assert.equal((main.match(/await openMainWindow\(/g) ?? []).length, 3);
   // one picker at a time
   assert.match(main, /if \(openProfilePicker\) \{\s*openProfilePicker\.window\?\.focus\(\);\s*return openProfilePicker\.promise;/);
 });
@@ -168,4 +164,12 @@ test("the Supabase session stays encrypted in main and reaches only the profile'
   assert.match(main, /supabase: appSupabaseConfig\(\) \?\? undefined,/);
   // Finder launches read ~/.aster/supabase.json when the environment has nothing
   assert.match(main, /return desktopSupabaseConfig\(path\.join\(profilesRoot\(\), SUPABASE_FILE_NAME\)\);/);
+});
+
+test("the account bridge exists only when an account service is configured", () => {
+  const origin = { localOrigin: "http://127.0.0.1:8799", pageOrigin: "http://127.0.0.1:8799" };
+  assert.equal(loadPreload(origin).api.companionAccount, undefined);
+  assert.equal(typeof loadPreload({ ...origin, args: ["--aster-account-service=1"] }).api.companionAccount.requestCode, "function");
+  assert.match(main, /desktopRemoteAccess \|\| !accountServiceConfigured\(\) \? null : ensureCompanionAccountService\(\)/);
+  assert.match(main, /if \(!accountServiceConfigured\(\)\) return publicManagedCompanionState\(\);/);
 });

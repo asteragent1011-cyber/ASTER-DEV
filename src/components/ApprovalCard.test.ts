@@ -214,7 +214,7 @@ describe("ApprovalCard profile proposals", () => {
     expect(spoken).not.toContain("SOUL.md");
     expect(spoken).not.toContain("+Be brief.");
 
-    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0 }));
+    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, threadId: "thread", count: 1, index: 0 }));
     expect(strip).toContain("Confirm this profile change");
   });
 });

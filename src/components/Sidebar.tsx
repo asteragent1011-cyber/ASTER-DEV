@@ -1,5 +1,4 @@
 import { track } from "@/lib/analytics";
-import { OrganizationIdentity } from "./OrganizationIdentity";
 import { approvalCardOutcome } from "./ApprovalCard";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -107,6 +106,7 @@ import { botShowsUnread } from "@/lib/bot-unread";
 import { attentionJumpAction, AttentionThreadRows, crossBotAttentionThreads, SidebarBotActivity, sidebarBotActivityTasks } from "./SidebarBotActivity";
 import { SidebarAttentionPanel } from "./SidebarAttentionPanel";
 import { ShortcutHint } from "./ShortcutHint";
+import { splitEditorContext } from "../../shared/ide/editor-context";
 
 const SECTION_LABEL_KEYS: Record<string, LocaleKey> = {
   [PINNED_SECTION_ID]: "sidebar.section.pinned",
@@ -140,7 +140,7 @@ function preview(bot: Bot): string {
   if (last.kind === "screen") return t("sidebar.preview.screenFrame");
   const peer = peerLine(last);
   if (peer) return `${peer.name}: ${peer.body}`;
-  return last.text ?? "";
+  return splitEditorContext(last.text ?? "").visible;
 }
 
 interface MenuState {
@@ -162,7 +162,7 @@ function groupPreview(group: Group, bots: Bot[]): string {
     ? last.tool.name
     : last.kind === "goal.run" && last.goalRun
       ? sidebarGoalRunPreview(last.goalRun)
-      : (last.text ?? "");
+      : splitEditorContext(last.text ?? "").visible;
   if (last.role === "user") return t("sidebar.preview.you", { text });
   return last.from ? `${last.from.name}: ${text}` : text;
 }
@@ -2170,7 +2170,6 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       />}
 
       <DesktopWorkspaceSwitcher compact={density === "icons"} cloudHome={state.config?.cloudHome === true} owner={cloudOwner} />
-      <OrganizationIdentity compact={density === "icons"} />
       {/* Search */}
       <div className={cn("pt-1 pb-3", density === "icons" ? "hidden" : "px-3")}>
         <div className="flex items-center gap-2 rounded-md border border-hairline/40 bg-inset/40 px-2.5 py-1.5 focus-within:border-focus">

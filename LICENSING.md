@@ -12,18 +12,17 @@ the folder was removed from this repository and from its history. ASTER is the
 open-source edition — the server reports `{"edition":"oss"}`, and an
 `OMB_LICENSE_KEY` is ignored with a notice that no enterprise layer exists.
 
-The core still has its edition hook (`server/enterprise.ts`), so a layer placed
-in an `enterprise/` folder beside the server would load; none is shipped here.
-A workspace explicitly configured for hosted sign-in refuses remote access
-without that optional adapter rather than bypassing its sign-in authority. The
-`open-source edition builds without enterprise/` CI job proves the build and
-boot response.
+`server/edition.ts` reports that edition and loads nothing from disk. A
+workspace explicitly configured for hosted sign-in refuses remote access rather
+than falling back to another sign-in. The `open-source edition has no
+enterprise/` CI job checks that the folder stays gone and what a server reports
+at boot.
 
 ## Contributions
 
 - Contribute under Apache 2.0. No DCO sign-off or CLA is required. Submit only
   code you wrote or have the right to contribute.
-- The edition hook, the cloud seam and this file are covered by
+- The edition module, the cloud seam and this file are covered by
   [`CODEOWNERS`](.github/CODEOWNERS): a maintainer reviews changes there.
 
 ## Third-party components and trademarks

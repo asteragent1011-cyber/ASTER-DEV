@@ -18,13 +18,13 @@
 #
 # One-time setup (repo secrets) is documented in docs/releasing.md.
 #
-# Triggers: a version bump pushed to main, a pushed tag vX.Y.Z (which must
-# match package.json), or a manual run. Without the Apple signing secrets
-# the macOS job still ships: the apps are sealed with an ad-hoc signature
-# and not notarized, so users open them with Open Anyway, and the in-app
-# updater offers the dmg instead of an in-place update
-# (electron/manual-updater.mjs). The team-ID, notarization and staple gates
-# run only when the secrets exist.
+# Manual only, and it drafts in THIS repository, which the in-app updater does
+# not read. Public releases go to ASTER-Main with `pnpm release:publish`
+# (docs/releasing.md). Without the Apple signing secrets the macOS job still
+# builds: the apps are sealed with an ad-hoc signature and not notarized, so
+# users open them with Open Anyway, and the in-app updater offers the dmg
+# instead of an in-place update (electron/manual-updater.mjs). The team-ID,
+# notarization and staple gates run only when the secrets exist.
 name: Release
 
 on:
@@ -44,13 +44,6 @@ on:
         required: false
         type: boolean
         default: false
-  push:
-    branches:
-      - main
-    paths:
-      - package.json
-    tags:
-      - "v*.*.*"
 
 permissions:
   contents: read
@@ -63,7 +56,6 @@ jobs:
     outputs:
       sha: ${{ steps.pin.outputs.sha }}
       version: ${{ steps.pin.outputs.version }}
-      should_release: ${{ steps.pin.outputs.should_release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,33 +63,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: pin
-        env:
-          BEFORE: ${{ github.event.before }}
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           current=$(node -p "require('./package.json').version")
           echo "version=$current" >> "$GITHUB_OUTPUT"
-          should_release=true
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
-            # A tag push releases exactly the version it names.
-            if [ "${GITHUB_REF#refs/tags/}" != "v$current" ]; then
-              echo "::error::tag ${GITHUB_REF#refs/tags/} does not match package.json version v$current"
-              exit 1
-            fi
-          elif [ "$GITHUB_EVENT_NAME" = push ]; then
-            git cat-file -e "$BEFORE:package.json" 2>/dev/null || {
-              echo "::error::cannot verify the version before this push; refusing to start a release"
-              exit 1
-            }
-            previous=$(git show "$BEFORE:package.json" | node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => console.log(JSON.parse(s).version))')
-            if [ "$previous" = "$current" ]; then
-              echo "package.json changed without a version bump; skipping the release"
-              should_release=false
-            fi
-          fi
-          echo "should_release=$should_release" >> "$GITHUB_OUTPUT"
       - name: Refuse to overwrite a published canonical release
-        if: steps.pin.outputs.should_release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -114,7 +84,6 @@ jobs:
     # 0.1.79 and 0.1.90 shipped commits whose main runs never finished.
     name: CI passed on the release commit
     needs: prepare
-    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
@@ -155,7 +124,6 @@ jobs:
   mac:
     name: macOS arm64 + x64 (sign, notarize, staple)
     needs: prepare
-    if: needs.prepare.outputs.should_release == 'true'
     runs-on: macos-14
     timeout-minutes: 90
     env:
@@ -208,7 +176,7 @@ jobs:
             update="$app/Contents/Resources/app-update.yml"
             test -f "$update" || { echo "::error::missing $update"; exit 1; }
             grep -Eq '^owner: asteragent1011-cyber$' "$update" || { echo "::error::wrong update owner in $update"; exit 1; }
-            grep -Eq '^repo: ASTER$' "$update" || { echo "::error::wrong update repo in $update"; exit 1; }
+            grep -Eq '^repo: ASTER-Main$' "$update" || { echo "::error::wrong update repo in $update"; exit 1; }
           done
 
       - name: "Gate: the signature must verify BEFORE notarization"
@@ -343,7 +311,6 @@ jobs:
   windows:
     name: Windows x64
     needs: prepare
-    if: needs.prepare.outputs.should_release == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -383,7 +350,7 @@ jobs:
             echo "::error::cloudflared has the wrong version"; exit 1; }
           [ -f "$res/app-update.yml" ] || { echo "::error::missing app-update.yml"; exit 1; }
           grep -Eq '^owner: asteragent1011-cyber$' "$res/app-update.yml" || { echo "::error::wrong update owner"; exit 1; }
-          grep -Eq '^repo: ASTER$' "$res/app-update.yml" || { echo "::error::wrong update repo"; exit 1; }
+          grep -Eq '^repo: ASTER-Main$' "$res/app-update.yml" || { echo "::error::wrong update repo"; exit 1; }
           if grep -q "publisherName" "$res/app-update.yml"; then
             echo "::error::publisherName on an unsigned build breaks every update"; exit 1
           fi
@@ -402,7 +369,7 @@ jobs:
         shell: bash
         run: |
           v=$(node -p "require('./package.json').version")
-          cp "release/ASTER-$v-setup.exe" release/ASTER-setup.exe
+          cp "release/ASTER-Setup-$v.exe" release/ASTER-setup.exe
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-release
@@ -416,7 +383,6 @@ jobs:
   linux:
     name: Ubuntu 24.04 x64
     needs: prepare
-    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -446,7 +412,7 @@ jobs:
           update=release/linux-unpacked/resources/app-update.yml
           test -f "$update" || { echo "::error::missing $update"; exit 1; }
           grep -Eq '^owner: asteragent1011-cyber$' "$update" || { echo "::error::wrong update owner"; exit 1; }
-          grep -Eq '^repo: ASTER$' "$update" || { echo "::error::wrong update repo"; exit 1; }
+          grep -Eq '^repo: ASTER-Main$' "$update" || { echo "::error::wrong update repo"; exit 1; }
       - name: Verify package contents and metadata
         run: node scripts/verify-linux-package.mjs
       - name: Match a normal Ubuntu package parent on the ephemeral runner
@@ -503,7 +469,6 @@ jobs:
   assemble:
     name: Assemble the draft and verify every feed
     needs: [prepare, ci, mac, windows, linux]
-    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -529,8 +494,8 @@ jobs:
             "ASTER-$VERSION-arm64.dmg.blockmap"
             "ASTER-$VERSION-arm64.zip"
             "ASTER-$VERSION-arm64.zip.blockmap"
-            "ASTER-$VERSION-setup.exe"
-            "ASTER-$VERSION-setup.exe.blockmap"
+            "ASTER-Setup-$VERSION.exe"
+            "ASTER-Setup-$VERSION.exe.blockmap"
             "ASTER-$VERSION-x64.dmg"
             "ASTER-$VERSION-x64.dmg.blockmap"
             "ASTER-$VERSION-x64.zip"
@@ -558,7 +523,7 @@ jobs:
               "ASTER-${{ needs.prepare.outputs.version }}-x64.dmg",
               "ASTER-${{ needs.prepare.outputs.version }}-arm64.dmg",
             ]],
-            ["latest.yml", ["ASTER-${{ needs.prepare.outputs.version }}-setup.exe"]],
+            ["latest.yml", ["ASTER-Setup-${{ needs.prepare.outputs.version }}.exe"]],
             ["latest-linux.yml", [
               "ASTER-${{ needs.prepare.outputs.version }}-x86_64.AppImage",
               "ASTER-${{ needs.prepare.outputs.version }}-amd64.deb",

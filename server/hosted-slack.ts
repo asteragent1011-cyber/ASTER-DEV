@@ -1,4 +1,4 @@
-import { hostedWorkspaceConfiguration } from "./enterprise.ts";
+import { hostedWorkspaceConfiguration } from "./edition.ts";
 
 /** The hosted Admin owns Slack installation and authorization. This link
  * carries identifiers only; opening it never grants access to that service. */

@@ -391,15 +391,18 @@ describe.skipIf(process.platform === "win32")("serve --tunnel", () => {
       stdio: ["ignore", "pipe", "pipe"],
     });
 
-  it("refuses without an account and says what to do; no local-only fallback", async () => {
+  it.each([
+    { service: "no account service", env: {}, says: "no account service is configured" },
+    { service: "no account", env: { OMB_CONTROL_PLANE_URL: "http://127.0.0.1:9" }, says: "run `openmausbot login` first" },
+  ])("refuses with $service and says what to do; no local-only fallback", async ({ env, says }) => {
     const home = mkdtempSync(join(tmpdir(), "omb-cli-tunnel-none-"));
     const port = 21000 + Math.floor(Math.random() * 9000);
-    const child = cli(["serve", "--tunnel", "--port", String(port), "--data-dir", join(home, "data")], { HOME: home, USERPROFILE: home });
+    const child = cli(["serve", "--tunnel", "--port", String(port), "--data-dir", join(home, "data")], { HOME: home, USERPROFILE: home, ...env });
     let err = "";
     child.stderr?.on("data", (chunk) => (err += String(chunk)));
     try {
       expect(await exited(child)).toBe(1);
-      expect(err).toContain("run `openmausbot login` first");
+      expect(err).toContain(says);
       let dead = false;
       try {
         await fetch(`http://127.0.0.1:${port}/api/health`);

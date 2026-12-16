@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { DATA_DIR } from "./config.ts";
-import { entitled } from "./enterprise.ts";
+import { entitled } from "./edition.ts";
 
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 const MAX_LOGO_CHARS = 300_000;

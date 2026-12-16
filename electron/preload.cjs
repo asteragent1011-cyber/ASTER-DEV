@@ -14,59 +14,13 @@ ipcRenderer.on("package:install", (_event, url) => {
   for (const listener of packageInstallListeners) listener(url);
 });
 
-// Main can finish loading the document before React subscribes. Retain only
-// the fixed actions (Organisation, the openmausbot://cloud link, and plain
-// Settings → OMB Cloud from the lending menu-bar item), never a destination
-// supplied by a renderer.
-const FIXED_SETTINGS_ACTIONS = new Set(["organization", "cloud", "cloud-settings"]);
-let pendingSettingsAction = null;
-const appSettingsListeners = new Set();
-ipcRenderer.on("app:open-settings", (_event, section) => {
-  const fixedSection = FIXED_SETTINGS_ACTIONS.has(section) ? section : undefined;
-  if (fixedSection && !appSettingsListeners.size) pendingSettingsAction = fixedSection;
-  if (!appSettingsListeners.size) return;
-  pendingSettingsAction = null;
-  for (const listener of appSettingsListeners) listener(fixedSection);
-});
-
 // The bridge is built once, then exposed in full only to the local server's
 // UI. A remote server's page (Server menu) gets the safe subset: nothing that
 // captures this screen, touches this computer's files or logins, or runs
 // helpers here. Main enforces the same rule on the sensitive channels.
 const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
-// cloudMove and cloudLending: main answers them on a remote page only when
-// that page is the person's own verified Cloud in this window (Move to
-// Cloud's card and the Cloud's setup checklist).
-const REMOTE_SAFE = new Set(["platform", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "cloudMove", "cloudLending"]);
-
-// Sandboxed preload cannot import TS or sibling modules. Keep this list in
-// parity with shared/workspace-backup-client.ts (covered by the preload test).
-// Only main can request a fresh snapshot; there is no renderer-callable method.
-const COMPANY_BACKUP_CLIENT_KEYS = [
-  "omb-drafts", "omb-draft-attachments", "omb-draft-send-ids", "omb-draft-channel-modes",
-  "omb-skin", "omb-show-threads", "omb-show-run-card", "openmausbot.sidebarDensity",
-  "openmausbot.sidebarCollapsedSections.v1", "openmausbot.sidebarSectionOrder.v1",
-  "omb-analytics-opt-out", "openmausbot.remote-voice.v1",
-];
-if (isLocalPage && !desktopRemoteClient && process.argv.includes("--omb-company-desktop=1")) {
-  ipcRenderer.on("company-backups:collect-client-state", (_event, request) => {
-    if (!request || typeof request.requestId !== "string" || !/^[a-f0-9-]{36}$/.test(request.requestId)) return;
-    try {
-      // Check the origin again; a later navigation must not export remote data.
-      if (!localOrigin || location.origin !== localOrigin) throw new Error("Not the local workspace");
-      const clientState = {};
-      for (const key of COMPANY_BACKUP_CLIENT_KEYS) {
-        const value = localStorage.getItem(key);
-        if (value !== null) clientState[key] = value;
-      }
-      if (new TextEncoder().encode(JSON.stringify(clientState)).byteLength > 2 * 1024 ** 2) throw new Error("Browser state too large");
-      ipcRenderer.send("company-backups:client-state", { requestId: request.requestId, clientState });
-    } catch {
-      ipcRenderer.send("company-backups:client-state", { requestId: request.requestId, unavailable: true });
-    }
-  });
-}
+const REMOTE_SAFE = new Set(["platform", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces"]);
 
 const bridge = {
   /** Host platform ("darwin" | "win32" | "linux") — for platform-aware UI. */
@@ -111,15 +65,16 @@ const bridge = {
     wakeState: () => ipcRenderer.invoke("routines:wake-state"),
     keepAwake: (enabled) => ipcRenderer.invoke("routines:keep-awake", enabled),
   },
-  /** Optional account-backed HTTPS access for Companion. Secrets stay in the
-   * main process; the renderer sees only status and narrow user actions. */
-  companionAccount: {
+  /** Optional account-backed HTTPS access for Companion, present only when an
+   * account service is configured. Secrets stay in the main process; the
+   * renderer sees only status and narrow user actions. */
+  companionAccount: process.argv.includes("--aster-account-service=1") ? {
     state: () => ipcRenderer.invoke("companion-account:state"),
     requestCode: (email) => ipcRenderer.invoke("companion-account:request-code", email),
     verifyCode: (email, code) => ipcRenderer.invoke("companion-account:verify-code", email, code),
     retry: () => ipcRenderer.invoke("companion-account:retry"),
     signOut: () => ipcRenderer.invoke("companion-account:sign-out"),
-  },
+  } : undefined,
   /** Full/Custom and transitions out of Custom are deliberately unavailable
    * through the loopback API. The local renderer applies those changes over
    * the embedded server's private utilityProcess port. */
@@ -169,14 +124,9 @@ const bridge = {
   /** The app menu's Preferences… item; local shell only (the remote-safe
    * subset never sees it). */
   onOpenAppSettings: (cb) => {
-    appSettingsListeners.add(cb);
-    queueMicrotask(() => {
-      const section = pendingSettingsAction;
-      if (!section || !appSettingsListeners.size) return;
-      pendingSettingsAction = null;
-      for (const listener of appSettingsListeners) listener(section);
-    });
-    return () => appSettingsListeners.delete(cb);
+    const handler = () => cb();
+    ipcRenderer.on("app:open-settings", handler);
+    return () => ipcRenderer.removeListener("app:open-settings", handler);
   },
   /** Absolute path of a dropped File — Electron 32 removed File.path, and
    * only the preload can ask. "" when the drag carried no file on disk. */
@@ -322,79 +272,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("workspaces:open-settings", handler);
     },
   },
-  cloudAccount: process.argv.includes("--omb-company-desktop=1") ? {
-    state: () => ipcRenderer.invoke("cloud-account:state"),
-    begin: () => ipcRenderer.invoke("cloud-account:begin"),
-    reopen: () => ipcRenderer.invoke("cloud-account:reopen"),
-    cancel: () => ipcRenderer.invoke("cloud-account:cancel"),
-    refresh: () => ipcRenderer.invoke("cloud-account:refresh"),
-    signOut: () => ipcRenderer.invoke("cloud-account:signOut"),
-    openDashboard: () => ipcRenderer.invoke("cloud-account:openDashboard"),
-    connectHome: () => ipcRenderer.invoke("cloud-account:connectHome"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("cloud-account:state-changed", handler);
-      return () => ipcRenderer.removeListener("cloud-account:state-changed", handler);
-    },
-    // "Let my Cloud use this Mac": main decides the Cloud; no argument names it.
-    lending: {
-      state: () => ipcRenderer.invoke("lending:state"),
-      chooseFolder: () => ipcRenderer.invoke("lending:folder"),
-      save: input => ipcRenderer.invoke("lending:save", input),
-      stop: () => ipcRenderer.invoke("lending:stop"),
-    },
-  } : undefined,
-  /** Move to Cloud: this computer's workspace to the person's Cloud home.
-   * No arguments reach main. A remote page may start a move only from the
-   * person's own click. */
-  cloudMove: process.argv.includes("--omb-company-desktop=1") ? {
-    state: () => ipcRenderer.invoke("cloud-move:state"),
-    start: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-move:start") : Promise.reject(new Error("Choose Move to start moving.")),
-    cancel: () => ipcRenderer.invoke("cloud-move:cancel"),
-    restorePrevious: () => ipcRenderer.invoke("cloud-move:restore-previous"),
-    dismiss: () => ipcRenderer.invoke("cloud-move:dismiss"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("cloud-move:state-changed", handler);
-      return () => ipcRenderer.removeListener("cloud-move:state-changed", handler);
-    },
-  } : undefined,
-  /** The Cloud's setup checklist: "Let your Cloud use this Mac" opens the
-   * lending switch in this app's own Settings → OMB Cloud. No arguments; it
-   * shows the switch and changes nothing. */
-  cloudLending: process.argv.includes("--omb-company-desktop=1") ? {
-    open: () => ipcRenderer.invoke("cloud-lending:open"),
-  } : undefined,
-  organization: process.argv.includes("--omb-company-desktop=1") ? {
-    settingsOpened: () => ipcRenderer.invoke("organization:settings-opened"),
-    state: () => ipcRenderer.invoke("organization:state"),
-    begin: input => ipcRenderer.invoke("organization:begin", input),
-    reopen: () => ipcRenderer.invoke("organization:reopen"),
-    cancelEnrollment: () => ipcRenderer.invoke("organization:cancel"),
-    refresh: () => ipcRenderer.invoke("organization:refresh"),
-    disconnect: () => ipcRenderer.invoke("organization:disconnect"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("organization:state-changed", handler);
-      return () => ipcRenderer.removeListener("organization:state-changed", handler);
-    },
-  } : undefined,
-  companyBackups: process.argv.includes("--omb-company-desktop=1") ? {
-    state: () => ipcRenderer.invoke("company-backups:state"),
-    list: () => ipcRenderer.invoke("company-backups:list"),
-    create: input => ipcRenderer.invoke("company-backups:create", input),
-    configureSchedule: input => ipcRenderer.invoke("company-backups:configure-schedule", input),
-    prepareRestore: input => ipcRenderer.invoke("company-backups:preview", input),
-    restore: input => ipcRenderer.invoke("company-backups:restore", input),
-    delete: input => ipcRenderer.invoke("company-backups:delete", input),
-    cancel: () => ipcRenderer.invoke("company-backups:cancel"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("company-backups:state-changed", handler);
-      return () => ipcRenderer.removeListener("company-backups:state-changed", handler);
-    },
-  } : undefined,
   computerSharing: {
     state: id => ipcRenderer.invoke("sharing:state", id),
     chooseFolder: () => ipcRenderer.invoke("sharing:folder"),

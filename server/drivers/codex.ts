@@ -17,7 +17,7 @@ import { homedir } from "node:os";
 import { codexConfigMcpServerNames, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
-import { hostedWorkspaceConfigured } from "../enterprise.ts";
+import { hostedWorkspaceConfigured } from "../edition.ts";
 import { cloudHomeConfigured } from "../cloud-home.ts";
 import { serverVersion } from "../environment.ts";
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
@@ -42,6 +42,7 @@ import { augmentedPath, splitCliString } from "../env-path.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
 import { appendNative } from "./native.ts";
 import { permissionCommand, permissionLaunchCwd } from "./permission-command.ts";
+import { codexFileEdits, codexPatchEdits } from "../ide/file-edits.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { codexDeveloperInstructions, syncCodexInstructions } from "./codex-instructions.ts";
 import { volatileContextNote, withContextNote } from "./prompt-split.ts";
@@ -826,6 +827,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         usageBaseline: undefined as { input: number; output: number; cachedInput: number } | undefined,
       };
 
+      /** A file change's approval request names the item that holds its diff. */
+      const fileChangeItems = new Map<unknown, unknown>();
       const asks = new Map<string, (behavior: "allow" | "deny" | "answer", message?: string, source?: "user" | "timeout" | "system") => void>();
       let nextId = 1;
       const sensitiveResponseIds = new Set<number>();
@@ -1126,6 +1129,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               // Helpers may have a different workspace from their parent.
               !params.threadId || params.threadId === codexThreadId ? commandCwd : undefined
             )) : undefined,
+          fileEdits: method === "item/fileChange/requestApproval" ? codexFileEdits(fileChangeItems.get(params.itemId), commandCwd)
+            : method === "applyPatchApproval" ? codexPatchEdits(params.fileChanges, commandCwd)
+            : undefined,
           choices,
           ...(protocolQuestions ? { questions: protocolQuestions.map((pair) => pair.question) } : {}),
           approvalScope: controlsHost ? "local-computer" : undefined,
@@ -1192,6 +1198,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           case "item/started": {
             const item = p.item ?? {};
+            if (item.type === "fileChange") fileChangeItems.set(item.id, item.changes);
             const title =
               item.type === "commandExecution"
                 ? String(item.command ?? "shell")
@@ -1217,6 +1224,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           case "item/completed": {
             const item = p.item ?? {};
+            fileChangeItems.delete(item.id);
             if (item.type === "agentMessage") {
               if (item.text?.trim()) {
                 state.lastText = item.text;

@@ -31,6 +31,16 @@ vi.mock("node:module", () => ({
   createRequire: () => () => ({ autoUpdater: updater }),
 }));
 
+// Everything the dmg path would do for real: ask GitHub, write to Downloads.
+const { latest, download } = vi.hoisted(() => ({ latest: vi.fn(), download: vi.fn(async () => {}) }));
+vi.mock("./update-fallback.mjs", async (original) => ({
+  ...(await original()),
+  latestRelease: latest,
+  downloadToFile: download,
+  findSourceClone: async () => null,
+}));
+
+const { shell } = await import("electron");
 const { attachUpdaterWindow, registerUpdaterIpc, startUpdater } = await import("./updater.mjs");
 
 afterEach(() => {
@@ -70,4 +80,41 @@ it("sends updater progress to a reopened window without restarting the updater",
   expect(handlers.get("update:get-state")(localEvent)).toMatchObject({ status: "downloaded", version: "2.0.0" });
   expect(updater.on.mock.calls).toHaveLength(listenerCount);
   expect(vi.getTimerCount()).toBe(timerCount);
+});
+
+const release = (version) => ({
+  version,
+  assets: [{ name: `ASTER-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.dmg`, url: "https://example.invalid/aster.dmg", size: 1 }],
+});
+
+it.runIf(process.platform === "darwin")("offers an ad-hoc build the release dmg and opens it, without Squirrel", async () => {
+  vi.useFakeTimers();
+  signing.stderr = "Signature=adhoc\n";
+  latest.mockResolvedValue(release("0.1.93"));
+  updater.on.mockClear();
+  updater.downloadUpdate.mockClear();
+  await startUpdater();
+
+  await handlers.get("update:check")(localEvent);
+  expect(handlers.get("update:get-state")(localEvent)).toMatchObject({ status: "available", version: "0.1.93", installMode: "dmg" });
+  await handlers.get("update:download")(localEvent);
+
+  expect(download).toHaveBeenCalledWith(expect.objectContaining({ url: "https://example.invalid/aster.dmg" }));
+  expect(shell.openPath).toHaveBeenCalledWith(expect.stringMatching(/ASTER-0\.1\.93-.+\.dmg$/));
+  expect(updater.on).not.toHaveBeenCalled();
+  expect(updater.downloadUpdate).not.toHaveBeenCalled();
+});
+
+it.runIf(process.platform === "darwin")("falls back to the dmg when Squirrel rejects a signed build's update", async () => {
+  vi.useFakeTimers();
+  signing.stderr = "Authority=Developer ID Application: Example (TEAM123456)\n";
+  latest.mockResolvedValue(release("0.1.94"));
+  updater.on.mockClear();
+  await startUpdater();
+  updater.downloadUpdate.mockRejectedValue(new Error("Code signature did not pass validation"));
+
+  await handlers.get("update:download")(localEvent);
+
+  await vi.waitFor(() => expect(handlers.get("update:get-state")(localEvent))
+    .toMatchObject({ status: "available", version: "0.1.94", installMode: "dmg" }));
 });

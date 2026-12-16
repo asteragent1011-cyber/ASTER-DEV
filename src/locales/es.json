@@ -624,7 +624,7 @@
   "settings.profiles.busyOne": "{names} sigue en marcha. Detén ese bot antes de eliminar este perfil de navegador.",
   "settings.profiles.busyMany": "{names} siguen en marcha. Detén esos bots antes de eliminar este perfil de navegador.",
   "settings.connections.title": "Conexiones",
-  "settings.connections.subtitle": "Las apps conectadas funcionan automáticamente en la app instalada. Las demás claves de servicio opcionales se quedan en este equipo.",
+  "settings.connections.subtitle": "Añade tu propia clave de Composio para conectar Gmail, GitHub, Slack y más. Las claves de servicio se quedan en este equipo.",
   "settings.connections.ready": "El servicio de apps conectadas está listo",
   "settings.connections.selfHost": "Autoalojar las apps conectadas",
   "keys.composio.label": "Clave de proyecto de Composio",

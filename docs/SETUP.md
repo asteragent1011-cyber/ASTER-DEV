@@ -4,7 +4,7 @@ This guide takes you from a fresh machine to a running ASTER, two ways:
 
 - **Development mode** runs ASTER from source: three processes you start yourself, with the UI
   reloading as you edit. Use it to work on ASTER.
-- **A packaged app** is the installable `ASTER.app` (macOS) or `ASTER-<version>-setup.exe`
+- **A packaged app** is the installable `ASTER.app` (macOS) or `ASTER-Setup-<version>.exe`
   (Windows). It carries its own server and needs nothing else running. Use it to *use* ASTER.
 
 > **What was tested.** Every macOS command below was run on macOS (Apple Silicon) while writing this
@@ -80,8 +80,8 @@ swift --version          # confirms Swift is available
 ### 2. Get the code
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER.git
-cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
+cd ASTER-DEV
 ```
 
 ### 3. Install dependencies
@@ -95,7 +95,7 @@ install also sets up the repository's git hooks.
 
 ### 4. Run in development mode
 
-Open **three terminal windows** in the `ASTER` folder and run one command in each:
+Open **three terminal windows** in the `ASTER-DEV` folder and run one command in each:
 
 ```sh
 # Terminal 1: the server, on http://127.0.0.1:8799
@@ -230,8 +230,8 @@ You do **not** need Visual Studio Build Tools or the Windows SDK (see [What you 
 ### 2. Get the code
 
 ```powershell
-git clone https://github.com/asteragent1011-cyber/ASTER.git
-cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
+cd ASTER-DEV
 ```
 
 ### 3. Install dependencies
@@ -242,7 +242,7 @@ pnpm install --frozen-lockfile
 
 ### 4. Run in development mode
 
-Open **three PowerShell windows** in the `ASTER` folder:
+Open **three PowerShell windows** in the `ASTER-DEV` folder:
 
 ```powershell
 # Window 1: the server, on http://127.0.0.1:8799
@@ -275,7 +275,7 @@ pnpm package:win
 That runs `pnpm package:prepare`, then `pnpm build:cua:win`, then `electron-builder --win`, and writes to
 `release\`:
 
-- `ASTER-<version>-setup.exe`: the installer
+- `ASTER-Setup-<version>.exe`: the installer
 - a `.zip` of the same app, for a portable copy
 
 You can also build it without a Windows PC: the repository's `package-win.yml` GitHub Actions workflow
@@ -283,12 +283,12 @@ runs the same build on GitHub's Windows machines.
 
 ### 6. Launch the packaged app
 
-Double-click `release\ASTER-<version>-setup.exe`. It installs for your user only (no administrator
+Double-click `release\ASTER-Setup-<version>.exe`. It installs for your user only (no administrator
 prompt) and creates an **ASTER** shortcut in the Start menu.
 
 The installer is **not code-signed yet**, so Windows SmartScreen may say "Windows protected your PC"
 or "Unknown publisher". Make sure the file came from your own build or the official
-[ASTER releases page](https://github.com/asteragent1011-cyber/ASTER/releases), then choose
+[ASTER releases page](https://github.com/asteragent1011-cyber/ASTER-Main/releases), then choose
 **More info → Run anyway**. Microsoft Defender may also scan the new app the first time it starts,
 which can make that first launch slow.
 

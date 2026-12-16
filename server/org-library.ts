@@ -2,7 +2,7 @@
 // this desktop, shown on a shelf (Templates → From {Organization}) and added
 // with one click.
 //
-// Electron main owns the Admin connection (electron/managed-desktop.mjs): it
+// Electron main owns the Admin connection (not in ASTER): it
 // fetches the catalog and every release file, checks their SHA-256, stores
 // the files in DATA_DIR/org-library/blobs/, and relays the catalog here over
 // the private utility port. This runtime never talks to Admin. It:
@@ -71,7 +71,7 @@ const INSTALL_ID = /^[a-f0-9]{32}$/;
 const SEMVER = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 const REF = /^[a-z][a-z0-9-]{1,30}\/[a-z0-9][a-z0-9-]{0,79}$/;
 
-/** Electron's safeText rule (electron/managed-desktop.mjs): no control characters. */
+/** The relay's text rule: no control characters. */
 // oxlint-disable-next-line no-control-regex
 const CONTROL = /[\x00-\x1f\x7f]/;
 // oxlint-disable-next-line no-control-regex

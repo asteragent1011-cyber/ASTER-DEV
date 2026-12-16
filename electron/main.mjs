@@ -26,11 +26,9 @@ import { activateExistingWindow, releaseSingleInstanceLock } from "./single-inst
 import { pollServerIdentity } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
-import { createOrganizationEntry, isOrganizationDeepLink, takeOrganizationDeepLink, organizationRestartIntent, withOrganizationRestartIntent, withoutOrganizationRestartIntent } from "./organization-entry.mjs";
 import { windowChromeOptions } from "./window-chrome.mjs";
 import { createStartupScreen } from "./startup-screen.mjs";
 import { createSystemTray } from "./system-tray.mjs";
-import { createLendingIndicator } from "./lending-indicator.mjs";
 let startupScreen = null;
 let desktopTray = null;
 import { collisionFreeDownloadPath, defaultSaveName, withSavableFile } from "./save-file.mjs";
@@ -101,14 +99,6 @@ import {
   updateProfile,
   verifyPasscode,
 } from "./profiles.mjs";
-import { createManagedDesktopClient, createManagedDesktopRelay, createManagedDesktopStore } from "./managed-desktop.mjs";
-import { createCloudAccountClient, createCloudAccountStore } from "./cloud-account.mjs";
-import { cloudHomeConnectUrl, withCloudHome } from "./cloud-home.mjs";
-import { createCloudEntry } from "./cloud-entry.mjs";
-import { cloudPageSenderAllowed, createCloudMove, parseCloudMoveStatus } from "./cloud-move.mjs";
-import { createOrgLibrary } from "./org-library.mjs";
-import { createCompanyBackups } from "./company-backups.mjs";
-import { createCompanyBackupSchedule } from "./company-backup-schedule.mjs";
 
 const { desktopCapabilities, nativeDesktopActions } = capabilitiesModule;
 const nativeActions = nativeDesktopActions(process.platform);
@@ -130,12 +120,6 @@ process.env.PATH = withHostBinDirs(process.env.PATH, app.getPath("home"), proces
 // 127.0.0.1 explicitly — vite binds IPv4; a bare "localhost" here can
 // resolve to ::1 and paint a black window
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
-// OpenMausBot's hosted cloud (OMB Cloud account and Pro offer, lending, Move
-// to Cloud, the organization portal and company backups) runs on upstream's
-// servers and billing, so ASTER leaves those bridges out of the renderer.
-// ASTER_UPSTREAM_CLOUD=1 restores them.
-const ASTER_UPSTREAM_CLOUD = process.env.ASTER_UPSTREAM_CLOUD === "1";
-const DEFAULT_COMPOSIO_BROKER_URL = "https://openmausbot-composio.milindsoni201.workers.dev";
 let SERVER_PORT = 8799;
 const APP_ICON = path.join(__dirname, "resources/app-icon.png");
 let desktopViewerWindow = null;
@@ -143,19 +127,7 @@ let desktopViewerOwner = null;
 let desktopViewerContextId = null;
 let desktopWorkspaceManager = null;
 let desktopWorkspaceOwner = null;
-let pendingOrganizationEntry = takeOrganizationDeepLink(process.argv);
-// openmausbot://cloud, delivered with the organisation action once main can navigate.
-const cloudEntry = createCloudEntry({
-  reveal: () => { if (!desktopTray?.show()) activateExistingWindow(BrowserWindow.getAllWindows()); },
-  open: async () => {
-    let delivered = false;
-    await workspaceMenuAction(async () => { delivered = await openCloudEntry(); });
-    return delivered;
-  },
-});
-cloudEntry.fromLaunch(process.argv);
-let pendingPackageInstallUrl = pendingOrganizationEntry ? null : packageUrlFromCommandLine(process.argv);
-let organizationEntryReady = false;
+let pendingPackageInstallUrl = packageUrlFromCommandLine(process.argv);
 let mainWindow = null;
 const serverUnavailableWindows = new WeakSet();
 let unreadCount = 0;
@@ -293,16 +265,11 @@ function queuePackageInstall(rawLink) {
 }
 
 app.on("open-url", (event, url) => {
-  if (!queueOrganizationEntry(url) && !cloudEntry.fromUrl(url) && !queuePackageInstall(url)) return;
+  if (!queuePackageInstall(url)) return;
   event.preventDefault();
 });
 
 app.on("second-instance", (_event, commandLine) => {
-  if (takeOrganizationDeepLink(commandLine)) {
-    queueOrganizationEntry("openmausbot://organization");
-    return;
-  }
-  if (cloudEntry.fromArgs(commandLine)) return;
   const packageUrl = packageUrlFromCommandLine(commandLine);
   if (packageUrl) pendingPackageInstallUrl = packageUrl;
   if (!desktopTray?.show()) activateExistingWindow(BrowserWindow.getAllWindows());
@@ -321,20 +288,6 @@ let serverReady = !app.isPackaged;
 let secureCredentials = {};
 let secureCredentialState = null;
 let desktopDataDirLease = null;
-let managedDesktop = null;
-let cloudAccount = null;
-// Settles once a saved Cloud sign-in is restored and checked (or there is none).
-let cloudAccountStarted = Promise.resolve();
-// The organization library channel: catalog and release bytes for the local runtime only.
-let orgLibrary = null;
-let companyBackupController = null;
-let companyBackupState = { busy: false };
-let preparedCompanyRestore = null;
-let companyBackupSchedule = null;
-let companyBackupClientStateRequest = null;
-let companyRestoreCommitting = false;
-let companyBackupConfigurationRevision = 0;
-const managedDesktopRelay = createManagedDesktopRelay();
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
 const trustedApprovalMode = createTrustedApprovalModeCoordinator({ randomId: randomUUID });
@@ -362,9 +315,6 @@ const serverSupervisor = createServerSupervisor({
     // Re-read the latest account credentials; registration may have completed
     // while the replacement child's health probe was pending.
     syncManagedComposioCredentials();
-    // A restarted runtime has no library catalog until main sends it again.
-    orgLibrary?.runtimeReady();
-    if (managedDesktop) void managedDesktop.refresh().catch(() => {});
     routineWake.start();
     // Existing chat windows reconnect in place, preserving unsent drafts.
     // A window opened during the outage is still on our error page instead.
@@ -380,7 +330,6 @@ const serverSupervisor = createServerSupervisor({
   onUnavailable() {
     serverReady = false;
     serverProc = null;
-    companyBackupSchedule?.reconcile();
     // nothing to hold for while the scheduler is down; polling resumes on ready
     routineWake.stop();
   },
@@ -553,11 +502,10 @@ async function secureWorkspaceConfig() {
   }
 }
 
+// ASTER ships no default connected-apps service: without an operator's own
+// broker the app registers nowhere, and people add their own Composio key.
 function composioBrokerUrl() {
-  const configured = process.env.OMB_COMPOSIO_BROKER_URL?.trim();
-  return normalizeManagedComposioBrokerUrl(
-    configured || (app.isPackaged ? DEFAULT_COMPOSIO_BROKER_URL : ""),
-  );
+  return normalizeManagedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL);
 }
 
 // The packaged app has no terminal: everything about the server child's life
@@ -759,8 +707,12 @@ async function ensurePhoneSecretIdentity() {
   }
 }
 
+function accountServiceConfigured() {
+  return Boolean(resolveCompanionControlPlaneURL());
+}
+
 function publicManagedCompanionState() {
-  const access = managedCompanionTunnelAccess(secureCredentials);
+  const access = accountServiceConfigured() ? managedCompanionTunnelAccess(secureCredentials) : null;
   const status = managedCompanionConnector?.getStatus();
   if (status) {
     const publicState = {
@@ -852,6 +804,9 @@ function reconcileCompanionAdvertisement(
 }
 
 async function startManagedCompanionConnection({ waitForVerification = true } = {}) {
+  // Without an account service, a tunnel saved by an older build stays down:
+  // nothing here could renew or release it.
+  if (!accountServiceConfigured()) return publicManagedCompanionState();
   if (companionAccountCleanupPending(secureCredentials)) {
     return publicManagedCompanionState();
   }
@@ -872,8 +827,6 @@ async function startManagedCompanionConnection({ waitForVerification = true } = 
 async function startDesktopCompanion({ waitForHosted = true, remember = true } = {}) {
   // Every way of turning the companion on (the switch, Tailscale's "Turn on
   // and check", launch auto-start) passes here.
-  const refusal = managedRemoteAccessRefusal();
-  if (refusal) throw new Error(refusal);
   companionDesiredThisLaunch = true;
   companionLaunchGeneration += 1;
   // Direct LAN comes up first. The hosted endpoint is added in place only
@@ -965,10 +918,7 @@ function installationDisplayName() {
 
 function ensureCompanionAccountService() {
   if (companionAccountService) return companionAccountService;
-  const baseURL = resolveCompanionControlPlaneURL({
-    isPackaged: app.isPackaged,
-    environment: process.env,
-  });
+  const baseURL = resolveCompanionControlPlaneURL();
   let client = null;
   if (baseURL) {
     try {
@@ -1055,240 +1005,6 @@ function syncPhoneSecretKey(proc) {
     proc.postMessage(message);
   } catch (error) {
     slog(`phone credential key sync failed: ${error?.message ?? error}`);
-  }
-}
-
-function ensureCloudAccount() {
-  if (cloudAccount) return cloudAccount;
-  if (!app.isPackaged || desktopRemoteAccess) throw new Error("OMB Cloud sign-in requires the local desktop app.");
-  cloudAccount = createCloudAccountClient({
-    store: createCloudAccountStore({ file: path.join(app.getPath("userData"), "cloud-account.bin"), encryption: {
-      available: async () => (await safeStorage.isAsyncEncryptionAvailable()) &&
-        (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"),
-      encrypt: value => safeStorage.encryptStringAsync(value), decrypt: value => safeStorage.decryptStringAsync(value),
-    } }),
-    platform: process.platform, deviceName: os.hostname().slice(0, 100) || "My computer", appVersion: app.getVersion(),
-    openBrowser: url => shell.openExternal(url),
-    onState: state => {
-      rememberCloudHome(state);
-      // Signing out, another account or another machine ends lending at once;
-      // a renewed sign-in resumes it (computer-sharing.mjs cloudLendingVerdict).
-      computerSharing?.cloudChanged();
-      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.mainFrame.url.startsWith(`${rendererOrigin()}/`) &&
-        !activeEnvironment(environmentsState) && !desktopRemoteAccess) mainWindow.webContents.send("cloud-account:state-changed", state);
-    },
-  });
-  return cloudAccount;
-}
-
-function ensureManagedDesktop() {
-  if (managedDesktop) return managedDesktop;
-  if (!app.isPackaged || desktopRemoteAccess) throw new Error("Organization sign-in requires the installed desktop app running on this computer.");
-  const encryption = {
-    available: async () => (await safeStorage.isAsyncEncryptionAvailable()) &&
-      (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"),
-    encrypt: value => safeStorage.encryptStringAsync(value),
-    decrypt: value => safeStorage.decryptStringAsync(value),
-  };
-  const store = createManagedDesktopStore({ file: path.join(app.getPath("userData"), "company-connection.bin"), encryption });
-  // Only what the Admin's library capability delivers, verified in main and
-  // relayed to the local runtime; never to a remote server's pages.
-  orgLibrary = createOrgLibrary({
-    dataDir: path.join(desktopDataDir(), "org-library"),
-    store: createManagedDesktopStore({ file: path.join(app.getPath("userData"), "company-library.bin"), encryption }),
-    fetchBytes: (route, maxBytes, options) => managedDesktop.fetchLibraryBytes(route, maxBytes, options),
-    relay: library => managedDesktopRelay.sendLibrary(serverProc, library),
-    appVersion: app.getVersion(),
-    log: message => slog(message),
-  });
-  managedDesktop = createManagedDesktopClient({
-    store, platform: process.platform, deviceName: os.hostname().slice(0, 100) || "My computer",
-    applyConnection: connection => managedDesktopRelay.send(serverProc, connection),
-    // The organisation's read-only policy overlay; the runtime keeps it in memory.
-    applyPolicy: policy => managedDesktopRelay.sendPolicy(serverProc, policy),
-    migrateIdentity: identity => managedDesktopRelay.sendIdentity(serverProc, identity),
-    library: orgLibrary,
-    appVersion: app.getVersion(),
-    openBrowser: url => shell.openExternal(url),
-    onState: state => {
-      // Losing company access (sign-out, expiry, revocation, a lapsed licence)
-      // pauses daily backups; the schedule clears itself only when a different
-      // organisation or account connects. An Admin without backup storage ends it.
-      // license-expired repeats every heartbeat; an upload in flight stops, nothing else changes.
-      if (state.status === "license-expired") companyBackupController?.abort();
-      const lost = ["signed-out", "reauth-required"].includes(state.status), withoutStorage = state.status === "connected" && !state.cloudBackups;
-      if (lost || withoutStorage) {
-        companyBackupConfigurationRevision++;
-        companyBackupController?.abort();
-        preparedCompanyRestore = null;
-        if (withoutStorage) void companyBackupSchedule?.forget().catch(() => {});
-        publishCompanyBackupState({ busy: Boolean(companyBackupController) });
-      }
-      companyBackupSchedule?.reconcile();
-      // Remote pages never receive local identity events, even if they were
-      // loaded in this window after an earlier local subscription.
-      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.mainFrame.url.startsWith(`${rendererOrigin()}/`) &&
-          !activeEnvironment(environmentsState) && !desktopRemoteAccess) {
-        mainWindow.webContents.send("organization:state-changed", state);
-      }
-    },
-  });
-  companyBackupSchedule = createCompanyBackupSchedule({
-    store: createManagedDesktopStore({ file: path.join(app.getPath("userData"), "company-backup-schedule.bin"), encryption }),
-    scope: companyBackupScope,
-    run: async (signal, scope) => {
-      if (companyBackupController || preparedCompanyRestore || companyRestoreCommitting || desktopShutdownStarted) throw companyBackupDeferred();
-      const proc = serverProc;
-      const status = await localBackupStatus(proc);
-      if (status.busy || status.pendingRestore) throw companyBackupDeferred();
-      const clientState = await collectCompanyBackupClientState(signal, scope, proc);
-      signal.throwIfAborted();
-      const current = companyBackupScope();
-      if (!current || current.key !== scope.key || current.generation !== scope.generation || proc !== serverProc || preparedCompanyRestore || companyRestoreCommitting) throw companyBackupDeferred();
-      return runCompanyBackup("backup", { clientState }, { signal, scope });
-    },
-    onState: schedule => publishCompanyBackupState({ ...companyBackupState, schedule }),
-  });
-  return managedDesktop;
-}
-
-function companyBackupScope() {
-  if (desktopShutdownStarted || desktopRemoteAccess || !serverReady || !serverProc || activeEnvironment(environmentsState)) return null;
-  const client = managedDesktop, connection = client?.connection(), state = client?.state();
-  if (!connection || state?.status !== "connected" || !state.cloudBackups || connection.expiresAt <= Date.now()) return null;
-  // One person, one organisation, one data folder: re-enrolling this computer
-  // (a new deviceId) keeps the same daily schedule, and a schedule saved by an
-  // earlier version (whose key included a deviceId) is adopted, not forgotten.
-  const dataDir = path.resolve(desktopDataDir());
-  return { key: JSON.stringify([connection.portalOrigin, connection.organizationId, connection.email, dataDir]),
-    // Any enrollment of this same person, organisation and folder, whatever its
-    // deviceId: a credential that expired before the upgrade still carries over.
-    adopts: saved => {
-      try {
-        const value = JSON.parse(saved);
-        return Array.isArray(value) && value.length === 5 && typeof value[3] === "string" && value[0] === connection.portalOrigin &&
-          value[1] === connection.organizationId && value[2] === connection.email && value[4] === dataDir;
-      } catch { return false; }
-    },
-    generation: client.backupGeneration() };
-}
-
-function companyBackupDeferred() {
-  return Object.assign(new Error("Wait for this installation to be available for its daily backup."), { code: "workspace_busy" });
-}
-
-function collectCompanyBackupClientState(signal, scope, proc) {
-  const win = mainWindow, contents = win?.webContents, frame = contents?.mainFrame;
-  if (companyBackupClientStateRequest || !win || win.isDestroyed() || desktopRemoteAccess || activeEnvironment(environmentsState) ||
-      !frame?.url.startsWith(`${rendererOrigin()}/`)) return Promise.reject(companyBackupDeferred());
-  return new Promise((resolve, reject) => {
-    const requestId = randomUUID();
-    const finish = (error, value) => {
-      if (companyBackupClientStateRequest?.requestId !== requestId) return;
-      companyBackupClientStateRequest = null;
-      clearTimeout(timer); signal.removeEventListener("abort", abort);
-      if (error) reject(error); else resolve(value);
-    };
-    const abort = () => finish(companyBackupDeferred());
-    const timer = setTimeout(abort, 10_000); timer.unref?.();
-    companyBackupClientStateRequest = { requestId, win, contents, frame, url: frame.url, scope, proc, finish };
-    signal.addEventListener("abort", abort, { once: true });
-    if (signal.aborted) { abort(); return; }
-    try { contents.send("company-backups:collect-client-state", { requestId }); }
-    catch { abort(); }
-  });
-}
-
-function receiveCompanyBackupClientState(event, input) {
-  const pending = companyBackupClientStateRequest;
-  if (!pending || input?.requestId !== pending.requestId || event.sender !== pending.contents || event.senderFrame !== pending.frame) return;
-  const scope = companyBackupScope();
-  if (pending.win !== mainWindow || mainWindow.isDestroyed() || pending.url !== pending.frame.url ||
-      !workspaceSenderAllowed(event, mainWindow.webContents, environmentsState, rendererOrigin()) ||
-      procUnavailable() || !scope || scope.key !== pending.scope.key || scope.generation !== pending.scope.generation) {
-    pending.finish(companyBackupDeferred()); return;
-  }
-  function procUnavailable() { return pending.proc !== serverProc || !serverReady || desktopRemoteAccess || desktopShutdownStarted; }
-  const value = input.clientState;
-  if (input.unavailable || !value || typeof value !== "object" || Array.isArray(value) ||
-      Object.values(value).some(entry => typeof entry !== "string") || Buffer.byteLength(JSON.stringify(value)) > 2 * 1024 ** 2) {
-    pending.finish(companyBackupDeferred()); return;
-  }
-  pending.finish(null, Object.fromEntries(Object.entries(value)));
-}
-
-function publishCompanyBackupState(value) {
-  companyBackupState = { ...value, ...(companyBackupSchedule ? { schedule: companyBackupSchedule.state() } : {}) };
-  if (mainWindow && !mainWindow.isDestroyed() && !activeEnvironment(environmentsState) && !desktopRemoteAccess &&
-      mainWindow.webContents.mainFrame.url.startsWith(`${rendererOrigin()}/`)) mainWindow.webContents.send("company-backups:state-changed", companyBackupState);
-}
-
-function localBackupRequest(proc, route, init = {}) {
-  if (!proc || proc !== serverProc || !serverReady || !/^\/api\/workspace-backup\/(?:status|export|upload|preview|restore|download\/[A-Za-z0-9_-]+)$/.test(route)) {
-    throw new Error("This installation changed. Start this backup operation again.");
-  }
-  return fetch(`http://127.0.0.1:${SERVER_PORT}${route}`, { ...init, redirect: "error", credentials: "omit",
-    headers: { ...Object.fromEntries(new Headers(init.headers)), [DESKTOP_MUTATION_HEADER]: desktopMutationToken } });
-}
-
-async function localBackupStatus(proc) {
-  const response = await localBackupRequest(proc, "/api/workspace-backup/status", { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error("Local backup status is unavailable. Try again when this installation is ready.");
-  const status = await response.json();
-  if (proc !== serverProc || typeof status.busy !== "boolean" || typeof status.pendingRestore !== "boolean") throw new Error("This installation changed. Check backup status again.");
-  return status;
-}
-
-async function runCompanyBackup(kind, input, scheduled = null) {
-  if (companyBackupController || companyRestoreCommitting || desktopShutdownStarted || (scheduled && preparedCompanyRestore)) throw companyBackupDeferred();
-  const client = ensureManagedDesktop(), connection = client.connection();
-  if (!connection || !client.state().cloudBackups) throw new Error("Connect your organization and ask its administrator to enable cloud backups first.");
-  const generation = client.backupGeneration();
-  if (scheduled) {
-    scheduled.signal.throwIfAborted();
-    const scope = companyBackupScope();
-    if (!scope || scope.key !== scheduled.scope.key || scope.generation !== scheduled.scope.generation) throw companyBackupDeferred();
-  }
-  const proc = serverProc, controller = new AbortController();
-  const cancelScheduled = () => controller.abort();
-  scheduled?.signal.addEventListener("abort", cancelScheduled, { once: true });
-  const deadline = setTimeout(() => controller.abort(), 2 * 60 * 60_000); deadline.unref?.();
-  companyBackupController = controller;
-  preparedCompanyRestore = null;
-  publishCompanyBackupState({ busy: true, kind });
-  const progress = progress => publishCompanyBackupState({ busy: true, kind, progress });
-  try {
-    const status = await localBackupStatus(proc);
-    if (status.pendingRestore) {
-      publishCompanyBackupState({ busy: false, pendingRestore: true });
-      throw new Error("Restart ASTER to finish the pending restore before starting another backup operation.");
-    }
-    if (status.busy) throw companyBackupDeferred();
-    const transfers = createCompanyBackups({
-      tempRoot: path.join(app.getPath("temp"), "openmaus-company-backups"),
-      localRequest: (route, init) => localBackupRequest(proc, route, init),
-      portalRequest: (route, options) => client.requestBackup(route, { ...options, generation }),
-      availableBytes: async temporary => {
-        const volumes = await Promise.all([fs.promises.statfs(temporary), fs.promises.statfs(desktopDataDir())]);
-        return Math.min(...volumes.map(volume => volume.bavail * volume.bsize));
-      },
-    });
-    const result = kind === "backup" ? await transfers.backup({ ...input, appVersion: app.getVersion() }, controller.signal, progress)
-      : await transfers.prepareRestore(input, controller.signal, progress);
-    controller.signal.throwIfAborted();
-    if (proc !== serverProc || client.backupGeneration() !== generation || client.connection()?.deviceId !== connection.deviceId) throw new Error("This installation or its organization connection changed.");
-    if (kind === "restore") preparedCompanyRestore = { id: result.id, proc, deviceId: connection.deviceId };
-    publishCompanyBackupState({ busy: false, ...(kind === "backup" ? { lastBackupAt: Date.now() } : {}) });
-    return result;
-  } catch (error) {
-    const message = controller.signal.aborted ? "Cloud backup cancelled. This installation has not been replaced."
-      : error?.name === "CompanyBackupError" ? error.message : "Cloud backup could not complete. Check your organization connection and available disk space, then try again.";
-    publishCompanyBackupState({ busy: false, pendingRestore: companyBackupState.pendingRestore, message });
-    throw Object.assign(new Error(message), error?.code === "workspace_busy" ? { code: "workspace_busy" } : {});
-  } finally {
-    clearTimeout(deadline);
-    scheduled?.signal.removeEventListener("abort", cancelScheduled);
-    if (companyBackupController === controller) companyBackupController = null;
   }
 }
 
@@ -1479,8 +1195,6 @@ async function startServerOn(port) {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
       if (trustedApprovalMode.receive(proc, message)) return;
-      if (managedDesktopRelay.receive(proc, message)) return;
-      if (orgLibrary?.receive(message)) return;
       if (receivePhoneSecretSave(proc, message)) return;
       if (message?.type === "aster:supabase-session-refresh") {
         void sendSupabaseSessionToServer({ forceRefresh: true });
@@ -1502,7 +1216,6 @@ async function startServerOn(port) {
   proc.once("exit", (code) => {
     exited = true;
     trustedApprovalMode.rejectProcess(proc);
-    managedDesktopRelay.rejectProcess(proc);
     resolveServerExit();
     slog(`exited code=${code}`);
   });
@@ -1876,9 +1589,6 @@ function sharingController() {
     fetch: (...args) => appSession().fetch(...args),
     environments: () => environmentsState.environments,
     enabled: refreshSharedComputersAllowed,
-    cloud: cloudLendingSnapshot,
-    // "In use" only for the person's Cloud, not a maintainer server's job.
-    onChange: summary => lendingIndicator().update({ lending: summary.lending.length > 0, busy: Boolean(summary.busy && summary.lending.includes(summary.busy.env)) }),
     cuaConnection: () => cuaReady,
     hostControl: async (id, signal) => {
       const lease = async action => {
@@ -1897,60 +1607,9 @@ function sharingController() {
   return computerSharing;
 }
 
-/** The verified Cloud sign-in, as lending needs it: never a renderer's word.
- * The machine's address is remembered for that account across the minute-by-
- * minute re-verification, so the lending controls do not blink out. */
-let lastCloudHome = null;
-function cloudLendingSnapshot() {
-  if (!cloudAccount) return null;
-  const state = cloudAccount.state();
-  const accountId = state.account?.id ?? null;
-  const origin = state.status === "connected" ? (state.machine?.origin ?? null) : null;
-  if (origin && accountId) lastCloudHome = { accountId, origin };
-  else if (!accountId || lastCloudHome?.accountId !== accountId) lastCloudHome = null;
-  return { status: state.status, accountId, origin };
-}
-
-/** The saved "My Cloud" server entry for the person's machine, if any. */
-function cloudLendingEnvironment() {
-  const snapshot = cloudLendingSnapshot();
-  const origin = snapshot?.origin ?? (lastCloudHome?.accountId === snapshot?.accountId ? lastCloudHome?.origin : null);
-  return origin ? environmentsState.environments.find(entry => entry.origin === origin) ?? null : null;
-}
-
-/** Stop lending: every Cloud grant off, in-flight work cancelled, now. It
- * needs no Cloud answer, so it works signed out or offline too. */
-function stopLending() {
-  for (const env of environmentsState.environments) if (computerSharing?.cloudState(env).enabled) computerSharing.revoke(env);
-}
-
-/** "Lending settings…" in the menu bar: Settings → OMB Cloud in the local
- * window, with none of the openmausbot://cloud link's automatic actions. */
-async function openLendingSettings() {
-  if (!app.isPackaged || desktopRemoteAccess || !serverReady) return;
-  if (activeEnvironment(environmentsState)) persistEnvironments(withActive(environmentsState, LOCAL_ID));
-  const win = await openMainWindow({ deferNavigation: true });
-  if (!win) return;
-  if (!desktopTray?.show()) activateExistingWindow(BrowserWindow.getAllWindows());
-  if (!win.webContents.isLoadingMainFrame() && senderIsLocal({ sender: win.webContents })) win.webContents.send("app:open-settings", "cloud-settings");
-  else await win.loadURL(`${rendererOrigin()}/?desktop-settings=cloud-settings`);
-}
-
-let lendingTray = null;
-function lendingIndicator() {
-  lendingTray ??= createLendingIndicator({
-    Tray, Menu, nativeImage, iconPath: APP_ICON,
-    onStop: stopLending,
-    onOpen: () => void openLendingSettings().catch(error => slog(`lending settings: ${error?.message ?? error}`)),
-  });
-  return lendingTray;
-}
-
 async function offerComputerSharing(win) {
   const env = activeEnvironment(environmentsState);
   if (!env || sharingPrompts.has(env.id) || win.isDestroyed()) return;
-  // The person's own Cloud is lent to from Settings → OMB Cloud, never here.
-  if (env.origin === cloudAccount?.homeTarget()?.origin) return;
   // Never offer a grant this build's server will not honour.
   if (!(await refreshSharedComputersAllowed()) || win.isDestroyed()) return;
   sharingPrompts.add(env.id);
@@ -2010,7 +1669,6 @@ function refreshApplicationMenu() {
       onSwitch: (id) => void workspaceMenuAction(() => switchEnvironment(id)),
       onAddFromClipboard: () => void addServerFromClipboard(),
       onConnect: () => void workspaceMenuAction(openWorkspaceSettings),
-      onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)),
       onOpenSettings: () => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings");
@@ -2042,90 +1700,6 @@ function switchEnvironment(id) {
   if (id === environmentsState.activeId || (id !== LOCAL_ID && !environmentsState.environments.some((entry) => entry.id === id))) return;
   persistEnvironments(withActive(environmentsState, id));
   navigateMainWindow(activeOrigin());
-}
-
-const organizationEntry = createOrganizationEntry({
-  readState: () => ({ environments: environmentsState, remoteAccess: desktopRemoteAccess,
-    restartIntent: organizationRestartIntent(secureCredentialState?.read() ?? secureCredentials) }),
-  confirm: async ({ kind, name, origin }) => {
-    const { response } = await dialog.showMessageBox({
-      type: "question",
-      buttons: [kind === "companion" ? "Disconnect and restart locally" : "Use this computer", "Cancel"],
-      defaultId: 1, cancelId: 1,
-      message: kind === "companion" ? `Disconnect from ${name} to sign in locally?` : `Leave ${name} and sign in on this computer?`,
-      detail: `${origin}\n\nOrganization sign-in connects company models to this computer. ${kind === "companion" ? "This disconnects desktop companion access and restarts the app. You can pair again later." : "The hosted connection stays saved and can be selected again from the Server menu."} No remote bots, conversations or provider accounts are moved or deleted.`,
-    });
-    return response === 0;
-  },
-  saveEnvironments: persistEnvironments,
-  disconnectAndRemember: async expected => {
-    await updateSecureCredentialDocument(credentials => {
-      const current = desktopCompanionAccess(credentials);
-      if (!current || current.endpoint !== expected.endpoint || current.deviceId !== expected.deviceId || current.token !== expected.token) {
-        throw new Error("The companion connection changed. Choose organization sign-in again.");
-      }
-      return withOrganizationRestartIntent(credentials);
-    });
-    desktopRemoteAccess = null;
-  },
-  clearRestartIntent: () => updateSecureCredentialDocument(credentials =>
-    organizationRestartIntent(credentials) && !desktopCompanionAccess(credentials)
-      ? withoutOrganizationRestartIntent(credentials) : credentials),
-  openLocalSettings: async () => {
-    if (!app.isPackaged) throw new Error("Organization sign-in requires the installed desktop app.");
-    if (!serverReady) throw new Error("This installation is unavailable. Restart the app and try organization sign-in again.");
-    if (desktopRemoteAccess || activeEnvironment(environmentsState)) throw new Error("Choose this computer before signing in with your organization.");
-    const win = await openMainWindow({ deferNavigation: true });
-    if (!win) throw new Error("Unlock a profile in ASTER first.");
-    if (!win.webContents.isLoadingMainFrame() && senderIsLocal({ sender: win.webContents })) {
-      win.webContents.send("app:open-settings", "organization");
-    } else {
-      await win.loadURL(`${rendererOrigin()}/?desktop-settings=organization`);
-    }
-  },
-  relaunch: relaunchAfterDesktopRemoteChange,
-});
-
-function queueOrganizationEntry(link) {
-  if (!isOrganizationDeepLink(link)) return false;
-  pendingOrganizationEntry = true;
-  if (!desktopTray?.show()) activateExistingWindow(BrowserWindow.getAllWindows());
-  void deliverOrganizationEntry();
-  return true;
-}
-
-async function deliverOrganizationEntry() {
-  if (!organizationEntryReady || !pendingOrganizationEntry) return false;
-  pendingOrganizationEntry = false;
-  let delivered = false;
-  await workspaceMenuAction(async () => { delivered = await organizationEntry.request(); });
-  return delivered;
-}
-
-/** openmausbot://cloud carries nothing, so all it does is bring this app to
- * Settings → OMB Cloud. Opened this way, that view signs in or connects to
- * My Cloud by itself (CloudAccountSettings). No prompt: a hosted server left
- * for it stays saved under Servers, and the Cloud replaces it anyway. */
-async function openCloudEntry() {
-  if (!app.isPackaged) throw new Error("OMB Cloud requires the installed desktop app.");
-  if (desktopRemoteAccess) throw new Error("This app is connected to another computer. Disconnect it to use OMB Cloud on this computer.");
-  if (!serverReady) throw new Error("This installation is unavailable. Restart the app and open your Cloud again.");
-  // Let a saved sign-in finish restoring (a local read and one check with OMB
-  // Cloud) first: the view must not take it for signed out and start another.
-  await Promise.race([cloudAccountStarted, new Promise(resolve => setTimeout(resolve, 5_000).unref?.())]);
-  const active = activeEnvironment(environmentsState);
-  const showingCloud = Boolean(active) && active.origin === cloudAccount?.homeTarget()?.origin;
-  if (active && !showingCloud) persistEnvironments(withActive(environmentsState, LOCAL_ID));
-  const win = await openMainWindow({ deferNavigation: !showingCloud });
-  if (!win) return false;
-  // Already on the person's Cloud: bringing it forward is the whole action.
-  if (showingCloud) return true;
-  if (!win.webContents.isLoadingMainFrame() && senderIsLocal({ sender: win.webContents })) {
-    win.webContents.send("app:open-settings", "cloud");
-  } else {
-    await win.loadURL(`${rendererOrigin()}/?desktop-settings=cloud`);
-  }
-  return true;
 }
 
 function openWorkspaceSettings(computerId) {
@@ -2170,47 +1744,6 @@ async function connectHostedWorkspace(input, name) {
   persistEnvironments(next);
   navigateMainWindow(link.url);
   return true;
-}
-
-/** A verified Cloud session that reports the person's machine lists it under
- * Servers. It never switches to it: this computer stays active until they
- * choose "Connect to my Cloud". Signed out, nothing here runs. */
-function rememberCloudHome(state) {
-  try {
-    const next = withCloudHome(environmentsState, state?.status === "connected" ? state.machine : null, () => randomUUID());
-    if (next !== environmentsState) persistEnvironments(next);
-  } catch (error) {
-    slog(`cloud home: could not list the Cloud machine under Servers (${error?.message ?? error})`);
-  }
-}
-
-/** The one action for Cloud Pro: open the person's machine in this window.
- * Already signed in there, it simply switches. Otherwise the Admin opens a
- * single-use pairing window on the machine, and the machine's pairing page
- * signs this app in (the same link flow as Connect to a server). The person
- * chose this in Settings, so there is no second confirmation. */
-async function connectCloudHome() {
-  const client = ensureCloudAccount();
-  const target = client.homeTarget();
-  if (!target) throw new Error("Your Cloud is not ready to connect yet.");
-  const grant = (await cloudHomeSignedIn(target.origin)) ? null : await client.pairHome();
-  let next = withCloudHome(environmentsState, { status: "ready", origin: target.origin }, () => randomUUID());
-  const entry = next.environments.find((candidate) => candidate.origin === target.origin);
-  if (!entry) throw new Error("Your Cloud could not be added to Servers.");
-  next = withActive(next, entry.id);
-  persistEnvironments(next);
-  navigateMainWindow(cloudHomeConnectUrl({ origin: target.origin, grant }, Date.now()));
-  return client.state();
-}
-
-/** Whether this app's cookie already signs it in to that server. */
-async function cloudHomeSignedIn(origin) {
-  try {
-    const response = await appSession().fetch(`${origin}/api/auth/session`, { credentials: "include", signal: AbortSignal.timeout(5_000) });
-    return response.ok && (await response.json())?.kind === "session";
-  } catch {
-    return false;
-  }
 }
 
 async function forgetEnvironment(id) {
@@ -2296,7 +1829,7 @@ function showContextMenu(win, params) {
  *
  * @returns {void}
  */
-function createWindow({ deferNavigation = false, unlocked = false, ide = false } = {}) {
+function createWindow({ unlocked = false, ide = false } = {}) {
   // Profile gate: a window opened without the person proving who they are
   // (several profiles, or a PIN on the open one) stays hidden and never
   // loads the profile's app until the picker unlocks it (unlockNewWindow).
@@ -2333,7 +1866,7 @@ function createWindow({ deferNavigation = false, unlocked = false, ide = false }
       // renderer's remote-only feature gates. Keep the two facts independent:
       // upstream's origin boundary must not erase the client-mode marker.
       additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
-        ...(app.isPackaged && !desktopRemoteAccess && ASTER_UPSTREAM_CLOUD ? ["--omb-company-desktop=1"] : [])],
+        ...(accountServiceConfigured() ? ["--aster-account-service=1"] : [])],
     },
   });
   if (!ide) mainWindow = win;
@@ -2548,11 +2081,9 @@ function createWindow({ deferNavigation = false, unlocked = false, ide = false }
   const remote = activeEnvironment(environmentsState);
   if (!serverReady && (desktopRemoteAccess || (app.isPackaged && !remote))) serverUnavailableWindows.add(win);
   if (gated) {
-    void unlockGatedWindow(win, { deferNavigation });
+    void unlockGatedWindow(win);
     return win;
   }
-  // The confirmed native organisation action supplies the fixed local URL.
-  if (deferNavigation) return win;
   if (ide) {
     // The renderer shows the workbench alone for ?ide=1 (src/App.tsx).
     const url = new URL(app.isPackaged || desktopRemoteAccess ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL);
@@ -2616,7 +2147,7 @@ function loadMainWindowURL(win) {
 }
 
 /** The launch picker unlocks the first window of this launch, whichever
- * path opens it (the default window, or a pending Cloud/organisation link). */
+ * path opens it (the default window, or a deep link). */
 let launchUnlocked = false;
 function consumeLaunchUnlock() {
   const unlocked = launchUnlocked;
@@ -2647,7 +2178,7 @@ async function unlockNewWindow() {
   return { switched: true };
 }
 
-async function unlockGatedWindow(win, { deferNavigation }) {
+async function unlockGatedWindow(win) {
   let result = null;
   try {
     result = await unlockNewWindow();
@@ -2660,20 +2191,8 @@ async function unlockGatedWindow(win, { deferNavigation }) {
     win.destroy();
     return;
   }
-  if (!deferNavigation) loadMainWindowURL(win);
+  loadMainWindowURL(win);
   win.show();
-}
-
-/** For actions that navigate the main window themselves (deep links, the
- * lending and organisation entries): unlock first, then hand back an
- * unlocked window, or null when the person closed the picker. */
-async function openMainWindow(options = {}) {
-  if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
-  if (consumeLaunchUnlock() || !windowNeedsUnlock()) return createWindow({ ...options, unlocked: true });
-  const result = await unlockNewWindow();
-  if (!result) return null;
-  if (result.switched) return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
-  return createWindow({ ...options, unlocked: true });
 }
 
 // Local-control screen preview — served from the main process so the Screen
@@ -2988,13 +2507,6 @@ app.on("will-quit", () => stopModelDownload());
 // on and off, look at it, open or cancel a pairing window, and remove a
 // device. It cannot reach the sidecar's control port itself.
 ipcMain.handle("companion:state", localOnly("companion:state", () => desktopCompanionState()));
-/** An enrolled organisation can turn remote access off. That refuses turning
- * the companion on and opening new pairings; it adds no prompt, and phones
- * that are already paired keep working until someone revokes them. */
-function managedRemoteAccessRefusal() {
-  const policy = managedDesktop?.policy?.();
-  return policy?.remoteAccess === false ? `${policy.organizationName} does not allow remote access to this computer.` : null;
-}
 ipcMain.handle("companion:start", localOnly("companion:start", () => startDesktopCompanion()));
 ipcMain.handle("companion:stop", localOnly("companion:stop", () => stopDesktopCompanion()));
 ipcMain.handle("companion:keep-awake", localOnly("companion:keep-awake", async (_event, enabled) => {
@@ -3011,8 +2523,6 @@ ipcMain.handle("routines:keep-awake", localOnly("routines:keep-awake", async (_e
 }));
 ipcMain.handle("companion:refresh-tailscale", localOnly("companion:refresh-tailscale", () => refreshDesktopCompanionTailscale()));
 ipcMain.handle("companion:pairing", localOnly("companion:pairing", (_event, open, expectedToken) => {
-  const refusal = open ? managedRemoteAccessRefusal() : null;
-  if (refusal) throw new Error(refusal);
   return companionPairing(Boolean(open), expectedToken).then(decorateDesktopCompanionState);
 }));
 ipcMain.handle("companion:cloud-desktop", localOnly("companion:cloud-desktop", (_event, deviceId, allowed) =>
@@ -3042,9 +2552,7 @@ function requireMainWindowSender(event) {
 
 function relaunchAfterDesktopRemoteChange() {
   const timer = setTimeout(() => {
-    // Electron's default uses its original native argv, not the JS array
-    // from which we consumed the one-shot organisation action.
-    app.relaunch({ args: process.argv.slice(1) });
+    app.relaunch();
     app.quit();
   }, 250);
   timer.unref?.();
@@ -3058,7 +2566,7 @@ ipcMain.handle("desktop-remote:pair", localOnly("desktop-remote:pair", async (ev
     code,
     deviceName: `${installationDisplayName()} desktop`,
   });
-  await updateSecureCredentialDocument((credentials) => withoutOrganizationRestartIntent(withDesktopCompanionAccess(credentials, access)));
+  await updateSecureCredentialDocument((credentials) => withDesktopCompanionAccess(credentials, access));
   desktopRemoteAccess = access;
   relaunchAfterDesktopRemoteChange();
   return publicDesktopRemoteState();
@@ -3088,162 +2596,6 @@ const workspaceOnly = (handler) => (event, ...args) => {
   return handler(event, ...args);
 };
 const localWorkspaceOnly = (channel, handler) => localOnly(channel, workspaceOnly(handler));
-// Personal Cloud authority stays in main. No renderer-supplied address, token,
-// paid flag or callback can choose an account or activate Pro.
-for (const method of ["state", "begin", "reopen", "cancel", "refresh", "signOut", "openDashboard"]) {
-  ipcMain.handle(`cloud-account:${method}`, localWorkspaceOnly(`cloud-account:${method}`, () => ensureCloudAccount()[method]()));
-}
-// The machine and its code come from the verified session in main, never
-// from the renderer: this handler takes no arguments.
-ipcMain.handle("cloud-account:connectHome", localWorkspaceOnly("cloud-account:connectHome", () => connectCloudHome()));
-ipcMain.handle("organization:settings-opened", localWorkspaceOnly("organization:settings-opened", () => organizationEntry.settingsOpened()));
-ipcMain.handle("organization:state", localWorkspaceOnly("organization:state", () => ensureManagedDesktop().state()));
-ipcMain.handle("organization:begin", localWorkspaceOnly("organization:begin", (_event, input) => ensureManagedDesktop().begin(input)));
-// Reopens only the pending attempt's own sign-in page: no renderer input.
-ipcMain.handle("organization:reopen", localWorkspaceOnly("organization:reopen", () => ensureManagedDesktop().reopen()));
-ipcMain.handle("organization:cancel", localWorkspaceOnly("organization:cancel", () => ensureManagedDesktop().cancelEnrollment()));
-ipcMain.handle("organization:refresh", localWorkspaceOnly("organization:refresh", () => ensureManagedDesktop().refresh()));
-ipcMain.handle("organization:disconnect", localWorkspaceOnly("organization:disconnect", () => {
-  companyBackupConfigurationRevision++;
-  companyBackupController?.abort(); preparedCompanyRestore = null;
-  const client = ensureManagedDesktop();
-  // Disconnecting pauses the daily schedule instead of deleting it, so
-  // reconnecting the same organisation as the same person resumes it. Turning
-  // daily backups off in Settings → Backups is what ends it.
-  return client.disconnect();
-}));
-ipcMain.on("company-backups:client-state", receiveCompanyBackupClientState);
-ipcMain.handle("company-backups:configure-schedule", localWorkspaceOnly("company-backups:configure-schedule", async (_event, input) => {
-  ensureManagedDesktop();
-  const revision = ++companyBackupConfigurationRevision;
-  if (input?.enabled === true) {
-    const scope = companyBackupScope(), proc = serverProc;
-    if (!scope || companyBackupController || preparedCompanyRestore || companyRestoreCommitting) throw companyBackupDeferred();
-    const status = await localBackupStatus(proc), current = companyBackupScope();
-    if (revision !== companyBackupConfigurationRevision || status.busy || status.pendingRestore || !current || scope.key !== current.key || scope.generation !== current.generation ||
-        companyBackupController || preparedCompanyRestore || companyRestoreCommitting) throw companyBackupDeferred();
-  }
-  await companyBackupSchedule.configure(input);
-  return { ...companyBackupState, schedule: companyBackupSchedule.state() };
-}));
-ipcMain.handle("company-backups:state", localWorkspaceOnly("company-backups:state", async () => {
-  const status = await localBackupStatus(serverProc);
-  return { ...companyBackupState, pendingRestore: status.pendingRestore };
-}));
-ipcMain.handle("company-backups:list", localWorkspaceOnly("company-backups:list", () => ensureManagedDesktop().requestBackup("/api/desktop/backups")));
-ipcMain.handle("company-backups:create", localWorkspaceOnly("company-backups:create", (_event, input) => runCompanyBackup("backup", input)));
-ipcMain.handle("company-backups:preview", localWorkspaceOnly("company-backups:preview", (_event, input) => runCompanyBackup("restore", input)));
-ipcMain.handle("company-backups:cancel", localWorkspaceOnly("company-backups:cancel", () => { companyBackupController?.abort(); }));
-ipcMain.handle("company-backups:delete", localWorkspaceOnly("company-backups:delete", (_event, input) => {
-  if (companyBackupController || input?.confirmation !== "DELETE" || !/^[a-f0-9-]{36}$/.test(input?.id)) throw new Error("Confirm the exact backup to delete when no transfer is running.");
-  return ensureManagedDesktop().requestBackup(`/api/desktop/backups/${input.id}`, { method: "DELETE" });
-}));
-ipcMain.handle("company-backups:restore", localWorkspaceOnly("company-backups:restore", async (_event, input) => {
-  const client = ensureManagedDesktop(), connection = client.connection();
-  if (companyBackupController || companyRestoreCommitting || !preparedCompanyRestore || preparedCompanyRestore.id !== input?.id || input?.confirmation !== "REPLACE" ||
-      !connection || client.state().status !== "connected" || !client.state().cloudBackups || connection.expiresAt <= Date.now() ||
-      preparedCompanyRestore.proc !== serverProc || preparedCompanyRestore.deviceId !== connection.deviceId) throw new Error("Preview this backup again and type REPLACE to confirm.");
-  // Consume the preview before yielding; duplicate IPC cannot commit it twice.
-  // On an uncertain response the existing local backup status is authoritative.
-  preparedCompanyRestore = null;
-  companyRestoreCommitting = true;
-  try {
-    const response = await localBackupRequest(serverProc, "/api/workspace-backup/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: input.id, confirmation: "REPLACE" }) });
-    if (!response.ok) throw new Error("This installation could not be replaced. Check local backup status before trying again.");
-    publishCompanyBackupState({ busy: false, pendingRestore: true });
-    return await response.json();
-  } finally { companyRestoreCommitting = false; }
-}));
-
-// ── Move to Cloud (electron/cloud-move.mjs, docs/cloud-pro.md) ─────────
-// This computer's workspace to the person's Cloud home, when they choose it
-// in Settings → OMB Cloud or on their empty Cloud's own page. Where it goes
-// and how main signs in there come only from the verified Cloud session:
-// these handlers take no arguments.
-let cloudMove = null;
-const CLOUD_MOVE_LOCAL_ROUTES = /^\/api\/(?:workspace-backup\/(?:status|export|download\/[a-f\d-]{36})|cloud-move\/estimate)$/;
-
-function ensureCloudMove() {
-  if (cloudMove) return cloudMove;
-  if (!app.isPackaged || desktopRemoteAccess) throw new Error("Move to Cloud needs the local desktop app on this computer.");
-  cloudMove = createCloudMove({
-    localRequest: (route, init) => {
-      if (!serverProc || !serverReady || !CLOUD_MOVE_LOCAL_ROUTES.test(route)) throw new Error("This installation changed. Start the move again.");
-      return fetch(`http://127.0.0.1:${SERVER_PORT}${route}`, { ...init, redirect: "error", credentials: "omit",
-        headers: { ...Object.fromEntries(new Headers(init.headers)), [DESKTOP_MUTATION_HEADER]: desktopMutationToken } });
-    },
-    pairHome: () => ensureCloudAccount().pairHome(),
-    tempRoot: path.join(app.getPath("temp"), "openmaus-cloud-move"),
-    availableBytes: async directory => { const disk = await fs.promises.statfs(directory); return disk.bavail * disk.bsize; },
-    onState: publishCloudMoveState,
-  });
-  return cloudMove;
-}
-
-/** The local renderer, or the person's own Cloud open in this window. */
-function publishCloudMoveState(state) {
-  const contents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
-  if (!contents || desktopRemoteAccess) return;
-  const frame = { sender: contents, senderFrame: contents.mainFrame };
-  const home = cloudAccount?.homeTarget()?.origin, active = activeEnvironment(environmentsState)?.origin;
-  if ((!active && contents.mainFrame.url.startsWith(`${rendererOrigin()}/`)) || cloudPageSenderAllowed(frame, { contents, homeOrigin: home, activeOrigin: active })) {
-    contents.send("cloud-move:state-changed", state);
-  }
-}
-
-/** What the Cloud holds, asked with this app's own session there (none yet: null). */
-async function peekCloudMove(origin) {
-  try {
-    const response = await appSession().fetch(`${origin}/api/cloud-move`, { credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5_000) });
-    if (!response.ok) { await response.body?.cancel().catch(() => {}); return null; }
-    const status = parseCloudMoveStatus(await response.json());
-    return status && { contents: status.contents, empty: status.empty, freeBytes: status.freeBytes, previous: status.previous, heldBytes: status.heldBytes };
-  } catch { return null; }
-}
-
-const cloudMoveChoicesFile = () => path.join(app.getPath("userData"), "cloud-move.json");
-function cloudMoveDismissed(origin) {
-  try { return JSON.parse(fs.readFileSync(cloudMoveChoicesFile(), "utf8"))?.dismissed?.includes(origin) === true; } catch { return false; }
-}
-function dismissCloudMove() {
-  const origin = cloudAccount?.homeTarget()?.origin;
-  if (!origin || cloudMoveDismissed(origin)) return;
-  let dismissed = [];
-  try { dismissed = JSON.parse(fs.readFileSync(cloudMoveChoicesFile(), "utf8"))?.dismissed ?? []; } catch {}
-  fs.writeFileSync(cloudMoveChoicesFile(), JSON.stringify({ dismissed: [...dismissed.filter(entry => typeof entry === "string"), origin].slice(-20) }), { mode: 0o600 });
-}
-
-async function cloudMoveOverview(onCloudPage) {
-  const move = ensureCloudMove(), target = ensureCloudAccount().homeTarget();
-  const [local, cloud] = await Promise.all([move.estimate().catch(() => null), target ? peekCloudMove(target.origin) : null]);
-  // The card on an empty Cloud, once: only when this computer has work to bring.
-  const hasWork = Boolean(local && (local.bots > 1 || local.rooms > 0 || local.chats > 0));
-  const suggest = Boolean(onCloudPage && target && cloud?.empty && hasWork && move.state().phase === "idle" && !cloudMoveDismissed(target.origin));
-  return { ...move.state(), local, cloud, suggest };
-}
-
-/** Local Settings, and (for the card) the verified Cloud page in the main window. */
-const cloudMoveSender = (channel, handler, { cloudPage = false } = {}) => (event) => {
-  const contents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
-  if (senderIsLocal(event) && workspaceSenderAllowed(event, contents, environmentsState, rendererOrigin())) return handler(false);
-  if (cloudPage && !desktopRemoteAccess && cloudPageSenderAllowed(event, { contents, homeOrigin: cloudAccount?.homeTarget()?.origin, activeOrigin: activeEnvironment(environmentsState)?.origin })) return handler(true);
-  throw new Error(`${channel} is only available in this app's window`);
-};
-// Finished: show the Cloud, with what was moved, in this window.
-const afterCloudMove = async result => {
-  if (result.phase === "done") await connectCloudHome().catch(error => slog(`cloud move: could not open the Cloud (${error?.message ?? error})`));
-  return result;
-};
-ipcMain.handle("cloud-move:state", cloudMoveSender("cloud-move:state", onCloudPage => cloudMoveOverview(onCloudPage), { cloudPage: true }));
-ipcMain.handle("cloud-move:start", cloudMoveSender("cloud-move:start", () => ensureCloudMove().move().then(afterCloudMove), { cloudPage: true }));
-ipcMain.handle("cloud-move:cancel", cloudMoveSender("cloud-move:cancel", () => ensureCloudMove().cancel(), { cloudPage: true }));
-ipcMain.handle("cloud-move:dismiss", cloudMoveSender("cloud-move:dismiss", onCloudPage => { dismissCloudMove(); return cloudMoveOverview(onCloudPage); }, { cloudPage: true }));
-ipcMain.handle("cloud-move:restore-previous", cloudMoveSender("cloud-move:restore-previous", () => ensureCloudMove().restorePrevious().then(afterCloudMove)));
-// The Cloud's setup checklist: "Let your Cloud use this Mac" shows the lending
-// switch, as the menu-bar item's Lending settings… does. Nothing is lent here.
-ipcMain.handle("cloud-lending:open", cloudMoveSender("cloud-lending:open", () => openLendingSettings(), { cloudPage: true }));
-// ── end Move to Cloud ──
-
 const savedWorkspace = id => {
   const env = environmentsState.environments.find(entry => entry.id === id);
   if (!env) throw new Error("This server is no longer connected");
@@ -3284,41 +2636,6 @@ ipcMain.handle("sharing:save", localWorkspaceOnly("sharing:save", async (_event,
   if (confirmation.response !== 0) return null;
   savedWorkspace(id);
   return sharingController().save(env, { folders, terminal: input?.terminal === true, computer: input?.computer === true }, info);
-}));
-
-// "Let my Cloud use this Mac" (Settings → OMB Cloud; docs/cloud-pro.md).
-// Everything is decided here from the verified Cloud sign-in: the renderer
-// names no server, account or origin. No confirmation dialog: the switch and
-// the scopes the person picks are the consent.
-async function lendingSnapshot() {
-  const env = cloudLendingEnvironment();
-  const connection = await cuaReady.catch(() => null);
-  return {
-    available: Boolean(env),
-    screenAvailable: Boolean(connection?.mcpCommand),
-    ...(env ? { state: sharingController().cloudState(env), activity: sharingController().activity(env.id, 30) } : {}),
-  };
-}
-const lendingEnv = () => {
-  const env = cloudLendingEnvironment();
-  if (!env) throw new Error("Connect to your Cloud first.");
-  return env;
-};
-ipcMain.handle("lending:state", localWorkspaceOnly("lending:state", () => lendingSnapshot()));
-ipcMain.handle("lending:folder", localWorkspaceOnly("lending:folder", async () => {
-  lendingEnv();
-  const picked = await dialog.showOpenDialog(mainWindow, { title: "Choose a folder your Cloud can use", properties: ["openDirectory"] });
-  if (picked.canceled || !picked.filePaths[0]) return null;
-  return (await validateSharedFolders([{ id: randomUUID(), path: picked.filePaths[0], write: false }]))[0];
-}));
-ipcMain.handle("lending:save", localWorkspaceOnly("lending:save", async (_event, input) => {
-  await sharingController().saveCloud(lendingEnv(), { folders: input?.folders, screen: input?.screen === true });
-  return lendingSnapshot();
-}));
-ipcMain.handle("lending:stop", localWorkspaceOnly("lending:stop", async () => {
-  sharingController();
-  stopLending();
-  return lendingSnapshot();
 }));
 
 // window.confirm() has no parent window, so window managers (notably tiling
@@ -4047,7 +3364,7 @@ app.whenReady().then(async () => {
   secureCredentials = secureCredentialState.read();
   if (app.isPackaged) await ensurePhoneSecretIdentity();
   desktopRemoteAccess = desktopCompanionAccess(secureCredentials);
-  const hostedAccount = desktopRemoteAccess ? null : ensureCompanionAccountService();
+  const hostedAccount = desktopRemoteAccess || !accountServiceConfigured() ? null : ensureCompanionAccountService();
   // Display capture remains user-initiated. The renderer first sends a
   // short-lived one-shot intent, then calls getDisplayMedia in the same click.
   // The handler binds that request to the same frame/origin, rejects audio,
@@ -4084,18 +3401,13 @@ app.whenReady().then(async () => {
     await startServerPackaged();
   }
   if (desktopShutdownStarted) return;
-  if (app.isPackaged && !desktopRemoteAccess) void ensureManagedDesktop().start().then(() => companyBackupSchedule.start()).catch(() => {});
-  // Fresh local use never makes a Cloud request; start only restores an existing grant.
-  if (app.isPackaged && !desktopRemoteAccess) cloudAccountStarted = ensureCloudAccount().start().catch(() => {});
   // The companion the user left on comes back without anyone finding the
   // toggle again — one attempt, after the harness port is settled, with the
   // exact options the IPC handler uses. A failure surfaces in companionState
   // (the panel shows the error) rather than retrying; and it never delays
   // the window.
   if (!desktopRemoteAccess && serverReady && companionEnabledAtRest()) {
-    // Wait until a saved organisation policy is known: it may turn remote access off.
-    void (managedDesktop?.whenRestored() ?? Promise.resolve())
-      .then(() => startDesktopCompanion({ waitForHosted: false, remember: false }))
+    void startDesktopCompanion({ waitForHosted: false, remember: false })
       .catch(error => slog(`companion auto-start skipped: ${error?.message ?? error}`));
   }
   setLocalOrigin(rendererOrigin());
@@ -4104,23 +3416,11 @@ app.whenReady().then(async () => {
   // serial) stay off. Client mode's loopback relay is the local UI.
   environmentsState = readEnvironments();
   // Maintainer grants never start while computer sharing is off: no poll
-  // loop, no registration, no grant replay from disk. Lending to the person's
-  // own Cloud is gated by their Cloud sign-in instead, so its saved grant
-  // resumes once that sign-in is verified (cloudChanged on each Cloud state).
+  // loop, no registration, no grant replay from disk.
   void refreshSharedComputersAllowed().then((allowed) => {
-    sharingController().start({ maintainer: allowed });
-    // A saved Cloud sign-in publishes its state as it restores; one that is
-    // not there publishes nothing, so decide once restoring has finished.
-    void cloudAccountStarted.then(() => computerSharing?.cloudChanged());
+    if (allowed) sharingController().start();
   });
-  let restoredOrganizationEntry = false;
-  await workspaceMenuAction(async () => { restoredOrganizationEntry = await organizationEntry.restore(); });
-  organizationEntryReady = true;
-  // A cold-start action owns its first navigation. Starting the default load
-  // first would let the action abort that unawaited navigation immediately.
-  const deliveredOrganizationEntry = await deliverOrganizationEntry();
-  const deliveredCloudEntry = await cloudEntry.ready();
-  if (!restoredOrganizationEntry && !deliveredOrganizationEntry && !deliveredCloudEntry && (!mainWindow || mainWindow.isDestroyed())) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
     // The launch picker already chose and unlocked this profile.
     createWindow({ unlocked: true });
   }
@@ -4188,14 +3488,7 @@ process.once("SIGTERM", requestSignalQuit);
 app.on("before-quit", (e) => {
   desktopShutdownStarted = true;
   startupScreen?.dispose();
-  companyBackupSchedule?.close();
-  orgLibrary?.close();
-  managedDesktop?.close();
-  cloudAccount?.close();
-  void cloudMove?.close();
-  companyBackupController?.abort();
   computerSharing?.close();
-  lendingTray?.destroy();
   if (cuaCleanedUp) return;
   e.preventDefault();
   // Cancel a scheduled recovery before yielding, and stop the owned child

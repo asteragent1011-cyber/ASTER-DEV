@@ -75,8 +75,8 @@ function requireUpdaterTarget(resources, label) {
   const updateFile = path.join(resources, "app-update.yml");
   requireFile(updateFile);
   const update = readFileSync(updateFile, "utf8");
-  if (!/^owner: asteragent1011-cyber$/m.test(update) || !/^repo: ASTER$/m.test(update)) {
-    fail(`${label} app-update.yml does not point at asteragent1011-cyber/ASTER`);
+  if (!/^owner: asteragent1011-cyber$/m.test(update) || !/^repo: ASTER-Main$/m.test(update)) {
+    fail(`${label} app-update.yml does not point at asteragent1011-cyber/ASTER-Main`);
   }
 }
 

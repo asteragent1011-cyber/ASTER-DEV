@@ -78,14 +78,16 @@ is present. Three ways to make the server reachable from elsewhere:
   own certificate and the link uses this machine's MagicDNS name, so only
   devices on your tailnet can reach it. Needs Tailscale signed in and HTTPS
   certificates enabled for the tailnet (admin console → DNS).
-- **A public address, no domain, no proxy, no open port:**
+- **A public address from your own account service, no proxy, no open port.**
+  ASTER ships no default service: deploy `cloudflare/control-plane` and set
+  `OMB_CONTROL_PLANE_URL` to its address first.
 
   ```sh
   pnpm aster login          # once: an emailed code signs this machine in
   pnpm aster serve --tunnel
   ```
 
-  `login` reserves an address like `https://c-….openmausbot.com` for this
+  `login` reserves an address like `https://c-….<your domain>` for this
   machine; `serve --tunnel` connects it through a Cloudflare tunnel (the same
   one the desktop app uses for its companion) and prints the pairing link at
   that address. The first run downloads `cloudflared` (pinned version and
@@ -206,7 +208,7 @@ Requirements: Docker with Compose, a DNS name pointing at the machine, and
 ports 80/443 open.
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER && cd ASTER/deploy
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV && cd ASTER-DEV/deploy
 cp .env.example .env            # set DOMAIN
 docker compose pull omb && docker compose up -d
 ```
@@ -254,7 +256,7 @@ Requirements: Node 24+, pnpm, and at least one agent CLI installed and
 signed in on the server.
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER && cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV && cd ASTER-DEV
 pnpm install
 
 # choose where data lives and start the server
@@ -361,15 +363,12 @@ pnpm aster fleet delete acme --yes # add --keep-data to keep the home folder
 Give `init` `--operator USER` (the Unix user your own workspace runs as; the
 user behind `sudo` by default) and it also installs the **fleet agent**: a
 root service on a Unix socket only that user may open. Your workspace then
-shows **Settings → Installations** (with the enterprise `admin` feature): create
-an installation, add or remove who may sign in, suspend, resume, delete, upgrade
-all, and see each one's spend this month. Every action goes through the
+reports that an agent is present, but ASTER has no screen for it: use the
+commands above. Every action goes through the
 agent's audit log at `/var/log/openmausbot/fleet.jsonl`.
 
 `https://acme.example.com` is up when `create` returns; the first admin signs
-in with an emailed code. `OMB_LICENSE_KEY` in the environment (or
-`--license-key`) is carried into every workspace so a partner's white-label
-key covers them all. Not root? Every command prints the exact steps to run as
+in with an emailed code. Not root? Every command prints the exact steps to run as
 root instead, and `--dry-run` always prints.
 
 ## Signing the engines in without a terminal
@@ -575,8 +574,9 @@ in `config.json` under `signIn.admins` and `signIn.members` and can be changed
 through the settings API without a restart; the environment variables win
 when set, which is how a container or a service unit is bootstrapped.
 
-The code itself comes from `accounts.openmausbot.com`, the ASTER
-account service, so your server needs no email credentials. Your server asks
+The code itself comes from the account service named by
+`OMB_CONTROL_PLANE_URL` (your deployment of `cloudflare/control-plane`).
+Without one, email sign-in stays off and people use pairing codes. Your server asks
 it to send the code, checks the answer, and then issues its own session
 cookie: the browser only ever talks to your server, and who is welcome is
 decided only by your allow-list. Wrong codes count against the same lockout
@@ -844,7 +844,9 @@ curl -H "Authorization: Bearer $TOKEN" -o activity.csv \
 starts 30 days ago. Nothing here is sent to your organization's cloud Admin,
 which keeps its own activity log.
 
-## Spend limits and sell prices (enterprise)
+## Spend limits and sell prices
+
+ASTER ships with these features off, and no setting turns them on.
 
 With the `budgets` entitlement, **Settings → Usage → Monthly spend limit**
 caps the workspace: once the month's cost reaches it, no bot starts a turn,

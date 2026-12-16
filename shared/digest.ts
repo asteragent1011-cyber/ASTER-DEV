@@ -29,6 +29,9 @@ export interface TurnDigest {
   /** Tools beyond the busiest MAX_TOOLS, dropped from `tools`. */
   toolsDropped?: number;
   files?: DigestFiles;
+  /** The checkpoint taken before this turn, and the folder it is of: what
+   * `files` was measured from. Absent when no project folder was checkpointed. */
+  checkpoint?: { root: string; hash: string };
   memory: Array<{ path: string; kind: "created" | "updated" | "deleted" }>;
   memoryDropped?: number;
   /** First sentence of the terminal assistant text, at most REPLY_CHARS. */

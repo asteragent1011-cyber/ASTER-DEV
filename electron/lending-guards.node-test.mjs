@@ -362,3 +362,24 @@ test("direct executor: .git components are refused for writes in any case", asyn
   await run({ action: "write_file", path: "git.txt", content: "fine" });
   assert.equal(await readFile(path.join(dir, ".gitignore"), "utf8"), "node_modules\n");
 });
+
+test("a Cloud grant saved by an older build is never authority again", async t => {
+  const dir = await scratch(t);
+  const file = path.join(dir, "profile", "computer-sharing.json");
+  const env = { id: "old-cloud", name: "Old Cloud", origin: "https://cloud.fixture.test" };
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify({ version: 1, records: { [env.id]: {
+    id: randomUUID(), secret: "a".repeat(64), enabled: true, folders: [], terminal: false, computer: true,
+    sessionId: randomUUID(), environmentId: randomUUID(), cloud: { accountId: "fixture", origin: env.origin },
+  } } }));
+  const requests = [];
+  const sharing = createComputerSharing({
+    file, fetch: async url => { requests.push(url); throw new Error("offline"); }, environments: () => [env],
+    enabled: async () => true, cuaConnection: async () => null, home: path.join(dir, "no-home"),
+  });
+  t.after(() => sharing.close());
+  sharing.start();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(requests, []);
+  assert.equal(sharing.state(env.id).enabled, false);
+});

@@ -18,8 +18,10 @@ import {
   sourceSteps,
   sourceUpdate,
   swapApplication,
+  UPDATE_REPO,
 } from "./update-fallback.mjs";
 import { createManualUpdater } from "./manual-updater.mjs";
+import { parse } from "yaml";
 
 const dirs = [];
 function temp() { const dir = mkdtempSync(join(tmpdir(), "aster-update-test-")); dirs.push(dir); return dir; }
@@ -55,7 +57,7 @@ describe("versions and releases", () => {
       assets: [{ name: "ASTER-0.1.93-arm64.dmg", browser_download_url: "https://example/dmg", size: 10 }],
     }));
     expect(await latestRelease({ fetchImpl })).toEqual({ version: "0.1.93", assets: [{ name: "ASTER-0.1.93-arm64.dmg", url: "https://example/dmg", size: 10 }] });
-    expect(fetchImpl.mock.calls[0][0]).toBe("https://api.github.com/repos/asteragent1011-cyber/ASTER/releases/latest");
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://api.github.com/repos/asteragent1011-cyber/ASTER-Main/releases/latest");
     expect(await latestRelease({ fetchImpl: async () => json(404, {}) })).toBeNull();
     await expect(latestRelease({ fetchImpl: async () => json(500, {}) })).rejects.toThrow("500");
   });
@@ -66,6 +68,19 @@ describe("versions and releases", () => {
     expect(newerDmg(release, "0.1.93", "arm64")).toBeNull();
     expect(newerDmg(release, "0.1.92", "x64")).toBeNull();
     expect(newerDmg(null, "0.1.92", "arm64")).toBeNull();
+  });
+});
+
+describe("update feed", () => {
+  const root = new URL("../", import.meta.url);
+
+  it("is the same public repo for electron-updater and the dmg fallback", () => {
+    const { publish } = parse(readFileSync(new URL("electron-builder.yml", root), "utf8"));
+    expect(publish).toEqual([{ provider: "github", ...UPDATE_REPO, releaseType: "release" }]);
+  });
+
+  it("is not shadowed: a package.json build key makes electron-builder ignore the yml", () => {
+    expect(JSON.parse(readFileSync(new URL("package.json", root), "utf8"))).not.toHaveProperty("build");
   });
 });
 
@@ -101,15 +116,21 @@ describe("source builds", () => {
     expect(sourceCandidates({ ASTER_SOURCE_DIR: "/src/aster" }, "/Users/me")).toEqual([
       "/src/aster",
       join("/Users/me", "Projects", "ASTER"),
+      join("/Users/me", "Projects", "ASTER-DEV"),
       join("/Users/me", "Developer", "ASTER"),
+      join("/Users/me", "Developer", "ASTER-DEV"),
       join("/Users/me", "Code", "ASTER"),
+      join("/Users/me", "Code", "ASTER-DEV"),
       join("/Users/me", "ASTER"),
+      join("/Users/me", "ASTER-DEV"),
     ]);
   });
 
   it("recognises the repo over https and ssh, nothing else", () => {
     expect(isAsterRemote("https://github.com/asteragent1011-cyber/ASTER.git\n")).toBe(true);
     expect(isAsterRemote("git@github.com:asteragent1011-cyber/ASTER.git")).toBe(true);
+    expect(isAsterRemote("https://github.com/asteragent1011-cyber/ASTER-DEV.git")).toBe(true);
+    expect(isAsterRemote("https://github.com/asteragent1011-cyber/ASTER-Main.git")).toBe(false);
     expect(isAsterRemote("https://github.com/milind-soni/OpenMausBot.git")).toBe(false);
     expect(isAsterRemote("https://github.com/someone/ASTER-fork.git")).toBe(false);
   });

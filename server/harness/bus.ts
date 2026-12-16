@@ -43,7 +43,9 @@ export class EventBus {
 
   publish(event: RuntimeEvent) {
     const pendingWarning = this.pendingLogWarnings.get(event.threadId);
-    const persistedEvents = pendingWarning ? [pendingWarning, redactSecrets(event)] : [redactSecrets(event)];
+    // whole files do not belong in the log; the request's summary is there
+    const logged = redactSecrets(event.type === "request.opened" ? { ...event, fileEdits: undefined } : event);
+    const persistedEvents = pendingWarning ? [pendingWarning, logged] : [logged];
     try {
       // the canonical log is a file people paste into bug reports; scrub
       // credential-shaped content (tool titles, request summaries, reply

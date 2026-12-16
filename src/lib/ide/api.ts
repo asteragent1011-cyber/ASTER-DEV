@@ -2,6 +2,8 @@
 // desktop window's session adds its owner capability below JavaScript, so
 // these are plain same-origin fetches.
 import { api } from "@/state/store";
+import type { CheckpointFile, CheckpointFileChange, TimelineEntry } from "../../../shared/ide/checkpoints";
+import type { ProposedFileEdit } from "../../../shared/ide/file-edits";
 
 export interface IdeAssistant {
   kind: "bot" | "room";
@@ -16,6 +18,8 @@ export interface IdeWorkspace {
   createdAt: number;
   lastOpenedAt: number;
   assistant?: IdeAssistant;
+  /** The last bot task and the last room used here. */
+  recent?: { bot?: IdeAssistant; room?: IdeAssistant };
   openTabs?: string[];
 }
 
@@ -69,8 +73,12 @@ export const ideApi = {
   open: (root: string) => api<{ workspace: IdeWorkspace }>("/api/ide/workspaces", { method: "POST", body: JSON.stringify({ root }) }).then((body) => body.workspace),
   forget: (id: string) => api(`${base(id)}`, { method: "DELETE" }),
   saveTabs: (id: string, openTabs: string[]) => api(`${base(id)}`, { method: "PATCH", body: JSON.stringify({ openTabs }) }),
-  bind: (id: string, kind: "bot" | "room", targetId: string) =>
-    api<{ workspace: IdeWorkspace }>(`${base(id)}/bind`, { method: "POST", body: JSON.stringify({ kind, id: targetId }) }).then((body) => body.workspace),
+  /** With a `threadId`, continues that task if it still works here. */
+  bind: (id: string, assistant: Omit<IdeAssistant, "threadId"> & { threadId?: string }) =>
+    api<{ workspace: IdeWorkspace }>(`${base(id)}/bind`, { method: "POST", body: JSON.stringify(assistant) }).then((body) => body.workspace),
+  /** Three new bots and a room of them that works in `root`; the room's id. */
+  createDevTeam: (root: string) =>
+    api<{ room: { id: string } }>("/api/room-presets/dev-team", { method: "POST", body: JSON.stringify({ cwd: root }) }).then((body) => body.room.id),
   unbind: (id: string) => api<{ workspace: IdeWorkspace }>(`${base(id)}/unbind`, { method: "POST" }).then((body) => body.workspace),
   tree: (id: string, path: string) => api<{ entries: TreeEntry[]; truncated: boolean }>(`${base(id)}/tree${q(path)}`),
   read: (id: string, path: string) => api<FileRead>(`${base(id)}/file${q(path)}`),
@@ -85,6 +93,16 @@ export const ideApi = {
     api<{ matches: SearchMatch[]; truncated: boolean; engine: string }>(`${base(id)}/search`, { method: "POST", body: JSON.stringify(query), signal }),
   gitStatus: (id: string) => api<GitStatus>(`${base(id)}/git/status`),
   gitHead: (id: string, path: string) => api<{ content: string | null }>(`${base(id)}/git/head${q(path)}`).then((body) => body.content),
+  checkpoints: (id: string) => api<{ checkpoints: TimelineEntry[] }>(`/api/ide/checkpoints?ws=${encodeURIComponent(id)}`).then((body) => body.checkpoints),
+  /** What differs between a checkpoint and the folder as it is now. */
+  checkpointDiff: (id: string, hash: string) => api<{ files: CheckpointFileChange[]; truncated?: number }>(`/api/ide/checkpoints/${hash}/diff?ws=${encodeURIComponent(id)}`),
+  checkpointFile: (id: string, hash: string, path: string) =>
+    api<CheckpointFile>(`/api/ide/checkpoints/${hash}/file?ws=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`),
+  restoreCheckpoint: (botId: string, root: string, hash: string) =>
+    api(`/api/bots/${encodeURIComponent(botId)}/checkpoints/restore`, { method: "POST", body: JSON.stringify({ cwd: root, hash }) }),
+  /** What an open approval would do to this folder's files. */
+  proposedEdits: (id: string, threadId: string, requestId: string) =>
+    api<{ files: ProposedFileEdit[]; outside: number }>(`${base(id)}/proposed-edits?thread=${encodeURIComponent(threadId)}&request=${encodeURIComponent(requestId)}`),
   eventsUrl: (id: string) => `${base(id)}/events`,
 };
 

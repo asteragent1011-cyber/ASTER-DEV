@@ -1305,7 +1305,7 @@ describe("harness HTTP API", () => {
   it("keeps the fleet screen behind the admin entitlement on the open-source edition", async () => {
     const fleet = await api("GET", "/api/fleet");
     expect(fleet.status).toBe(403);
-    expect(fleet.body.error).toContain("enterprise");
+    expect(fleet.body.error).toContain("not available in ASTER");
     expect((await api("POST", "/api/fleet/workspaces", { slug: "acme", admins: ["a@b.test"] })).status).toBe(403);
     expect((await api("DELETE", "/api/fleet/workspaces/acme")).status).toBe(403);
   });

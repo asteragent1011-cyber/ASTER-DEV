@@ -823,7 +823,7 @@
   "settings.profiles.removed": "此設定檔已移除。請選擇其他瀏覽器設定檔。",
   "settings.profiles.deleteUsers": "這些機器人將改用自己的瀏覽器：{names}。",
   "settings.connections.title": "連線",
-  "settings.connections.subtitle": "已連接的應用程式在安裝版應用程式中會自動運作。其他選用的服務金鑰則保留在這台電腦上。",
+  "settings.connections.subtitle": "加入您自己的 Composio 金鑰，即可連接 Gmail、GitHub、Slack 等應用程式。服務金鑰會保留在這台電腦上。",
   "settings.connections.ready": "「已連接應用程式」服務已就緒",
   "settings.connections.selfHost": "自行架設已連接的應用程式",
   "settings.engines.title": "引擎與帳戶",

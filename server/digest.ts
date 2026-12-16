@@ -50,6 +50,7 @@ export interface DigestInput {
   activities: readonly Message[];
   memory: readonly MemoryJournalEntry[];
   files?: DigestFiles;
+  checkpoint?: TurnDigest["checkpoint"];
   reply: string;
   usage?: TurnDigest["usage"];
   hookCoverage: HookCoverage;
@@ -85,6 +86,7 @@ export function buildTurnDigest(input: DigestInput): TurnDigest {
     toolCalls: ranked.reduce((sum, tool) => sum + tool.count, 0),
     ...(toolsDropped > 0 ? { toolsDropped } : {}),
     ...(input.files ? { files: boundFiles(input.files) } : {}),
+    ...(input.checkpoint ? { checkpoint: input.checkpoint } : {}),
     memory,
     ...(input.memory.length > memory.length ? { memoryDropped: input.memory.length - memory.length } : {}),
     reply: firstSentence(input.reply),

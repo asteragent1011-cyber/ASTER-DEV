@@ -7,14 +7,19 @@ import { AlertTriangle, ChevronRight, Circle, FileWarning, GitCompare, Loader2, 
 
 import { cn } from "@/lib/cn";
 import { shortcutLabel } from "@/lib/ide/workbench";
+import { DiffEditorTab } from "./DiffEditorTab";
 import { ImagePreview } from "./ImagePreview";
 
 export interface TabInfo {
   key: string;
   path: string;
   kind: "file" | "diff";
-  /** shown after the file name on a diff tab */
-  label?: string;
+  /** diff tabs: the words after the file name, and over each side */
+  diff?: { title: string; left: string; right: string; editable?: boolean };
+  /** the file's text once loaded, shared by every tab that shows it */
+  model?: Monaco.editor.ITextModel;
+  /** diff tabs: the left side */
+  original?: Monaco.editor.ITextModel;
   status: "loading" | "ready" | "image" | "binary" | "tooLarge" | "error";
   error?: string;
   /** set when status is "image" */
@@ -114,39 +119,16 @@ function MonacoHost({ monaco, model, theme, callbacks, reveal }: { monaco: typeo
   return <div ref={host} className="absolute inset-0" data-testid="ide-editor" />;
 }
 
-function DiffHost({ monaco, original, modified, theme }: { monaco: typeof Monaco; original: Monaco.editor.ITextModel; modified: Monaco.editor.ITextModel; theme: string }) {
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!host.current) return;
-    const diff = monaco.editor.createDiffEditor(host.current, {
-      theme,
-      automaticLayout: true,
-      readOnly: true,
-      originalEditable: false,
-      renderSideBySide: true,
-      fontSize: 13,
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    });
-    diff.setModel({ original, modified });
-    return () => {
-      diff.setModel(null);
-      diff.dispose();
-    };
-  }, [monaco, original, modified, theme]);
-  return <div ref={host} className="absolute inset-0" data-testid="ide-diff" />;
-}
-
 export const EditorArea = memo(function EditorArea({
   monaco,
   theme,
   tabs,
   activeKey,
-  model,
-  diff,
   callbacks,
   reveal,
   askLabel,
   hasSelection,
+  displayPath,
   onActivate,
   onClose,
   onAsk,
@@ -158,12 +140,12 @@ export const EditorArea = memo(function EditorArea({
   theme: string;
   tabs: readonly TabInfo[];
   activeKey: string | null;
-  model: Monaco.editor.ITextModel | null;
-  diff: { original: Monaco.editor.ITextModel; modified: Monaco.editor.ITextModel } | null;
   callbacks: EditorCallbacks;
   reveal: RevealRequest | null;
   askLabel: string | null;
   hasSelection: boolean;
+  /** A path as people read it: a bot's memory carries the bot's name. */
+  displayPath: (path: string) => string;
   onActivate: (key: string) => void;
   onClose: (key: string) => void;
   onAsk: () => void;
@@ -193,13 +175,13 @@ export const EditorArea = memo(function EditorArea({
               "group flex max-w-[220px] shrink-0 cursor-pointer items-center gap-1.5 border-r border-hairline/40 px-3 text-[12.5px]",
               tab.key === activeKey ? "bg-card text-ink" : "text-ink-secondary hover:bg-raised/40",
             )}
-            title={tab.path}
+            title={displayPath(tab.path)}
           >
             {tab.kind === "diff" && <GitCompare size={12} className="shrink-0 text-sky-400" />}
-            <span className={cn("truncate", tab.disk && "text-amber-400")}>{tab.path.slice(tab.path.lastIndexOf("/") + 1)}{tab.kind === "diff" ? ` (${tab.label ?? "diff"})` : ""}</span>
+            <span className={cn("truncate", tab.disk && "text-amber-400")}>{tab.path.slice(tab.path.lastIndexOf("/") + 1)}{tab.diff ? ` (${tab.diff.title})` : ""}</span>
             <button
               type="button"
-              aria-label={`Close ${tab.path}`}
+              aria-label={`Close ${displayPath(tab.path)}`}
               onClick={(event) => { event.stopPropagation(); onClose(tab.key); }}
               className="relative flex size-4 shrink-0 items-center justify-center rounded hover:bg-raised"
             >
@@ -215,7 +197,7 @@ export const EditorArea = memo(function EditorArea({
       </div>
       {active && (
         <nav aria-label="Breadcrumbs" className="flex h-6 shrink-0 items-center gap-0.5 overflow-hidden bg-card px-3 text-[11.5px] text-ink-tertiary">
-          {active.path.split("/").map((part, index, parts) => (
+          {displayPath(active.path).split("/").map((part, index, parts) => (
             <span key={index} className="flex items-center gap-0.5">
               {index > 0 && <ChevronRight size={11} />}
               <span className={index === parts.length - 1 ? "text-ink-secondary" : undefined}>{part}</span>
@@ -249,10 +231,10 @@ export const EditorArea = memo(function EditorArea({
               : active.status === "tooLarge" ? "This file is larger than 5 MB and is not opened in the editor."
               : active.error ?? "This file could not be opened."}
           </div>
-        ) : active.kind === "diff" && diff ? (
-          <DiffHost monaco={monaco} original={diff.original} modified={diff.modified} theme={theme} />
-        ) : model ? (
-          <MonacoHost monaco={monaco} model={model} theme={theme} callbacks={callbacks} reveal={reveal?.path === active.path ? reveal : null} />
+        ) : active.diff && active.original && active.model ? (
+          <DiffEditorTab monaco={monaco} original={active.original} modified={active.model} theme={theme} {...active.diff} onSave={callbacks.onSave} />
+        ) : active.model ? (
+          <MonacoHost monaco={monaco} model={active.model} theme={theme} callbacks={callbacks} reveal={reveal?.path === active.path ? reveal : null} />
         ) : null}
         {askLabel && hasSelection && active?.kind === "file" && (
           <button

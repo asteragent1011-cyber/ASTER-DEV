@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   ApiError,
-  CLOUD_LINK_SETTINGS,
   configStatusFromFrame,
   createStreamDeltaBuffer,
   currentTaskBot,
@@ -352,21 +351,6 @@ describe("keyboard shortcuts dialog state", () => {
     const closed = reducer(opened, { type: "toggleShortcuts" });
     expect(closed.shortcutsOpen).toBe(false);
     expect(closed.botSettingsSection).toBe("soul");
-  });
-});
-
-describe("Settings opened by the Cloud link", () => {
-  it("marks only the link's own opening, counts each link, and clears on any other Settings navigation", () => {
-    expect(initialState.appSettingsCloudLink).toBe(0);
-    const link = CLOUD_LINK_SETTINGS;
-    const opened = reducer(initialState, link);
-    expect(opened).toMatchObject({ appSettingsOpen: true, appSettingsSection: "cloudAccount", appSettingsCloudLink: 1 });
-    expect(reducer(opened, link).appSettingsCloudLink).toBe(2);
-    expect(reducer(opened, { type: "toggleAppSettings", open: true, section: "cloudAccount" }).appSettingsCloudLink).toBe(0);
-    expect(reducer(opened, { type: "toggleAppSettings", open: true, section: "general" }).appSettingsCloudLink).toBe(0);
-    expect(reducer(opened, { type: "toggleAppSettings", open: false })).toMatchObject({ appSettingsOpen: false, appSettingsCloudLink: 0 });
-    expect(reducer(opened, { type: "toggleAppSettings" }).appSettingsCloudLink).toBe(0);
-    expect(reducer(initialState, { ...link, open: false }).appSettingsCloudLink).toBe(0);
   });
 });
 
@@ -2171,7 +2155,7 @@ describe("live config frames", () => {
   it("preserves edition, budgets and billing through configStatusFromFrame", () => {
     const frame: ConfigStatusFrame = {
       ...baseFrame,
-      edition: { edition: "enterprise", features: ["budgets", "billing"] },
+      edition: { edition: "oss", features: ["budgets", "billing"] },
       budgets: { monthlyUsd: 10, warnAtPercent: 80 },
       billing: { currency: "USD", prices: { default: { inputPerMillion: 1, outputPerMillion: 2 } } },
     };
@@ -2212,13 +2196,13 @@ describe("live config frames", () => {
   it("keeps edition, budgets and billing in state.config after a config SSE frame lands", () => {
     const frame: ConfigStatusFrame = {
       ...baseFrame,
-      edition: { edition: "enterprise", features: ["budgets", "billing"] },
+      edition: { edition: "oss", features: ["budgets", "billing"] },
       budgets: { monthlyUsd: 10, warnAtPercent: 80 },
       billing: { currency: "USD" },
     };
     const state = reducer(initialState, { type: "configStatus", config: configStatusFromFrame(frame) });
     expect(state.config).toMatchObject({
-      edition: { edition: "enterprise", features: ["budgets", "billing"] },
+      edition: { edition: "oss", features: ["budgets", "billing"] },
       budgets: { monthlyUsd: 10, warnAtPercent: 80 },
       billing: { currency: "USD" },
     });

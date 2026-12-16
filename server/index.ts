@@ -198,8 +198,7 @@ import type { RequestAuth } from "./request-auth.ts";
 import { checkProviderKey, PROVIDER_KEY_KINDS, type ProviderKeyKind } from "./provider-key-check.ts";
 import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts";
 import { fleetAvailable, fleetRequest, fleetSocketPath } from "./fleet-client.ts";
-import { entitled } from "./enterprise.ts";
-import { HOSTED_CONTRACT_HEADER, HOSTED_CONTRACT_METADATA, HOSTED_CONTRACT_VERSION } from "./hosted-contract.ts";
+import { entitled } from "./edition.ts";
 import { describeSpawnFailure, execCli } from "./procs.ts";
 import { blockedTarget, buildNotification, buildSpendNotification, type Notification } from "./notify.ts";
 import {
@@ -295,13 +294,12 @@ import { EventBus } from "./harness/bus.ts";
 import { ProviderRegistry } from "./harness/registry.ts";
 import { ManagedDesktopProviders } from "./managed-desktop.ts";
 import { computerKindForResource, ManagedDesktopPolicy, type ComputerKind } from "./managed-policy.ts";
-import { hostedModelPolicy, HOSTED_MODEL_POLICY_HEADER, HOSTED_PROVIDER_SETTINGS_ERROR } from "./hosted-models.ts";
+import { hostedModelPolicy, HOSTED_PROVIDER_SETTINGS_ERROR } from "./hosted-models.ts";
 import {
-  boatNotConfiguredMessage, CLOUD_HOME_RESTART_EXIT_CODE, CLOUD_HOME_SECRET_KEYS, CLOUD_IGNORED_KEYS, CLOUD_PAIRING_PATH, cloudHomeConfiguration, cloudHomeOffersPlace, cloudHomePlaceRefusal,
+  boatNotConfiguredMessage, CLOUD_HOME_SECRET_KEYS, CLOUD_IGNORED_KEYS, CLOUD_PAIRING_PATH, cloudHomeConfiguration, cloudHomeOffersPlace, cloudHomePlaceRefusal,
   createCloudPairing, firstCloudTurnPatch, readSignedBody,
 } from "./cloud-home.ts";
 import { CLOUD_PERSONAL_REFUSAL, settleCloudOwnership, type CloudOwnership } from "./cloud-owner.ts";
-import { createCloudMoveRoutes } from "./cloud-move-http.ts";
 import { holdIncludedServices } from "./included-services.ts";
 import type { ProviderInstance } from "./contracts.ts";
 import { selectDefaultModelSelection, withNewBotEffort } from "./default-model-selection.ts";
@@ -465,7 +463,7 @@ import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "./bot-directory.ts";
 import { scoutProject, suggestTeam } from "./project-scout.ts";
-import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "./team-library.ts";
+import { fetchGithubTeam } from "./team-library.ts";
 import { BOT_PACKAGE_MAX_SKILLS, isBotPackage, packageSummary, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "./bot-package.ts";
 import { createTeamManifest, parseTeamManifest } from "./team-manifest.ts";
 import { readThreadEvents } from "./thread-events.ts";
@@ -504,7 +502,7 @@ import {
 } from "./turn-dispatch-guard.ts";
 import { createGracefulShutdown } from "./graceful-shutdown.ts";
 import { acquireDataDirLeaseForProcess } from "./data-dir-lease.ts";
-import { createWorkspaceAccess, describeEdition, editionStatus, hostedWorkspaceConfiguration, hostedWorkspaceConfigured, editionForMembers, LICENSE_WARN_DAYS, licenseWarning, sharedWorkspaceFullAccessConfigured, loadEnterpriseLayer, workspaceMembership, type EditionStatus, type WorkspaceAccess } from "./enterprise.ts";
+import { describeEdition, editionForMembers, editionStatus, hostedWorkspaceConfiguration, hostedWorkspaceConfigured, workspaceMembership } from "./edition.ts";
 import { environmentDescriptor, loadEnvironmentId, serverVersion } from "./environment.ts";
 import { WorkspaceBackupMaintenance } from "./workspace-backup-maintenance.ts";
 import { createWorkspaceBackupRoutes, isWorkspaceBackupSessionControl } from "./workspace-backup-http.ts";
@@ -589,6 +587,8 @@ import { createBotMemoryRoutes } from "./routes/bot-memory.ts";
 import { createIdeRoutes } from "./routes/ide.ts";
 import { IdeWorkspaces } from "./ide/workspaces.ts";
 import { WorkspaceWatchers } from "./ide/watch.ts";
+import { ProposedEdits } from "./ide/file-edits.ts";
+import { splitEditorContext } from "../shared/ide/editor-context.ts";
 import { textWithEditorContext } from "./ide/context.ts";
 import { createDeciderRoutes } from "./routes/decider.ts";
 import { createRetellRoutes, describeRetell } from "./routes/retell.ts";
@@ -730,10 +730,7 @@ const threadStarters = new ThreadStarters(join(DATA_DIR, "thread-starters.json")
 const commandAllowlist = new CommandAllowlistStore(join(DATA_DIR, "command-allowlist.json"));
 const SESSION_COOKIE = sessionCookieName(PORT, ENVIRONMENT_ID);
 const HOSTED_WORKSPACE = hostedWorkspaceConfigured();
-let workspaceAccess: WorkspaceAccess | null = null;
 const DESKTOP_MANAGED = process.env.OMB_DESKTOP_PARENT === "1";
-const SHARED_WORKSPACE_FULL_ACCESS = sharedWorkspaceFullAccessConfigured();
-const sharedWorkspaceFullAccessEnabled = () => SHARED_WORKSPACE_FULL_ACCESS && Boolean(workspaceAccess) && entitled("admin");
 // Who a loopback request without a session is (server/request-auth.ts
 // LoopbackTrust): the owner on a desktop or a one-person server; a service on
 // a shared workspace, where every bot's shell is a loopback caller too.
@@ -1610,7 +1607,7 @@ function adminAuditPlan(method: string, path: string): AuditPlan | null {
   if (path.startsWith("/api/internal/") || path.startsWith("/api/testing/")) return null;
   const plan: AuditPlan = {
     config: requiredScope(method, path, { sharedComputers: lendingEnabled() }) === "admin",
-    createsBots: method === "POST" && (path === "/api/bots" || path === "/api/teams/import" || path === "/api/org-library/add"),
+    createsBots: method === "POST" && (path === "/api/bots" || path === "/api/teams/import" || path === "/api/org-library/add" || path.startsWith("/api/room-presets/")),
     createsWebhook: method === "POST" && path === "/api/webhooks",
     pairing: method === "POST" && path === "/api/auth/pairing",
   };
@@ -2458,6 +2455,20 @@ function claimTurnResource(owner: TurnOwner, resource: string): boolean {
   if (!turnResources.claim(resource, owner, idle ? { idle } : {})) return false;
   turnResourceOwners.set(owner.threadId, owner);
   return true;
+}
+
+/** Whether a room member is working in this folder. Room turns share the
+ * room's desk without claiming it, so the claims above cannot tell. */
+function roomWorkingIn(folder: string): boolean {
+  return store.groups.some((group) => {
+    const cwd = group.pinnedCwd ?? group.cwd;
+    if (!group.busyBotId || !cwd) return false;
+    try {
+      return workspaceResource(cwd) === folder;
+    } catch {
+      return false; // the room's folder is gone
+    }
+  });
 }
 
 /** Start the waiting bot's cloud seat (#1655). True once handled — started
@@ -4783,6 +4794,12 @@ function finishGroupTurnOperation(groupId: string, operation: GroupTurnOperation
   drainQueuedChannelSends();
 }
 
+/** A goal as its card names it. Members also read the editor's context sent
+ * with it from the ASTER IDE; people see their own words. */
+function goalTitle(goal: string): string {
+  return redactSecretsInText(splitEditorContext(goal).visible);
+}
+
 function finishGroupGoalRun(
   groupId: string,
   operation: GroupTurnOperation,
@@ -4796,7 +4813,7 @@ function finishGroupGoalRun(
   const safeDetail = redactSecretsInText(detail.trim()).slice(0, 500);
   const card: GroupGoalRunCardData = {
     runId: run.runId,
-    goal: redactSecretsInText(run.goal),
+    goal: goalTitle(run.goal),
     status,
     coordinatorBotId: run.coordinatorBotId,
     coordinatorName: redactSecretsInText(run.coordinatorName),
@@ -4869,10 +4886,10 @@ function updateGroupGoalRunProgress(operation: GroupTurnOperation, detail: strin
   const current = store.messagesFor(operation.threadId).find((message) => message.id === run.cardMessageId);
   if (current?.goalRun?.status === "working" && current.goalRun.detail === safeDetail) return;
   store.patchMessage(operation.threadId, run.cardMessageId, {
-    text: `Goal in progress: ${safeDetail || redactSecretsInText(run.goal)}`,
+    text: `Goal in progress: ${safeDetail || goalTitle(run.goal)}`,
     goalRun: {
       runId: run.runId,
-      goal: redactSecretsInText(run.goal),
+      goal: goalTitle(run.goal),
       status: "working",
       coordinatorBotId: run.coordinatorBotId,
       coordinatorName: redactSecretsInText(run.coordinatorName),
@@ -5457,6 +5474,7 @@ const askMessageByRequest = new Map<string, string>(); // threadId:requestId -> 
 // Only native, live permission metadata can become a remembered grant. Never
 // rebuild executable authority from an imported transcript or display summary.
 const pendingCommandRules = new Map<string, { botId: string; candidate: CommandAllowlistCandidate }>();
+const proposedEdits = new ProposedEdits();
 
 function commandRememberRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null {
   if (!canManageCommandAllowlist(auth)) return "Only the workspace owner or an admin can save bot-wide command permissions.";
@@ -5571,6 +5589,7 @@ async function answerRequest(
  * actionable even after the proposing turn has stopped. */
 function closeOpenApprovals(threadId: string): void {
   for (const key of pendingCommandRules.keys()) if (key.startsWith(`${threadId}:`)) pendingCommandRules.delete(key);
+  proposedEdits.settleThread(threadId);
   // Peer approvals also hold an in-memory promise. Resolve those first; merely
   // patching their cards would leave the delegation queue waiting 15 minutes.
   cancelPeerApprovalsForThread(threadId);
@@ -5925,6 +5944,9 @@ bus.subscribe((event: RuntimeEvent) => {
 // and the checkpoint taken at dispatch (hash + folder) so settle can diff.
 const turnStartedAt = new Map<string, number>();
 const turnCheckpoints = new Map<string, { cwd: string; hash: string }>();
+/** A room turn's digest while it still compares the folder, so the next
+ * member's edits are not counted as the previous member's. */
+const settlingRoomDigests = new Map<string, Promise<void>>();
 // The turn a thread is in, from the last event that named one. Not every
 // driver stamps every item with a turnId (ACP fakes, some ACP agents), and
 // a digest can only count activity it can attribute — so an unstamped tool
@@ -6035,6 +6057,7 @@ async function scheduleTurnDigest(input: {
       activities,
       memory,
       reply: input.reply,
+      ...(checkpoint ? { checkpoint: { root: checkpoint.cwd, hash: checkpoint.hash } } : {}),
       ...(input.usage ? { usage: input.usage } : {}),
       hookCoverage: coverageForDriver(input.driverKind, toolEvidence(activities, input.turnId), activities.some(m => m.kind === "activity" && m.turnId === input.turnId && m.tool?.itemId)),
     });
@@ -6211,6 +6234,9 @@ const computerProviderConfigTransitions = new Set<RemoteComputerProvider>();
 // A restore mutates and cleans a project work tree. Claim the bot across the
 // entire async Git operation so a turn cannot start in that folder midway.
 const checkpointRestoreLeases = new Set<string>();
+/** Folders open in the ASTER IDE. Their checkpoints keep a history, and room
+ * turns there are checkpointed too: the IDE lists and restores both. */
+const ideWorkspaces = new IdeWorkspaces(DATA_DIR);
 const LOCAL_VM_IDLE_MS = 8 * 60 * 60_000;
 /** How long a turn waits for Cua Driver after starting the container itself.
  * A cold XFCE desktop needs some seconds; past this the turn reports the
@@ -7014,9 +7040,10 @@ bus.subscribe((event: RuntimeEvent) => {
   // The durable message patch below is the public frame. Sending raw base64
   // through runtime SSE would multiply large bytes across every app window.
   if (!privateImageEvent) {
-    // Exact executable input is internal matching metadata, not inspector UI.
+    // Exact executable input is internal matching metadata, not inspector UI;
+    // a proposed file change is served to this computer's IDE only.
     // The event bus's persistence redactor does not scrub its live event.
-    const publicEvent = event.type === "request.opened" ? { ...event, command: undefined } : event;
+    const publicEvent = event.type === "request.opened" ? { ...event, command: undefined, fileEdits: undefined } : event;
     // Live text never shows a card's raw ```a2ui JSON: the finished item
     // becomes the card (see the assistant_text fold below).
     if (publicEvent.type === "content.delta" && publicEvent.streamKind === "assistant_text") {
@@ -7331,6 +7358,7 @@ bus.subscribe((event: RuntimeEvent) => {
         },
       });
       if (event.requestId) askMessageByRequest.set(`${event.threadId}:${event.requestId}`, message.id);
+      if (permission && event.fileEdits && event.requestId) proposedEdits.set(event.threadId, event.requestId, event.fileEdits);
       if (command && asker && event.requestId) pendingCommandRules.set(`${event.threadId}:${event.requestId}`, { botId: asker.id, candidate: command });
       // Every card that reaches a human is a decision too: "the provider
       // left this for you, in this mode". `question` marks the cards no
@@ -7371,6 +7399,7 @@ bus.subscribe((event: RuntimeEvent) => {
     }
     case "request.resolved": {
       if (event.requestId) pendingCommandRules.delete(`${event.threadId}:${event.requestId}`);
+      if (event.requestId) proposedEdits.settle(event.threadId, event.requestId);
       // answered (by whoever): the turn is working again, unless it settled
       const waiting = bot ?? (speaker ? store.bot(speaker.botId) : undefined);
       if (bot && store.taskByThread(bot.id, event.threadId)?.activity === "waiting-on-you") {
@@ -7690,14 +7719,17 @@ bus.subscribe((event: RuntimeEvent) => {
           if (current) broadcast({ kind: "group", group: publicGroupState(current) });
         }).catch(() => {});
         if (completedTurnId) {
-          void scheduleTurnDigest({
+          const digestSettled = scheduleTurnDigest({
             botId: speaker.botId, botName: speaker.name,
             threadId: event.threadId, turnId: completedTurnId,
             driverKind: selection && registry.get(selection.instanceId)?.driverKind,
             reply, from: speaker,
             isCurrent: () => store.groupByThread(event.threadId)?.id === group.id,
             usage: { input: tokens?.input ?? 0, output: tokens?.output ?? 0, costUsd: event.cost ?? null },
+          }).finally(() => {
+            if (settlingRoomDigests.get(event.threadId) === digestSettled) settlingRoomDigests.delete(event.threadId);
           });
+          settlingRoomDigests.set(event.threadId, digestSettled);
         }
         liveTurnByThread.delete(event.threadId);
       }
@@ -9720,7 +9752,7 @@ async function startTurn(
       // snapshot() absorbs failures, so checkpointing may delay but never fail
       // a turn.
       if (checkpointCwd) {
-        const before = await checkpoints.snapshot(bot.id, checkpointCwd, `turn ${threadId.slice(0, 8)}`);
+        const before = await checkpoints.snapshot(bot.id, checkpointCwd, `turn ${threadId.slice(0, 8)}`, undefined, { history: ideWorkspaces.hasRoot(checkpointCwd) });
         if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
           throw new DirectTurnSetupCancelled("turn stopped during checkpoint");
         }
@@ -12053,6 +12085,12 @@ async function runGroupMemberTurn(
   // connector-failed first responder must not silently consume /learn for the
   // next eligible room member.
   if (skillAuthoring) skillAuthoringClaim.claimed = true;
+  turnCheckpoints.delete(threadId);
+  if (cwd && cwd !== workspace && ideWorkspaces.hasRoot(cwd)) {
+    await settlingRoomDigests.get(threadId);
+    const before = await checkpoints.snapshot(bot.id, cwd, `turn ${threadId.slice(0, 8)}`, undefined, { history: true });
+    if (before) turnCheckpoints.set(threadId, { cwd, hash: before });
+  }
   // A stopped room handshake may not have revealed its provider turn id yet.
   // Do not launch a replacement into that ambiguous window; once the old id
   // is known it is retired and this bounded gate clears immediately.
@@ -12955,7 +12993,7 @@ function startGroupTurn(
       from: { botId: goalCoordinator.id, name: goalCoordinator.name, color: goalCoordinator.color },
       goalRun: {
         runId,
-        goal: text,
+        goal: goalTitle(text),
         status: "working",
         coordinatorBotId: goalCoordinator.id,
         coordinatorName: goalCoordinator.name,
@@ -14165,19 +14203,6 @@ async function perBotLocalVmCountForModeChange(): Promise<number | null> {
   return existingPerBotLocalVmCount(runtime.runtime);
 }
 
-/** What Settings needs about the edition: the features, and, once the key
- * is inside its warning window or grace period, when it lapses. The dates
- * reach admins only (configForAccess strips them for client sessions). */
-function editionForSettings(status: EditionStatus) {
-  const expiring = status.edition === "enterprise" && status.expiresAt && status.expiresInDays !== undefined &&
-    (status.graceEndsAt !== undefined || status.expiresInDays <= LICENSE_WARN_DAYS);
-  return {
-    edition: status.edition,
-    features: status.features,
-    ...(expiring ? { license: { expiresAt: status.expiresAt!, expiresInDays: status.expiresInDays!, ...(status.graceEndsAt ? { graceEndsAt: status.graceEndsAt } : {}) } } : {}),
-  };
-}
-
 function configStatus() {
   // off-by-default thread cleanup knobs stay absent so clients can tell
   // "unset" apart from any in-range value
@@ -14190,7 +14215,7 @@ function configStatus() {
     // a fleet agent on this server means Settings → Workspaces has something to drive
     fleet: { available: fleetAvailable(fleetSocketPath()) },
     // what this build is entitled to, so Settings shows only what works here
-    edition: editionForSettings(editionStatus()),
+    edition: editionForMembers(editionStatus()),
     // settings, not secrets: the cap and the operator's own price list
     budgets: {
       ...(cfg.budgets?.monthlyUsd !== undefined ? { monthlyUsd: cfg.budgets.monthlyUsd } : {}),
@@ -14614,35 +14639,44 @@ const workspaceBackupRoutes = createWorkspaceBackupRoutes({
   restored: workspaceRestore,
   ...workspaceBackupAccess,
 });
-// Move to Cloud (server/cloud-move-http.ts): every server sizes its own
-// workspace for the desktop; only a Cloud home receives one. After its
-// restore commits, the Cloud home restarts so startup installs it.
-let cloudHomeRestartRequested = false;
-const cloudMoveRoutes = createCloudMoveRoutes({
-  dataDir: DATA_DIR,
-  appVersion: serverVersion(),
-  cloudHome: Boolean(CLOUD_HOME),
-  readBody,
-  restored: workspaceRestore,
-  ...workspaceBackupAccess,
-  restart: () => { cloudHomeRestartRequested = true; gracefulShutdown(); },
-});
-
-// Route modules (server/routes/README.md). `workspaceAccess` is assigned at
-// boot, after this line, so the dependency reads it per request.
-ROUTES.push(createHostedSlackRoutes({ bot: (id) => store.bot(id), hostedReady: () => Boolean(workspaceAccess) && entitled("admin") }));
+// Route modules (server/routes/README.md).
+ROUTES.push(createHostedSlackRoutes({ bot: (id) => store.bot(id), hostedReady: () => false }));
 // Install statuses come from the organization library's own state, never
 // its file, so New bot cannot disagree with it. No organization: none.
 const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
-ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses }));
+ROUTES.push(createBotPresetRoutes({
+  presets: presetStore,
+  orgStatuses: orgInstallStatuses,
+  createRoom: async (preset, name, cwd) => {
+    const modelSelection = await defaultSelection();
+    if (hostedModels && !hostedModels.allows(modelSelection)) throw Object.assign(new Error(hostedModels.error()), { status: 400 });
+    // No await from here on: the cap holds and the room arrives whole.
+    if (store.bots.length + preset.members.length > MAX_WORKSPACE_BOTS) {
+      throw Object.assign(new Error(`this workspace is limited to ${MAX_WORKSPACE_BOTS} bots`), { status: 409 });
+    }
+    const bots: BotRecord[] = [];
+    try {
+      for (const member of preset.members) bots.push(store.createBot({ ...member, modelSelection }, { seedMessages: false }));
+      const memberIds = bots.map((bot) => bot.id);
+      const room = createChannel({ name, memberIds, setup: { bulletin: preset.bulletin, defaultResponder: { kind: "auto", fallbackBotId: memberIds[0] } } });
+      if (cwd) store.patchGroup(room.id, { cwd });
+      return { room: { id: room.id, name: room.name }, bots: bots.map((bot) => ({ id: bot.id, name: bot.name })) };
+    } catch (error) {
+      for (const bot of bots) store.deleteBot(bot.id);
+      throw error;
+    }
+  },
+}));
 // The ASTER IDE (/api/ide/*): desktop-owner only (request-auth.ts). Binding
 // a workspace opens a new task (or room task) that works in its folder, the
 // same way a task pinned to a project folder does — checkpoints, the
 // one-thread-per-folder lock and approvals all apply unchanged.
 const ideWatchers = new WorkspaceWatchers();
 ROUTES.push(createIdeRoutes({
-  workspaces: new IdeWorkspaces(DATA_DIR),
+  workspaces: ideWorkspaces,
+  store,
   watchers: ideWatchers,
+  proposedEdits,
   bindBot: (botId, root, title) => {
     const bot = store.bot(botId);
     if (!bot) return null;
@@ -14819,27 +14853,18 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
   let m: RegExpMatchArray | null = null;
   let releaseWorkspaceRequest: (() => void) | undefined;
   try {
-    // Unlike the legacy reachability probe, this attests the running
-    // server's portal-membership capability, including live entitlement.
+    // ASTER has no portal sign-in, so a hosted workspace is never ready.
     if (method === "GET" && path === "/api/health/hosted") {
       res.setHeader("cache-control", "no-store");
-      const hosted = hostedWorkspaceConfiguration();
-      if (!hosted?.portalMembership || !workspaceAccess || !entitled("admin")) {
-        return json(res, 503, { error: "Hosted workspace readiness is unavailable." });
-      }
-      res.setHeader(HOSTED_CONTRACT_HEADER, String(HOSTED_CONTRACT_VERSION));
-      if (hostedModels) res.setHeader(HOSTED_MODEL_POLICY_HEADER, "1");
-      return json(res, 200, { ok: true, service: "openmausbot", membershipAuthority: "portal", workspace: hosted.workspace, ...HOSTED_CONTRACT_METADATA });
+      return json(res, 503, { error: "Hosted workspace readiness is unavailable." });
     }
-    // Hosted workspaces have one sign-in authority. A missing optional layer
-    // must not accidentally reactivate legacy email/QR credential minting.
+    // Hosted workspaces have one sign-in authority, which ASTER does not
+    // include. Refuse, rather than reactivate legacy email/QR credential minting.
     if (HOSTED_WORKSPACE) {
       if (method === "POST" && ["/api/auth/pair", "/api/pair", "/api/auth/pairing", "/api/auth/email/start", "/api/auth/email/verify"].includes(path)) {
         return json(res, 403, { error: "Sign in through the workspace portal." });
       }
-      if (workspaceAccess) {
-        if (await workspaceAccess.handlePublic(req, res, url)) return;
-      } else if (path.startsWith("/api/auth/hosted/") || path === "/pair" || (path === "/" && (!isLoopbackHost(req.headers.host) || isProxied(req)))) {
+      if (path.startsWith("/api/auth/hosted/") || path === "/pair" || (path === "/" && (!isLoopbackHost(req.headers.host) || isProxied(req)))) {
         return json(res, 503, { error: "Workspace sign-in is unavailable." });
       }
     }
@@ -15036,10 +15061,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     if (!gate.auth) return json(res, gate.status, { error: gate.error });
     const auth = gate.auth;
     if (HOSTED_WORKSPACE && auth.kind === "session") {
-      const failure = workspaceAccess
-        ? await workspaceAccess.authorize(req, auth)
-        : { status: 503, error: "Workspace sign-in is unavailable." };
-      if (failure) return json(res, failure.status, { error: failure.error });
+      return json(res, 503, { error: "Workspace sign-in is unavailable." });
     }
     // Bot visibility: a member reaches a restricted bot, its threads, rooms,
     // routines and files exactly as they reach an id that does not exist.
@@ -15059,7 +15081,6 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       return json(res, 409, { error: "Unassign team computers before restoring a workspace; restored team names must not gain access to existing desktops" });
     }
     if (await workspaceBackupRoutes(req, res, path, auth)) return;
-    if (await cloudMoveRoutes(req, res, path, auth)) return;
     // Count ordinary requests until their asynchronous handler returns, not
     // merely until the browser disconnects. A cancelled upload can still write.
     if (path.startsWith("/api/") && path !== "/api/events" && path !== "/api/health" && !path.startsWith("/api/shared-computers/") && !isWorkspaceBackupSessionControl(method, path)) {
@@ -17860,15 +17881,6 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       }
       const browser = await browserIntegration(bot.id, bot.browserProfile);
       if (!browser) return json(res, 503, { error: "Install the browser engine first." });
-      // Browser discovery may have awaited while the portal became unavailable
-      // and closed this owner's streams. Do not open a late replacement on
-      // the earlier authorization; once registered, exact-owner close covers it.
-      if (HOSTED_WORKSPACE && auth.kind === "session") {
-        const failure = workspaceAccess
-          ? await workspaceAccess.authorize(req, auth)
-          : { status: 503, error: "Workspace sign-in is unavailable." };
-        if (failure) return json(res, failure.status, { error: failure.error });
-      }
       const owner = auth.kind === "session" ? auth.session.id : "local-owner";
       const isCurrent = () => {
         const current = store.bot(bot.id);
@@ -18390,11 +18402,6 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       const found = await searchMessagesAsync(q, visible.everything ? limit : Math.min(limit * 10, 1_000), threadId);
       // A scan may outlive a revocation or audience edit. Authorize again
       // after the await, and resolve visibility from current store state.
-      if (HOSTED_WORKSPACE && auth.kind === "session") {
-        const failure = workspaceAccess ? await workspaceAccess.authorize(req, auth)
-          : { status: 503, error: "Workspace sign-in is unavailable." };
-        if (failure) return json(res, failure.status, { error: failure.error });
-      }
       const current = resolveRequestAuth(req, {
         sessions, cookieName: SESSION_COOKIE, streamPath: "/api/events", url,
         loopbackMutationToken: desktopMutationToken, companionMutationToken,
@@ -18620,22 +18627,6 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         );
       } catch (error) {
         return json(res, 400, { error: error instanceof Error ? error.message : "Team could not be exported" });
-      }
-    }
-    if (method === "GET" && path === "/api/team-library/catalog") {
-      try {
-        return json(res, 200, await fetchTeamCatalog());
-      } catch (error) {
-        return json(res, 502, { error: error instanceof Error ? error.message : "The team library is unavailable" });
-      }
-    }
-    m = path.match(/^\/api\/team-library\/teams\/([a-z0-9][a-z0-9-]*)$/);
-    if (m && method === "GET") {
-      try {
-        return json(res, 200, await fetchLibraryTeam(m[1]));
-      } catch (error) {
-        const status = (error as { status?: number }).status === 404 ? 404 : 502;
-        return json(res, status, { error: error instanceof Error ? error.message : "The team could not be loaded" });
       }
     }
     if (method === "POST" && path === "/api/team-library/github") {
@@ -20670,12 +20661,24 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if (checkpointRestoreLeases.has(bot.id)) {
         return json(res, 409, { error: "this bot's project files are already being restored" });
       }
+      // Another bot's turn, or a room's, may be writing in the same folder.
+      const restoreOwner = { threadId: `restore:${bot.id}`, generation: randomUUID() };
+      let folder: string;
+      try {
+        folder = workspaceResource(parsed.data.cwd);
+      } catch {
+        return json(res, 400, { error: "the working folder does not exist" });
+      }
+      if (roomWorkingIn(folder) || !turnResources.claim(folder, restoreOwner)) {
+        return json(res, 409, { error: "someone is working in this folder — wait for that turn or stop it before restoring files" });
+      }
       checkpointRestoreLeases.add(bot.id);
       let result: checkpoints.RestoreResult;
       try {
         result = await checkpoints.restore(bot.id, parsed.data.cwd, parsed.data.hash);
       } finally {
         checkpointRestoreLeases.delete(bot.id);
+        turnResources.release(restoreOwner);
       }
       if (!result.ok) return json(res, 400, { error: result.error });
       return json(res, 200, { ok: true });
@@ -21505,13 +21508,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         return json(res, 400, { error: "new task approvalMode must be ask or full" });
       }
       if (body.approvalMode === "full") {
-        if (auth.kind !== "loopback" || !sharedWorkspaceFullAccessEnabled()) {
-          return json(res, 403, { error: "New Full tasks require the operator's dedicated shared-workspace policy" });
-        }
-        if (bot.approvalGrant) return json(res, 409, { error: "the bot's approval mode is still being confirmed" });
-        if (!supportsApprovalMode(bot.modelSelection, "full")) {
-          return json(res, 400, { error: "This provider does not support Full access" });
-        }
+        return json(res, 403, { error: "A new task cannot start in Full access. Create it, then turn on Full access from the task." });
       }
       if (phoneSecretSubmissions.hasBot(bot.id)) {
         return json(res, 409, { error: "this bot is securely saving a credential — try again when it finishes" });
@@ -22025,7 +22022,6 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     if (method === "GET" && path === "/api/health") {
       return json(res, 200, { app: "openmausbot", pid: process.pid, static: Boolean(STATIC_DIR), capabilities: {
         guardedMessages: 1, guardedRequests: 1, guardedFullAccess: 1, guardedOnBehalfOf: 1,
-        ...(sharedWorkspaceFullAccessEnabled() ? { sharedWorkspaceFullAccess: 1 } : {}),
       } });
     }
     // The bots' browser engine: install it on this machine (agent-browser +
@@ -22055,7 +22051,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     // permissions decide whether this workspace may drive the agent at all.
     const fleetRoute = /^\/api\/fleet(?:\/(workspaces(?:\/([a-z0-9-]+)(?:\/(users|suspend|resume))?)?|upgrade))?$/.exec(path);
     if (fleetRoute) {
-      if (!entitled("admin")) return json(res, 403, { error: "Workspaces need an enterprise licence with the admin feature." });
+      if (!entitled("admin")) return json(res, 403, { error: "Managing client workspaces is not available in ASTER." });
       const socket = fleetSocketPath();
       if (!fleetAvailable(socket)) return json(res, 404, { error: "No fleet agent on this server. Run `openmausbot fleet init --domain … --operator <this user>` as root." });
       const [, resource, slug, sub] = fleetRoute;
@@ -22075,9 +22071,9 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       }
     }
 
-    // Which edition this server runs and why (see server/enterprise.ts). Read-only.
+    // Which edition this server runs and why (server/edition.ts). Read-only.
     if (method === "GET" && path === "/api/edition") {
-      // A member learns what is entitled; when the key lapses is for admins.
+      // A member learns what is on; the operator notice is for admins.
       const status = editionStatus();
       return json(res, 200, auth.scopes.includes("admin") ? status : editionForMembers(status));
     }
@@ -23701,12 +23697,7 @@ const server = createServer(handleRequest);
 
 calendarCalls.start();
 
-// Resolve the edition before accepting requests so /api/edition is never a guess.
-console.log(describeEdition(await loadEnterpriseLayer()));
-// A key inside its last 30 days, or already in its grace period, says so
-// where an operator reads first.
-const startupLicenseWarning = licenseWarning(editionStatus());
-if (startupLicenseWarning) console.warn(startupLicenseWarning);
+console.log(describeEdition(editionStatus()));
 console.log(LOOPBACK.trust === "service"
   ? `local requests: service trust (${LOOPBACK.reason}); without a session, loopback may use only health, the Slack worker's guarded routes and bot capability routes`
   : `local requests: owner trust (${LOOPBACK.reason})`);
@@ -23722,13 +23713,6 @@ const pruneDecisionLog = () => {
 };
 pruneDecisionLog();
 setInterval(pruneDecisionLog, 6 * 60 * 60_000).unref();
-workspaceAccess = createWorkspaceAccess({ sessions, cookieName: SESSION_COOKIE, closeSessionStreams });
-// Ten-second cadence plus the bridge's five-second backchannel deadline bounds
-// stale portal access on quiet event/browser streams to fifteen seconds.
-const workspaceAccessTimer = workspaceAccess ? setInterval(() => {
-  void workspaceAccess!.revalidate().catch((error) => console.warn("workspace access revalidation failed", error));
-}, 10_000) : null;
-workspaceAccessTimer?.unref();
 console.log(describeBrand(loadBrand()));
 
 // Reclaim upload partials a previous run crashed out of, and warm the
@@ -23880,7 +23864,6 @@ const gracefulShutdown = createGracefulShutdown({
     () => {
       followupsReady = false;
       companyShutdown = true;
-      if (workspaceAccessTimer) clearInterval(workspaceAccessTimer);
       // Child MCP processes and the HTTP listener can remain alive while the
       // asynchronous shutdown jobs drain. Invalidate their turn bearers before
       // any cleanup function reaches an await.
@@ -23925,8 +23908,7 @@ const gracefulShutdown = createGracefulShutdown({
     closeMessageDb();
     mcpOAuth.dispose();
     releaseDataDirLeaseAtExit();
-    // A Cloud home's launcher starts the server again on this code only.
-    process.exit(cloudHomeRestartRequested && code === 0 ? CLOUD_HOME_RESTART_EXIT_CODE : code);
+    process.exit(code);
   },
 });
 

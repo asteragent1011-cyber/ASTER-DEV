@@ -24,6 +24,8 @@ const workspaceSchema = z.object({
   createdAt: z.number(),
   lastOpenedAt: z.number(),
   assistant: assistantSchema.optional(),
+  /** The last bot task and the last room used here, to go back to. */
+  recent: z.object({ bot: assistantSchema.optional(), room: assistantSchema.optional() }).strict().optional(),
   openTabs: z.array(z.string().max(4096)).max(50).optional(),
 }).strict();
 
@@ -90,6 +92,16 @@ export class IdeWorkspaces {
     return this.items.find((item) => item.id === id);
   }
 
+  /** Whether this folder, however it is spelled, is one of them. */
+  hasRoot(path: string): boolean {
+    try {
+      const real = realpathSync.native(path);
+      return this.items.some((item) => item.root === real);
+    } catch {
+      return false;
+    }
+  }
+
   /** Open (or reopen) a folder. The same folder is one workspace. */
   open(root: string, now = Date.now()): IdeWorkspace {
     const problem = workspaceRootProblem(root, this.dataDir);
@@ -115,7 +127,11 @@ export class IdeWorkspaces {
     const workspace = this.get(id);
     if (!workspace) return undefined;
     if (patch.assistant === null) delete workspace.assistant;
-    else if (patch.assistant) workspace.assistant = assistantSchema.parse(patch.assistant);
+    else if (patch.assistant) {
+      const left = workspace.assistant;
+      workspace.assistant = assistantSchema.parse(patch.assistant);
+      workspace.recent = { ...(left ? { [left.kind]: left } : {}), ...workspace.recent, [patch.assistant.kind]: workspace.assistant };
+    }
     if (patch.openTabs) workspace.openTabs = patch.openTabs.slice(0, 50);
     this.save();
     return workspace;

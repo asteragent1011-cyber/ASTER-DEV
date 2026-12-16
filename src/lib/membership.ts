@@ -1,5 +1,5 @@
 // Who decides who may use this workspace, as GET /api/config reports it
-// (server/enterprise.ts workspaceMembership). Settings → People and Remote
+// (server/edition.ts workspaceMembership). Settings → People and Remote
 // access read it to stop offering controls the server would ignore or refuse.
 
 /** Who decides who may use the workspace (GET /api/config `membership`). */

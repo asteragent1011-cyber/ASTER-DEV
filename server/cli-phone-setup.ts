@@ -9,6 +9,8 @@ export interface PhoneSetupResult {
   phone?: PhoneKind;
 }
 export interface PhoneSetupDependencies {
+  /** An account service is configured, so a managed HTTPS address can be offered. */
+  managedAddress: boolean;
   /** May read saved tunnel credentials, but must not sign in or start a tunnel. */
   accountReady?(options: CliOptions): boolean | Promise<boolean>;
   /** The caller supplies account sign-in; email uses ask, the emailed code secret. */
@@ -46,10 +48,10 @@ export async function runPhoneSetup(
   const signIn = async (): Promise<boolean> => {
     try {
       if (await deps.accountReady?.(options)) {
-        io.log("Your saved OpenMausBot account can be reused. The connection will be checked when the server starts.");
+        io.log("Your saved account can be reused. The connection will be checked when the server starts.");
         return true;
       }
-      io.log("Sign in to an OpenMausBot account using an emailed code. This is separate from your AI provider account.");
+      io.log("Sign in to your account using an emailed code. This is separate from your AI provider account.");
       if (await deps.login(options, io) === 0) return true;
     } catch (error) {
       if (error instanceof SetupCancelled) throw error;
@@ -80,23 +82,25 @@ export async function runPhoneSetup(
     io.log("This server listens only on this computer. A localhost or LAN-IP link will not connect your phone.");
     let back = false;
     while (!back) {
-      const route = await io.choose("How should your phone reach this computer?", [
-        "Managed HTTPS address — protected by pairing",
-        "Existing Tailscale — only your tailnet",
-        "Existing HTTPS address — advanced",
-        "Back to phone choice",
-        "Skip for now",
-      ], 4);
-      if (route === 4) return skip();
-      if (route === 3) { back = true; continue; }
-      if (route === 0) {
+      const routes = [
+        ...(deps.managedAddress ? [{ id: "managed", label: "Managed HTTPS address — protected by pairing" }] : []),
+        { id: "tailscale", label: "Existing Tailscale — only your tailnet" },
+        { id: "origin", label: "Existing HTTPS address — advanced" },
+        { id: "back", label: "Back to phone choice" },
+        { id: "skip", label: "Skip for now" },
+      ];
+      const choice = await io.choose("How should your phone reach this computer?", routes.map(({ label }) => label), routes.length - 1);
+      const route = routes[choice]?.id;
+      if (route === "skip") return skip();
+      if (route === "back") { back = true; continue; }
+      if (route === "managed") {
         io.log("This creates a public HTTPS endpoint through Cloudflare. Chat and settings require device pairing; the sign-in page and basic server identity are public.");
         io.log("Starting it may download the Cloudflare connector. It stays active while ASTER runs; stop ASTER to close the connection.");
         if (!await io.confirm("Allow this managed public endpoint and connector download?", false)) continue;
         if (!await signIn()) return skip();
         return selected(phone, { tunnel: true, tailscale: false, publicUrl: undefined });
       }
-      if (route === 1) {
+      if (route === "tailscale") {
         io.log("Tailscale must already be installed and signed in on this computer and phone, with HTTPS certificates enabled for the tailnet.");
         if (!await io.confirm("Allow ASTER to serve HTTPS to your tailnet while it runs?", false)) continue;
         return selected(phone, { tailscale: true, tunnel: false, publicUrl: undefined });

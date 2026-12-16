@@ -856,7 +856,7 @@
   "settings.profiles.removed": "Цей профіль було видалено. Оберіть інший профіль браузера.",
   "settings.profiles.deleteUsers": "Ці боти перейдуть на власний браузер: {names}.",
   "settings.connections.title": "Підключення",
-  "settings.connections.subtitle": "Підключені застосунки працюють автоматично у встановленому застосунку. Інші необов'язкові ключі сервісів лишаються на цьому комп'ютері.",
+  "settings.connections.subtitle": "Додайте власний ключ Composio, щоб підключити Gmail, GitHub, Slack та інші застосунки. Ключі сервісів лишаються на цьому комп'ютері.",
   "settings.connections.ready": "Сервіс підключених застосунків готовий",
   "settings.connections.selfHost": "Самохостинг підключених застосунків",
   "settings.engines.title": "Конектори та акаунти",

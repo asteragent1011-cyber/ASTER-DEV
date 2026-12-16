@@ -1,5 +1,5 @@
 // Rung three of the hosting ladder: `openmausbot serve --tunnel` gives a
-// server a public HTTPS address (https://c-<id>.openmausbot.com) with no
+// server a public HTTPS address (https://c-<id>.<the account service's domain>) with no
 // domain, no proxy and no open port, through the same control plane and
 // Cloudflare tunnel the desktop app already uses. Headless, so:
 //
@@ -30,6 +30,7 @@ import {
   COMPANION_ACCOUNT_EMAIL_FIELD,
   COMPANION_INSTALLATION_ID_FIELD,
   createCompanionAccountService,
+  NO_ACCOUNT_SERVICE,
   resolveCompanionControlPlaneURL,
   type CompanionAccountService,
   type CredentialDocument,
@@ -139,13 +140,10 @@ export function platformName(platform: NodeJS.Platform = process.platform): "dar
 export interface TunnelAccount {
   service: CompanionAccountService;
   credentials: TunnelCredentials;
-  /** "" when OMB_CONTROL_PLANE_URL is set to something unusable. */
+  /** "" when OMB_CONTROL_PLANE_URL is unset or unusable. */
   controlPlane: string;
 }
 
-/** The desktop honours OMB_CONTROL_PLANE_URL only in development builds; a
- * server's operator owns its environment, so it is honoured here always and
- * the caller says so in its output. */
 export function createTunnelAccount(options: {
   dataDir: string;
   version: string;
@@ -155,7 +153,7 @@ export function createTunnelAccount(options: {
 }): TunnelAccount {
   const env = options.env ?? process.env;
   const credentials = openTunnelCredentials(options.dataDir);
-  const controlPlane = resolveCompanionControlPlaneURL({ isPackaged: true, environment: env });
+  const controlPlane = resolveCompanionControlPlaneURL({ environment: env });
   const client = controlPlane ? createControlPlaneClient({ baseURL: controlPlane, fetchImpl: options.fetchImpl }) : null;
   const service = createCompanionAccountService({
     client,
@@ -180,8 +178,8 @@ export function fleetCredential(env: NodeJS.ProcessEnv = process.env): string | 
 
 export async function fleetAccess(options: { credential: string; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }): Promise<ManagedTunnelAccess> {
   const env = options.env ?? process.env;
-  const controlPlane = resolveCompanionControlPlaneURL({ isPackaged: true, environment: env });
-  if (!controlPlane) throw new Error("OMB_CONTROL_PLANE_URL is set but is not an https address");
+  const controlPlane = resolveCompanionControlPlaneURL({ environment: env });
+  if (!controlPlane) throw new Error(NO_ACCOUNT_SERVICE);
   const client = createControlPlaneClient({ baseURL: controlPlane, fetchImpl: options.fetchImpl });
   try {
     const { endpoint, connectorToken } = await client.ensureEndpoint(options.credential);

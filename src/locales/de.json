@@ -631,7 +631,7 @@
   "settings.profiles.busyOne": "{names} läuft noch. Stoppe diesen Bot, bevor du dieses Browser-Profil löschst.",
   "settings.profiles.busyMany": "{names} laufen noch. Stoppe diese Bots, bevor du dieses Browser-Profil löschst.",
   "settings.connections.title": "Verbindungen",
-  "settings.connections.subtitle": "Verbundene Apps funktionieren in der installierten App automatisch. Andere optionale Dienstschlüssel bleiben auf diesem Rechner.",
+  "settings.connections.subtitle": "Füge deinen eigenen Composio-Schlüssel hinzu, um Gmail, GitHub, Slack und mehr zu verbinden. Dienstschlüssel bleiben auf diesem Rechner.",
   "settings.connections.ready": "Der Dienst für verbundene Apps ist bereit",
   "settings.connections.selfHost": "Verbundene Apps selbst hosten",
   "keys.composio.label": "Composio-Projektschlüssel",

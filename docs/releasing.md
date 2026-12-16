@@ -1,53 +1,87 @@
 # Releasing
 
-For a normal release, run **Actions → Prepare next release → Run workflow** and
-choose a patch, minor, or custom version. It opens a tiny version-bump PR;
-merging that PR automatically starts **Release** and assembles a draft from the
-exact merge commit. Review and publish the draft when it is ready.
+Source lives in `asteragent1011-cyber/ASTER-DEV`. Installers are published to
+`asteragent1011-cyber/ASTER-Main`, a public repository that holds no source and
+is the only place installed apps look for updates.
 
-The existing **Actions → Release → Run workflow** button remains available for
-reruns and recovery. It
-builds macOS (arm64 + x64, signed, notarized, stapled), Windows, and Ubuntu
-from a single pinned commit, verifies every artifact the way a user would
-receive it, and assembles the canonical draft in
-[ASTER releases](https://github.com/asteragent1011-cyber/ASTER/releases).
+1. Bump the version: **Actions → Prepare next release** opens the PR. Merge it.
+2. Run **Actions → Full checks** on that commit; a push only tests Linux
+   ([CI](ci.md)).
+3. On an Apple silicon Mac, with that commit checked out:
 
-Tick **publish** to publish and verify the release in the same run. Leave it
-unticked to review the draft; when you publish that draft in GitHub's UI, the
-**Sync published release** workflow re-downloads every asset and verifies the
-updater feeds against the published bytes.
+   ```sh
+   pnpm release:publish --dry-run              # build and verify only
+   open release-next/mac-arm64/ASTER.app       # try it
+   pnpm release:publish --skip-build --draft   # upload that same build
+   ```
 
-The release commit must have passed CI: the **CI passed on the release commit**
-job waits (while the platforms build) for ci.yml's `CI` check on the pinned
-commit and stops the release before any draft if it failed, was cancelled or
-never ran. For a manual run on a commit without a CI run, run **Actions → CI →
-Run workflow** on it first. `ship_without_ci` skips the wait, for emergencies
-only.
+4. Add the Windows files to the draft: [WINDOWS_BUILD.md](WINDOWS_BUILD.md).
+5. Publish it:
 
-The workflow refuses to overwrite an already-published version. Manual Release
-runs still require `package.json`'s version to be bumped on the selected ref.
-A release is rejected if any installer, stable download
-name, updater feed, blockmap, size, or digest is absent or inconsistent.
+   ```sh
+   gh release edit v<version> --repo asteragent1011-cyber/ASTER-Main --draft=false --latest
+   ```
 
-GitHub generates the release body from pull requests since the previous
-tag. The docs changelog reads published ASTER releases and caches them for
-five minutes.
-Configure the optional Vercel hook below to rebuild the docs immediately after
-publication; otherwise the live cache or the next normal docs deployment
-refreshes it.
+Without `--draft` the release is public at once, and Windows apps fail their
+update check until `latest.yml` is attached.
+
+The script uploads the arm64 `.dmg` and `.zip`, their blockmaps and
+`latest-mac.yml`. It refuses to publish uncommitted changes, a commit that is
+not on `origin/main`, a build from another commit, a feed that does not match
+its files, an app that reads another update repository, an existing version, and
+an app containing secrets, source maps or tests. Pass `--notes-file` for
+release notes; they are public, so do not paste commit messages.
+
+The app's JavaScript is readable inside any Electron download. What stays
+private is the repository: TypeScript source, history, tests and docs.
+
+## First release
+
+GitHub cannot tag a release in an empty repository. Give ASTER-Main one commit,
+once, through the API so no local branch is involved:
+
+```sh
+gh api --method PUT repos/asteragent1011-cyber/ASTER-Main/contents/README.md \
+  -f message="Add README" \
+  -f content="$(printf '# ASTER\n\nInstallers for ASTER. See Releases.\n' | base64)"
+```
+
+In a clone that has ASTER-Main as a remote, disable pushing to it:
+
+```sh
+git remote add releases https://github.com/asteragent1011-cyber/ASTER-Main.git
+git remote set-url --push releases DISABLED
+```
+
+## Mac updates without a Developer ID
+
+Squirrel.Mac only installs an update signed like the running app, which an
+ad-hoc build never is. Those apps skip it: they read the latest ASTER-Main
+release, download the `.dmg` and open it for the user to drag across. A signed
+app uses the `.zip` in place and falls back to the `.dmg` if Squirrel refuses.
+
+## The all-platform workflow
+
+**Actions → Release** builds macOS (arm64 + x64), Windows and Ubuntu from one
+commit and drafts them in ASTER-DEV. Installed apps do not read that
+repository; use the workflow to get builds this Mac cannot make, then attach
+the files to the ASTER-Main release. It waits for the commit's `CI` check,
+refuses an already published version, and rejects a draft whose files, sizes or
+hashes disagree. `ship_without_ci` skips the wait, for emergencies only.
 
 ## Artifact names and the updater feed
 
 `electron-builder.yml` sets `productName: ASTER`, so the packaged app is
 `ASTER.app` on macOS, installs to `/opt/ASTER` from the `.deb`, and every
-versioned artifact is named `ASTER-<version>-…`. The workflow adds stable
+versioned artifact is named `ASTER-<version>-…`. The Release workflow adds stable
 copies for the README's `/latest/download/` links: `ASTER.dmg`,
 `ASTER-intel.dmg`, `ASTER-setup.exe`, `ASTER-amd64.deb` and `ASTER.AppImage`.
 
 `app-update.yml` is baked into every packaged desktop app and points at
-`asteragent1011-cyber/ASTER`. In-app updates read `latest-mac.yml`,
-`latest.yml` and `latest-linux.yml` from **public** releases there, so updates
-only reach users once that repository's releases are publicly readable.
+`asteragent1011-cyber/ASTER-Main`. In-app updates read `latest-mac.yml`,
+`latest.yml` and `latest-linux.yml` from its releases. The address comes from
+`publish` in `electron-builder.yml`. Do not move it to a `build` key in
+`package.json`: electron-builder would then ignore the whole yml.
 
 ASTER does not mirror releases into the upstream OpenMausBot release
 repositories. Never upload ASTER artifacts or feeds there.

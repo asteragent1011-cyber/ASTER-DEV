@@ -166,8 +166,8 @@ skills/         Bundled agent skills
 ### Install and run from source
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER.git
-cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
+cd ASTER-DEV
 pnpm install --frozen-lockfile
 
 pnpm dev:server    # harness server → http://127.0.0.1:8799

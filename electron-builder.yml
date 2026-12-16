@@ -7,8 +7,10 @@ protocols:
     schemes: [openmausbot]
 
 # In-app auto-update reads latest-mac.yml + the .zip (macOS) or latest.yml +
-# the NSIS .exe (Windows) from the PUBLIC releases in this source repo.
-# Public → no token on users' machines. Baked into
+# the NSIS .exe (Windows) from the releases of ASTER-Main, the PUBLIC repo that
+# holds binaries only; the source lives in ASTER-DEV. Public → no token on
+# users' machines. This must stay in this file: electron-builder ignores the
+# whole yml as soon as package.json has a "build" key. Baked into
 # app-update.yml; both metadata files are emitted here even with
 # --publish never, and must be uploaded to the GitHub release alongside the
 # artifacts — a release missing latest.yml leaves every Windows install
@@ -16,7 +18,8 @@ protocols:
 publish:
   - provider: github
     owner: asteragent1011-cyber
-    repo: ASTER
+    repo: ASTER-Main
+    releaseType: release
 
 directories:
   buildResources: build
@@ -34,6 +37,7 @@ afterPack: ./scripts/after-pack.mjs
 files:
   - electron/**
   - "!electron/**/*.test.*"
+  - "!electron/**/*.node-test.mjs"
   - "!electron/resources/speech-helper"
   - "!electron/resources/speech-helper.swift"
   - "!electron/resources/speech-helper-Info.plist"
@@ -205,7 +209,7 @@ nsis:
   # Versioned, like the .dmg. The README's /latest/download/ button needs a
   # STABLE filename, so ship a second copy named ASTER-setup.exe on the
   # release — the same trick as ASTER.dmg beside ASTER-${version}-${arch}.dmg.
-  artifactName: ASTER-${version}-setup.${ext}
+  artifactName: ASTER-Setup-${version}.${ext}
 
 linux:
   target:

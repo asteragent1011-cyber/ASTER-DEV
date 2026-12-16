@@ -19,7 +19,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 export const OUTPUT_DIR = "release-next";
 
-/** File names that must never ship: local secrets and per-person data. */
+/** File names that must never ship: local secrets, per-person data, and
+ * source maps or tests, which would publish source from a private repo. */
 const FORBIDDEN_NAMES = [
   /^\.env(\..+)?$/,
   /^supabase\.json$/,
@@ -30,6 +31,8 @@ const FORBIDDEN_NAMES = [
   /^messages\.db(-wal|-shm)?$/,
   /^retell-bridge\.json$/,
   /^mcp-oauth\.json$/,
+  /\.map$/,
+  /\.(node-)?test\.[cm]?[jt]sx?$/,
 ];
 /** Folder names that only exist in someone's data directory. */
 const FORBIDDEN_DIRS = [/^\.aster$/, /^\.openmausbot$/, /^engine-homes$/];
@@ -60,8 +63,8 @@ export function hasDeveloperId(identities) {
   return /"Developer ID Application:/.test(identities);
 }
 
-export function builderArgs(arch, { developerId, commit = null }) {
-  const args = ["exec", "electron-builder", "--mac", "dmg", `--${arch}`, "--publish", "never", `-c.directories.output=${OUTPUT_DIR}`];
+export function builderArgs(arch, { targets = ["dmg"], developerId, commit = null }) {
+  const args = ["exec", "electron-builder", "--mac", ...targets, `--${arch}`, "--publish", "never", `-c.directories.output=${OUTPUT_DIR}`];
   // The in-app updater compares this with origin/main to tell whether a
   // build from the local clone would bring anything new.
   if (commit) args.push(`-c.extraMetadata.asterBuildCommit=${commit}`);
@@ -69,7 +72,7 @@ export function builderArgs(arch, { developerId, commit = null }) {
   return args;
 }
 
-function headCommit() {
+export function headCommit() {
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim() || null;
   } catch {
@@ -93,7 +96,7 @@ export function appPath(arch, base = root) {
   return join(base, OUTPUT_DIR, arch === "arm64" ? "mac-arm64" : "mac", "ASTER.app");
 }
 
-/** Names that would leak secrets or personal data, as paths relative to the
+/** Names that would leak secrets, personal data or source, as paths relative to the
  * scanned root. `paths` uses "/" separators. */
 export function forbiddenPaths(paths) {
   const hits = [];
@@ -107,21 +110,34 @@ export function forbiddenPaths(paths) {
   return hits;
 }
 
-/** Every file path inside an asar archive, read from its JSON header
- * (uint32 pickle size, uint32 header size, uint32 payload size, uint32
- * string length, then the JSON). No dependency on @electron/asar. */
-export function asarFiles(file) {
+/** Open an asar archive and read its JSON header (uint32 pickle size, uint32
+ * header size, uint32 payload size, uint32 string length, then the JSON).
+ * File contents start after the header. No dependency on @electron/asar. */
+function withAsar(file, use) {
   const fd = openSync(file, "r");
   try {
-    const head = Buffer.alloc(16);
-    readSync(fd, head, 0, 16, 0);
-    const length = head.readUInt32LE(12);
-    const json = Buffer.alloc(length);
-    readSync(fd, json, 0, length, 16);
-    return listAsarEntries(JSON.parse(json.toString("utf8")));
+    const read = (length, position) => {
+      const buffer = Buffer.alloc(length);
+      readSync(fd, buffer, 0, length, position);
+      return buffer;
+    };
+    const head = read(16, 0);
+    const header = JSON.parse(read(head.readUInt32LE(12), 16).toString("utf8"));
+    return use(header, ({ size, offset }) => read(size, 8 + head.readUInt32LE(4) + Number(offset)));
   } finally {
     closeSync(fd);
   }
+}
+
+/** Every file path inside an asar archive. */
+export function asarFiles(file) {
+  return withAsar(file, (header) => listAsarEntries(header));
+}
+
+/** The commit a built app was stamped with, or null. */
+export function builtCommit(app) {
+  return withAsar(join(app, "Contents", "Resources", "app.asar"), (header, contents) =>
+    JSON.parse(contents(header.files["package.json"]).toString("utf8")).asterBuildCommit ?? null);
 }
 
 export function listAsarEntries(header, prefix = "") {
@@ -163,16 +179,26 @@ function verifySeal(app) {
   execFileSync("codesign", ["--verify", "--deep", "--strict", app], { stdio: "inherit" });
 }
 
+export function assertShippable(app) {
+  verifySeal(app);
+  const leaks = auditApp(app);
+  if (leaks.length) throw new Error(`refusing to ship: personal, secret or source files inside ASTER.app:\n  ${leaks.join("\n  ")}`);
+}
+
 function run(command, args, env) {
   console.log(`\n$ ${command} ${args.join(" ")}`);
   execFileSync(command, args, { cwd: root, env, stdio: "inherit" });
 }
 
-export function main(argv = process.argv.slice(2)) {
-  if (process.platform !== "darwin") throw new Error("package:dmg builds a macOS disk image and must run on a Mac");
-  const { arch } = parseArgs(argv);
+export function packageVersion() {
+  return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+}
+
+/** Build, seal and audit the app; `targets` are electron-builder's. */
+export function buildMac({ arch, targets = ["dmg"] }) {
+  if (process.platform !== "darwin") throw new Error("a macOS disk image must be built on a Mac");
   const env = buildEnv(arch);
-  const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+  const version = packageVersion();
 
   run("pnpm", ["package:prepare"], env);
   run("pnpm", ["build:speech"], env);
@@ -180,18 +206,15 @@ export function main(argv = process.argv.slice(2)) {
   run("pnpm", ["build:cua"], env);
   const developerId = hasDeveloperId(codesigningIdentities());
   if (!developerId) console.log("\nNo Developer ID certificate: sealing the app with an ad-hoc signature (friends use Open Anyway).");
-  run("pnpm", builderArgs(arch, { developerId, commit: headCommit() }), env);
+  run("pnpm", builderArgs(arch, { targets, developerId, commit: headCommit() }), env);
 
   const app = appPath(arch);
   const dmg = dmgPath(version, arch);
   if (!existsSync(app)) throw new Error(`electron-builder finished but ${app} is missing`);
   if (!existsSync(dmg)) throw new Error(`electron-builder finished but ${dmg} is missing`);
-  verifySeal(app);
-  const leaks = auditApp(app);
-  if (leaks.length) throw new Error(`refusing to ship: personal or secret files inside ASTER.app:\n  ${leaks.join("\n  ")}`);
+  assertShippable(app);
   const megabytes = (statSync(dmg).size / 1024 / 1024).toFixed(0);
   console.log(`\nASTER ${version} (${arch}) → ${dmg} (${megabytes} MB); contents audit clean`);
-  return dmg;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) buildMac(parseArgs(process.argv.slice(2)));

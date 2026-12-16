@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { createServer } from "node:http";
 import { createConnection } from "node:net";
@@ -32,7 +32,13 @@ const servers = [];
 const sockets = [];
 const tempDirs = [];
 
+// The account service's domain is an operator setting; ASTER has no default.
+beforeEach(() => {
+  vi.stubEnv("OMB_COMPANION_HOST_SUFFIX", "aster.example");
+});
+
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const socket of sockets.splice(0)) socket.destroy();
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
   for (const directory of tempDirs.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
@@ -56,30 +62,32 @@ describe("desktop companion endpoint", () => {
     expect(normalizeTailscaleCompanionEndpoint("http://HOST.example-tailnet.ts.net:9910/")).toBe(
       "http://host.example-tailnet.ts.net:9910",
     );
-    expect(normalizeDesktopCompanionEndpoint("https://c-opaque.openmausbot.com")).toBe(
-      "https://c-opaque.openmausbot.com",
+    expect(normalizeDesktopCompanionEndpoint("https://c-opaque.aster.example")).toBe(
+      "https://c-opaque.aster.example",
     );
-    expect(normalizeDesktopCompanionEndpoint("c-opaque.openmausbot.com")).toBe(
-      "https://c-opaque.openmausbot.com",
+    expect(normalizeDesktopCompanionEndpoint("c-opaque.aster.example")).toBe(
+      "https://c-opaque.aster.example",
     );
+    expect(normalizeDesktopCompanionEndpoint("https://c-opaque.aster.example", "")).toBe("");
+    expect(normalizeDesktopCompanionEndpoint("https://c-opaque.aster.example", "example")).toBe("");
     for (const endpoint of [
       "https://unrelated.example.com",
-      "http://c-opaque.openmausbot.com",
+      "http://c-opaque.aster.example",
       "http://10.0.0.4:8810",
       "http://host.local:8810",
       "https://10.0.0.4",
       "http://host.example-tailnet.ts.net/path",
-      "https://c-opaque.openmausbot.com/path",
+      "https://c-opaque.aster.example/path",
       "http://user@host.example-tailnet.ts.net",
       "http://host.example-tailnet.ts.net.evil.test",
-      "https://c-opaque.openmausbot.com.evil.test",
+      "https://c-opaque.aster.example.evil.test",
     ]) {
       expect(normalizeDesktopCompanionEndpoint(endpoint), endpoint).toBe("");
     }
   });
 
   it("validates, adds, and removes the encrypted credential document field", () => {
-    const hostedAccess = { ...access, endpoint: "https://c-opaque.openmausbot.com" };
+    const hostedAccess = { ...access, endpoint: "https://c-opaque.aster.example" };
     expect(desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: hostedAccess })).toEqual(
       hostedAccess,
     );
@@ -132,15 +140,15 @@ describe("desktop companion pairing", () => {
       }),
     );
     const paired = await pairDesktopCompanion({
-      endpoint: "https://c-opaque.openmausbot.com",
+      endpoint: "https://c-opaque.aster.example",
       code: "654321",
       deviceName: "Desktop client",
       requestId: "request-https-01",
       fetchImpl,
     });
-    expect(paired).toEqual({ ...access, endpoint: "https://c-opaque.openmausbot.com" });
+    expect(paired).toEqual({ ...access, endpoint: "https://c-opaque.aster.example" });
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://c-opaque.openmausbot.com/api/pair",
+      "https://c-opaque.aster.example/api/pair",
       expect.objectContaining({ method: "POST" }),
     );
   });

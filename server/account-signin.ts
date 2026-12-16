@@ -1,15 +1,15 @@
 // Sign in with your email on a hosted server. The emailed code comes from the
-// OpenMausBot control plane (the account service the desktop companion and
-// `openmausbot login` already use), and this server decides who is welcome
-// with an allow-list its owner controls. The result is an ordinary local
+// control plane named by OMB_CONTROL_PLANE_URL (none by default; the desktop
+// companion and `openmausbot login` use the same one), and this server decides
+// who is welcome with an allow-list its owner controls. The result is an ordinary local
 // session, the same thing a pairing code produces, so every gate applies.
 //
 // Why through the control plane rather than a mail provider per server: a
 // self-hoster then needs no email credentials at all; the code arrives from
-// accounts.openmausbot.com. The exchange happens server-side, so a browser
+// the account service. The exchange happens server-side, so a browser
 // only ever talks to this server, and a server with an empty allow-list does
-// not expose the routes.
-import { resolveCompanionControlPlaneURL } from "../electron/companion-account-service.mjs";
+// not expose the routes, nor does one without an account service.
+import { NO_ACCOUNT_SERVICE, resolveCompanionControlPlaneURL } from "../electron/companion-account-service.mjs";
 import { ControlPlaneError, createControlPlaneClient, normalizeAccountEmail, type ControlPlaneClient } from "../electron/control-plane-client.mjs";
 import type { Scope } from "./sessions.ts";
 
@@ -64,13 +64,13 @@ export function createEmailSignIn(options: {
   let client: ControlPlaneClient | null = options.client ?? null;
   const controlPlane = (): ControlPlaneClient => {
     if (client) return client;
-    const url = resolveCompanionControlPlaneURL({ isPackaged: true, environment: env });
-    if (!url) throw new Error("OMB_CONTROL_PLANE_URL is set but is not an https address");
+    const url = resolveCompanionControlPlaneURL({ environment: env });
+    if (!url) throw new Error(NO_ACCOUNT_SERVICE);
     client = createControlPlaneClient({ baseURL: url, fetchImpl: options.fetchImpl });
     return client;
   };
   return {
-    enabled: () => signInEnabled(allow()),
+    enabled: () => signInEnabled(allow()) && Boolean(options.client || resolveCompanionControlPlaneURL({ environment: env })),
     async start(rawEmail) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email) return { ok: false, status: 400, error: "enter a valid email address" };

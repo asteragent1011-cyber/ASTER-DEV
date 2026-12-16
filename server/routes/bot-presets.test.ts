@@ -5,12 +5,13 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { json, readBody } from "../harness/http.ts";
 import { createPresetStore, type OrgInstallStatus } from "../presets.ts";
 import { requiredScope } from "../request-auth.ts";
+import type { RoomPreset } from "../room-presets.ts";
 import { parsePackageDocument } from "../../shared/package-format.ts";
 import { createBotPresetRoutes } from "./bot-presets.ts";
 import { dispatchRoutes } from "./table.ts";
@@ -27,7 +28,15 @@ async function serve(statuses = new Map<string, OrgInstallStatus>()) {
   const folder = mkdtempSync(join(tmpdir(), "omb-preset-routes-"));
   folders.push(folder);
   const presets = createPresetStore(join(folder, "presets.json"));
-  const routes = [createBotPresetRoutes({ presets, orgStatuses: () => statuses })];
+  const made: Array<{ preset: RoomPreset; name: string; cwd: string | null }> = [];
+  const routes = [createBotPresetRoutes({
+    presets,
+    orgStatuses: () => statuses,
+    createRoom: async (preset, name, cwd) => {
+      made.push({ preset, name, cwd });
+      return { room: { id: "room-1", name }, bots: preset.members.map((member, index) => ({ id: `bot-${index}`, name: member.name })) };
+    },
+  })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const handled = await dispatchRoutes(routes, {
@@ -38,7 +47,7 @@ async function serve(statuses = new Map<string, OrgInstallStatus>()) {
   });
   servers.push(server);
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
-  return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, presets };
+  return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, presets, folder, made };
 }
 
 describe("/api/bot-presets through the route table", () => {
@@ -73,5 +82,30 @@ describe("/api/bot-presets through the route table", () => {
     expect(requiredScope("DELETE", "/api/bot-presets/p1")).toBe("admin");
     expect(requiredScope("POST", "/api/bots")).toBe("admin");
     expect(requiredScope("POST", "/api/teams/export")).toBe("admin");
+  });
+});
+
+describe("/api/room-presets through the route table", () => {
+  const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("makes the dev team for a project folder, led by its first member", async () => {
+    const { base, folder, made } = await serve();
+    const response = await post(`${base}/api/room-presets/dev-team`, { cwd: folder });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ room: { id: "room-1", name: `Dev team · ${basename(folder)}` }, bots: [{ name: "Architect" }, { name: "Coder" }, { name: "Reviewer" }] });
+    expect(made).toMatchObject([{ cwd: folder }]);
+    expect(made[0]!.preset.members.every((member) => member.soul.length > 100)).toBe(true);
+  });
+
+  it("makes nothing for an unknown preset or a folder that is not there", async () => {
+    const { base, folder, made } = await serve();
+    expect((await post(`${base}/api/room-presets/nope`, {})).status).toBe(404);
+    expect((await post(`${base}/api/room-presets/dev-team`, { cwd: join(folder, "gone") })).status).toBe(400);
+    expect((await post(`${base}/api/room-presets/dev-team`, { cwd: "relative" })).status).toBe(400);
+    expect(made).toEqual([]);
+  });
+
+  it("needs the admin scope, like creating any bot with instructions", () => {
+    expect(requiredScope("POST", "/api/room-presets/dev-team")).toBe("admin");
   });
 });

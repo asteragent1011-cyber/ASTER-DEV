@@ -3,8 +3,8 @@
 Install [Node.js](https://nodejs.org/) 24 or newer and pnpm, then run ASTER from a checkout:
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER.git
-cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
+cd ASTER-DEV
 pnpm install --frozen-lockfile
 pnpm aster
 ```

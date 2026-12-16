@@ -5,7 +5,7 @@
 Please **do not open a public issue** for security problems.
 
 - Use GitHub's private vulnerability reporting on the ASTER repository:
-  <https://github.com/asteragent1011-cyber/ASTER/security/advisories/new>. The report stays visible
+  <https://github.com/asteragent1011-cyber/ASTER-DEV/security/advisories/new>. The report stays visible
   only to you and the maintainers until a fix is published.
 - If the problem also affects upstream [OpenMausBot](https://github.com/milind-soni/OpenMausBot),
   please report it there as well, following the upstream security policy.

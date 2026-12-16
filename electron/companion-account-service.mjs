@@ -9,8 +9,6 @@ import {
   withoutManagedCompanionTunnelAccess,
 } from "./managed-companion-tunnel.mjs";
 
-export const DEFAULT_COMPANION_CONTROL_PLANE_URL = "https://accounts.openmausbot.com";
-
 export const COMPANION_CLIENT_INSTANCE_FIELD = "companionClientInstanceId";
 export const COMPANION_ACCOUNT_TOKEN_FIELD = "companionAccountToken";
 export const COMPANION_ACCOUNT_USER_ID_FIELD = "companionAccountUserId";
@@ -28,18 +26,14 @@ const DEFAULT_HEALTH_CACHE_MS = 30_000;
 const ownString = (document, field) =>
   typeof document?.[field] === "string" ? document[field] : "";
 
-/** Packaged builds have a safe hosted default. Development must opt into an
- * exact HTTPS origin (or HTTP loopback Worker) so a contributor never sends
- * an OTP or bearer to an accidental host. An explicitly invalid override
- * disables the feature instead of silently falling back to production. */
-export function resolveCompanionControlPlaneURL({
-  isPackaged,
-  environment = process.env,
-} = {}) {
-  if (Object.hasOwn(environment, "OMB_CONTROL_PLANE_URL")) {
-    return normalizeControlPlaneURL(environment.OMB_CONTROL_PLANE_URL);
-  }
-  return isPackaged ? DEFAULT_COMPANION_CONTROL_PLANE_URL : "";
+/** Why an account command or an email sign-in cannot run. */
+export const NO_ACCOUNT_SERVICE = "no account service is configured: set OMB_CONTROL_PLANE_URL to its https address";
+
+/** ASTER has no default account service. An operator opts in with an exact
+ * HTTPS origin (or an HTTP loopback Worker), so an OTP or bearer never goes to
+ * a host nobody chose. Unset or invalid means hosted access is off. */
+export function resolveCompanionControlPlaneURL({ environment = process.env } = {}) {
+  return normalizeControlPlaneURL(environment.OMB_CONTROL_PLANE_URL);
 }
 
 export function companionAccountCleanupPending(credentials) {

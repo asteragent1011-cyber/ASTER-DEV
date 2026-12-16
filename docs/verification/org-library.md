@@ -94,40 +94,6 @@ checks the following:
 - `POST /api/org-library/skills` puts an offered skill on a bot, switched on.
 - A `null` relay hides the shelf and keeps the bots.
 
-## Renderer
-
-```sh
-pnpm exec vitest run src/lib/org-library.test.ts
-OMB_UI_E2E=1 pnpm exec vitest run scripts/testing/org-library-ui.e2e.test.ts --silent=false
-```
-
-The first command renders the shelf cards and the preview to markup. It
-checks:
-
-- Add appears only for a checked file, and there is no confirm step;
-- Added, "Update OpenMausBot to add this", the Recommended badge, the
-  waiting-release sentence and "Withdrawn by …";
-- "Included skills — switched on";
-- a skills-only preview with no team;
-- the provenance line, which a bot imported from a file does not get.
-
-The second command runs a disposable `control-omb ui` app, with the key
-passed through `scripts/control-omb.ts`. It checks, in order:
-
-- Templates has no organization tab before any relay.
-- After the relay, **From Customer Co** is the first tab and opens first.
-- **Details of Sales desk** shows the skills switched on.
-- **Add Sales desk** adds the team in one click. Its skills are on and its
-  routines are paused.
-- The card then reads Added.
-- **Add Sales skills** adds in place.
-- The first bot's **Identity** shows "From Sales desk 1.3.0 · Acme
-  Partners".
-- **Skills → From Customer Co → Add follow-up to this bot** puts the skill
-  on, switched on.
-
-Screenshots go to `.omb-scratch/verify-evidence/org-library-*.png`.
-
 ## 2026-09-24: what was actually run
 
 This ran on macOS (arm64) against disposable fixtures only. These passed:
@@ -210,7 +176,7 @@ Each of these was mutation-checked, with the named test seen failing:
 - a withdrawal skipping a removed team's leftover skill, and acting on it
   again after the person switched it back on (the withdrawal test for a
   removed team);
-- the provenance line shown for a file stamp (`src/lib/org-library.test.ts`).
+- the provenance line shown for a file stamp.
 
 Not tested: an actual process kill. The stops are simulated by copying the
 installation's files mid-import. The order in which each bot's starter notes
@@ -229,7 +195,7 @@ them, and a team deleted whole notes all of its parts as well as becoming
 
 These passed: `pnpm typecheck`, `pnpm lint`, `pnpm i18n:check`, and
 `pnpm exec vitest run` on `server/org-library.test.ts`,
-`server/org-library.e2e.test.ts`, `src/lib/org-library.test.ts`,
+`server/org-library.e2e.test.ts`,
 `server/package-import.test.ts` and
 `scripts/testing/verification-docs.test.ts`.
 

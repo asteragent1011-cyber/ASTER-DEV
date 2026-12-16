@@ -383,7 +383,7 @@ export function VpsConnection() {
       <div className="mb-1.5 text-[12px] leading-relaxed text-ink-secondary">
         {t("keys.vps.descBefore")}
         <a
-          href="https://github.com/asteragent1011-cyber/ASTER/blob/main/docs/byo-vps.md"
+          href="https://github.com/asteragent1011-cyber/ASTER-DEV/blob/main/docs/byo-vps.md"
           target="_blank"
           rel="noopener noreferrer"
           className="text-accent hover:underline"

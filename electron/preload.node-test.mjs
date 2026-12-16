@@ -69,63 +69,8 @@ test("onOpenAppSettings subscribes to the exact app:open-settings channel, forwa
   assert.equal(cbCalls.length, 2);
 
   unsubscribe();
-  assert.equal(subscriberCount("app:open-settings"), 1, "the preload retains its cold-start listener");
+  assert.equal(subscriberCount("app:open-settings"), 0);
   emit("app:open-settings");
   assert.equal(cbCalls.length, 2);
 });
 
-test("an organisation action arriving before React subscriptions is delivered exactly once after mount", async () => {
-  emit("app:open-settings", "organization");
-  const calls = [];
-  const unsubscribe = exposed.api.onOpenAppSettings(section => calls.push(["app", section]));
-  const unsubscribePanel = exposed.api.onOpenAppSettings(section => calls.push(["panel", section]));
-  assert.deepEqual(calls, []);
-  await Promise.resolve();
-  assert.deepEqual(calls, [["app", "organization"], ["panel", "organization"]]);
-  unsubscribe(); unsubscribePanel();
-  const late = exposed.api.onOpenAppSettings(section => calls.push(["late", section]));
-  await Promise.resolve();
-  assert.equal(calls.length, 2, "later subscriptions must not reopen Settings");
-  late();
-});
-
-test("a transient subscription cannot consume a cold-start action before the actual mount", async () => {
-  emit("app:open-settings", "organization");
-  const calls = [];
-  exposed.api.onOpenAppSettings(section => calls.push(section))();
-  await Promise.resolve();
-  assert.deepEqual(calls, []);
-  const unsubscribe = exposed.api.onOpenAppSettings(section => calls.push(section));
-  await Promise.resolve();
-  assert.deepEqual(calls, ["organization"]);
-  unsubscribe();
-});
-
-test("native Settings requests accept only the fixed organisation section, Cloud link and plain Cloud settings", () => {
-  const calls = [];
-  const unsubscribe = exposed.api.onOpenAppSettings(section => calls.push(section));
-  emit("app:open-settings", "organization");
-  emit("app:open-settings", "cloud");
-  emit("app:open-settings", "cloud-settings");
-  emit("app:open-settings", "https://other.example");
-  emit("app:open-settings", "cloudAccount");
-  emit("app:open-settings", "openmausbot://cloud");
-  emit("app:open-settings", { section: "organization", url: "https://other.example" });
-  emit("app:open-settings", ["cloud"]);
-  assert.deepEqual(calls, ["organization", "cloud", "cloud-settings", undefined, undefined, undefined, undefined, undefined]);
-  unsubscribe();
-});
-
-test("a Cloud link arriving before React subscriptions is delivered exactly once after mount", async () => {
-  emit("app:open-settings", "https://other.example");
-  emit("app:open-settings", "cloud");
-  const calls = [];
-  const unsubscribe = exposed.api.onOpenAppSettings(section => calls.push(section));
-  await Promise.resolve();
-  assert.deepEqual(calls, ["cloud"]);
-  unsubscribe();
-  const late = exposed.api.onOpenAppSettings(section => calls.push(section));
-  await Promise.resolve();
-  assert.deepEqual(calls, ["cloud"], "later subscriptions must not reopen Settings");
-  late();
-});

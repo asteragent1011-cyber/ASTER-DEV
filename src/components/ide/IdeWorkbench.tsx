@@ -4,24 +4,30 @@
 // through /api/ide (desktop-owner only); turns go through the ordinary send
 // routes with the editor's context attached; terminals live in Electron's
 // main process.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
-import type * as Monaco from "monaco-editor";
-import { Bot as BotIcon, Brain, Files, FolderOpen, GitBranch, Loader2, PanelBottom, PanelRight, Search, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Bot as BotIcon, Brain, Files, FolderOpen, GitBranch, History, Loader2, PanelBottom, PanelRight, Search, Trash2, X } from "lucide-react";
 
-import { ApiError, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { ideApi, isSaveConflict, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/lib/ide/api";
-import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, languageForPath, parentOf, shortcutLabel } from "@/lib/ide/workbench";
+import { ideApi, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/lib/ide/api";
+import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, parentOf, shortcutLabel } from "@/lib/ide/workbench";
+import { announceOpenWorkspace, useCheckpointRequests, type CheckpointRequest } from "@/lib/ide/open-workspace";
+import { timelineRevision } from "@/lib/ide/timeline";
+import { isProjectPath, parseMemoryDocPath } from "@/lib/ide/documents";
+import { relativeTime } from "@/lib/memory";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
+import type { TimelineEntry } from "../../../shared/ide/checkpoints";
 import { applySkinTheme, setupMonaco } from "./monaco-setup";
-import { EditorArea, type EditorCallbacks, type RevealRequest, type TabInfo } from "./EditorArea";
+import { EditorArea, type EditorCallbacks } from "./EditorArea";
+import { errorText, useDocuments } from "./useDocuments";
 import { ExplorerPanel, type ExplorerHandle } from "./ExplorerPanel";
 import { SearchPanel } from "./SearchPanel";
 import { ScmPanel } from "./ScmPanel";
+import { CheckpointsPanel } from "./CheckpointsPanel";
 import { MemoryPanel } from "./MemoryPanel";
 import { QuickOpen } from "./QuickOpen";
 import { TerminalPanel, type TerminalHandle } from "./TerminalPanel";
-import { AssistantPane } from "./AssistantPane";
+import { AssistantPane, type AssistantTarget } from "./AssistantPane";
 import { StatusBar } from "./StatusBar";
 import { AskPopover, type AskRequest } from "./AskPopover";
 import { IdeComposerProvider, type IdeComposerBridge } from "./IdeComposerContext";
@@ -29,20 +35,7 @@ import { IdeComposerProvider, type IdeComposerBridge } from "./IdeComposerContex
 const LAST_WORKSPACE = "aster.ide.workspace";
 const LAYOUT = "aster.ide.layout";
 
-type Panel = "explorer" | "search" | "scm" | "memory";
-
-interface FileEntry {
-  model: Monaco.editor.ITextModel;
-  etag: string | null;
-  savedVersion: number;
-  listener: Monaco.IDisposable;
-  /** what is on disk after a conflicting change, for Compare / Overwrite */
-  disk?: { etag: string; content: string } | null;
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+type Panel = "explorer" | "search" | "scm" | "checkpoints" | "memory";
 
 /** The strip along the window's top edge. In the IDE's own window it is
  * the title bar: it drags the window and clears the macOS traffic lights
@@ -65,10 +58,13 @@ export default function IdeWorkbench() {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
 
-  const refresh = useCallback(() => ideApi.list().then(setWorkspaces).catch((e) => setError(message(e))), []);
+  const refresh = useCallback(() => ideApi.list().then(setWorkspaces).catch((e) => setError(errorText(e))), []);
   useEffect(() => { void refresh(); }, [refresh]);
 
   const workspace = workspaces?.find((candidate) => candidate.id === workspaceId) ?? null;
+  useEffect(() => {
+    if (workspaces) announceOpenWorkspace(workspace && { id: workspace.id, root: workspace.root });
+  }, [workspaces, workspace]);
   const choose = (id: string | null) => {
     setWorkspaceId(id);
     if (id) localStorage.setItem(LAST_WORKSPACE, id);
@@ -85,7 +81,7 @@ export default function IdeWorkbench() {
       setWorkspaces((current) => [opened, ...(current ?? []).filter((item) => item.id !== opened.id)]);
       choose(opened.id);
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     } finally {
       setOpening(false);
     }
@@ -149,6 +145,11 @@ export default function IdeWorkbench() {
   );
 }
 
+async function presentMemoryFiles(workspaceId: string): Promise<string[]> {
+  const found = await Promise.all(PROJECT_MEMORY_FILES.map((path) => ideApi.read(workspaceId, path).then(() => path, () => null)));
+  return found.filter((path) => path !== null);
+}
+
 function readLayout(): { side: number; ai: number; terminal: number } {
   try {
     const parsed = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}") as Partial<{ side: number; ai: number; terminal: number }>;
@@ -184,15 +185,8 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     return () => observer.disconnect();
   }, []);
   const fit = fitPanes({ width: rowWidth, side: layout.side, ai: layout.ai, sideOpen, aiOpen });
-  // A folded side panel opens over the editor from its activity icon, and
-  // folds again once a file opens or the editor is clicked.
-  const [peek, setPeek] = useState(false);
-  const sideShown = fit.side === "dock" || (fit.side === "folded" && peek);
-  const [tabs, setTabs] = useState<TabInfo[]>([]);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [cursor, setCursor] = useState<{ line: number; column: number } | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
-  const [reveal, setReveal] = useState<RevealRequest | null>(null);
   const [git, setGit] = useState<GitStatus | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [files, setFiles] = useState<{ list: string[]; loading: boolean } | null>(null);
@@ -200,12 +194,6 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const [ask, setAsk] = useState<(AskRequest & { terminal?: string; selection?: { path: string; startLine: number; endLine: number; text: string } }) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [searchFocus, setSearchFocus] = useState(0);
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
-
-  const filesRef = useRef(new Map<string, FileEntry>());
-  const diffOriginals = useRef(new Map<string, Monaco.editor.ITextModel>());
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
   const selectionRef = useRef<{ startLine: number; endLine: number; text: string } | null>(null);
   const explorer = useRef<ExplorerHandle>(null);
   const terminal = useRef<TerminalHandle>(null);
@@ -226,182 +214,15 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
 
   useEffect(() => { localStorage.setItem(LAYOUT, JSON.stringify(layout)); }, [layout]);
 
-  // ── models ─────────────────────────────────────────────────────────
-  const uriFor = useCallback((scheme: string, path: string) => monaco.Uri.from({ scheme, path: `/${id}/${path}` }), [monaco, id]);
+  const documents = useDocuments({ monaco, workspaceId: id, initialPaths: workspace.openTabs ?? [], onError: showError });
+  const { tabs, active, activeKey, openFile, openDiff, save, saveAllClean, syncWithDisk, syncMemory } = documents;
 
-  const syncDirty = useCallback((path: string) => {
-    const entry = filesRef.current.get(path);
-    if (!entry) return;
-    const dirty = entry.model.getAlternativeVersionId() !== entry.savedVersion;
-    setTabs((current) => current.map((tab) => (tab.path === path && tab.kind === "file" && tab.dirty !== dirty ? { ...tab, dirty } : tab)));
-  }, []);
-
-  const createEntry = useCallback((path: string, content: string, etag: string | null) => {
-    const uri = uriFor("aster-ide", path);
-    monaco.editor.getModel(uri)?.dispose();
-    const model = monaco.editor.createModel(content, languageForPath(path, monaco.languages.getLanguages()), uri);
-    const entry: FileEntry = { model, etag, savedVersion: model.getAlternativeVersionId(), listener: model.onDidChangeContent(() => syncDirty(path)) };
-    filesRef.current.set(path, entry);
-    return entry;
-  }, [monaco, uriFor, syncDirty]);
-
-  /** Load a file into a model once. "missing" files get an empty model
-   * when allowed (a diff of a deleted file). */
-  const ensureEntry = useCallback(async (path: string, opts: { allowMissing?: boolean } = {}): Promise<{ ok: true } | { ok: false; status: TabInfo["status"]; error?: string; image?: TabInfo["image"] }> => {
-    if (filesRef.current.has(path)) return { ok: true };
-    try {
-      const read = await ideApi.read(id, path);
-      if (read.kind === "image") return { ok: false, status: "image", image: { src: ideApi.imageUrl(id, path, read.version), size: read.size } };
-      if (read.kind !== "text") return { ok: false, status: read.kind };
-      if (!filesRef.current.has(path)) createEntry(path, read.content, read.etag);
-      return { ok: true };
-    } catch (error) {
-      if (opts.allowMissing && error instanceof ApiError && error.status === 404) {
-        if (!filesRef.current.has(path)) createEntry(path, "", null);
-        return { ok: true };
-      }
-      return { ok: false, status: "error", error: message(error) };
-    }
-  }, [id, createEntry]);
-
-  const upsertTab = useCallback((tab: TabInfo) => {
-    setTabs((current) => (current.some((existing) => existing.key === tab.key) ? current : [...current, tab]));
-    setActiveKey(tab.key);
-  }, []);
-
-  const patchTab = useCallback((key: string, patch: Partial<TabInfo>) => {
-    setTabs((current) => current.map((tab) => (tab.key === key ? { ...tab, ...patch } : tab)));
-  }, []);
-
-  const openFile = useCallback(async (path: string, at?: { line: number; column: number; length: number }) => {
-    upsertTab({ key: path, path, kind: "file", status: filesRef.current.has(path) ? "ready" : "loading", dirty: false });
-    const result = await ensureEntry(path);
-    patchTab(path, result.ok ? { status: "ready" } : { status: result.status, error: result.error, image: result.image });
-    if (at) setReveal({ path, ...at, nonce: Date.now() });
-    rerender();
-  }, [upsertTab, ensureEntry, patchTab]);
-
-  const openDiff = useCallback(async (path: string, against: "head" | "disk") => {
-    const key = `${against}:${path}`;
-    upsertTab({ key, path, kind: "diff", label: against === "head" ? "HEAD ↔ working" : "disk ↔ yours", status: "loading", dirty: false });
-    const result = await ensureEntry(path, { allowMissing: true });
-    if (!result.ok) {
-      patchTab(key, { status: result.status, error: result.error, image: result.image });
-      return;
-    }
-    let original: string;
-    try {
-      original = against === "head"
-        ? (await ideApi.gitHead(id, path)) ?? ""
-        : filesRef.current.get(path)?.disk?.content ?? "";
-    } catch (error) {
-      patchTab(key, { status: "error", error: message(error) });
-      return;
-    }
-    diffOriginals.current.get(key)?.dispose();
-    const uri = uriFor(`aster-ide-${against}`, path);
-    monaco.editor.getModel(uri)?.dispose();
-    diffOriginals.current.set(key, monaco.editor.createModel(original, languageForPath(path, monaco.languages.getLanguages()), uri));
-    patchTab(key, { status: "ready" });
-    rerender();
-  }, [upsertTab, ensureEntry, patchTab, id, uriFor, monaco]);
-
-  /** Drop models no tab shows any more. */
-  const collect = useCallback((remaining: readonly TabInfo[]) => {
-    const used = new Set(remaining.map((tab) => tab.path));
-    for (const [path, entry] of filesRef.current) {
-      if (used.has(path)) continue;
-      entry.listener.dispose();
-      entry.model.dispose();
-      filesRef.current.delete(path);
-    }
-    const keys = new Set(remaining.map((tab) => tab.key));
-    for (const [key, model] of diffOriginals.current) {
-      if (keys.has(key)) continue;
-      model.dispose();
-      diffOriginals.current.delete(key);
-    }
-  }, []);
-
-  const closeTab = useCallback((key: string) => {
-    const tab = tabsRef.current.find((candidate) => candidate.key === key);
-    if (!tab) return;
-    if (tab.kind === "file" && tab.dirty && !window.confirm(`${tab.path} has unsaved changes. Close it anyway?`)) return;
-    const index = tabsRef.current.indexOf(tab);
-    const remaining = tabsRef.current.filter((candidate) => candidate.key !== key);
-    // a diff of an unsaved file must not drop the edits with it
-    const keep = tab.kind === "diff" && filesRef.current.get(tab.path) && tabsRef.current.some((other) => other.kind === "file" && other.path === tab.path);
-    setTabs(remaining);
-    if (!keep) collect(remaining);
-    setActiveKey((current) => (current === key ? (remaining[Math.min(index, remaining.length - 1)]?.key ?? null) : current));
-  }, [collect]);
-
-  useEffect(() => () => {
-    for (const entry of filesRef.current.values()) { entry.listener.dispose(); entry.model.dispose(); }
-    filesRef.current.clear();
-    for (const model of diffOriginals.current.values()) model.dispose();
-    diffOriginals.current.clear();
-  }, []);
-
-  // reopen last session's tabs, remember the current ones
-  useEffect(() => {
-    for (const path of workspace.openTabs ?? []) void openFile(path);
-    // once per workspace mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    const paths = tabs.filter((tab) => tab.kind === "file").map((tab) => tab.path);
-    const timer = window.setTimeout(() => { void ideApi.saveTabs(id, paths).catch(() => {}); }, 800);
-    return () => window.clearTimeout(timer);
-  }, [tabs, id]);
-
-  // ── save, reload, overwrite ────────────────────────────────────────
-  const save = useCallback(async (path: string, opts: { overwrite?: boolean } = {}) => {
-    const entry = filesRef.current.get(path);
-    if (!entry) return false;
-    const content = entry.model.getValue();
-    const version = entry.model.getAlternativeVersionId();
-    const etag = opts.overwrite ? (entry.disk ? entry.disk.etag : null) : entry.etag;
-    try {
-      const saved = await ideApi.write(id, path, content, etag);
-      entry.etag = saved.etag;
-      entry.savedVersion = version;
-      entry.disk = undefined;
-      patchTab(path, { disk: undefined });
-      syncDirty(path);
-      return true;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409 && isSaveConflict(error.body)) {
-        entry.disk = error.body.current;
-        patchTab(path, { disk: error.body.current ? "changed" : "deleted" });
-        return false;
-      }
-      showError(message(error));
-      return false;
-    }
-  }, [id, patchTab, syncDirty, showError]);
-
-  const reloadFromDisk = useCallback(async (path: string) => {
-    const entry = filesRef.current.get(path);
-    if (!entry) return;
-    try {
-      const read = await ideApi.read(id, path);
-      if (read.kind !== "text") return;
-      entry.model.pushEditOperations([], [{ range: entry.model.getFullModelRange(), text: read.content }], () => null);
-      entry.etag = read.etag;
-      entry.savedVersion = entry.model.getAlternativeVersionId();
-      entry.disk = undefined;
-      patchTab(path, { disk: undefined });
-      syncDirty(path);
-    } catch (error) {
-      showError(message(error));
-    }
-  }, [id, patchTab, syncDirty, showError]);
-
-  const saveAllClean = useCallback(async () => {
-    const dirty = tabsRef.current.filter((tab) => tab.kind === "file" && tab.dirty && !tab.disk).map((tab) => tab.path);
-    await Promise.all(dirty.map((path) => save(path)));
-  }, [save]);
+  // A folded side panel opens over the editor from its activity icon, and
+  // folds again once a file opens or the editor is clicked.
+  const [peekOver, setPeekOver] = useState<{ tab: string | null } | null>(null);
+  const peek = peekOver !== null && peekOver.tab === activeKey;
+  const setPeek = (open: boolean) => setPeekOver(open ? { tab: activeKey } : null);
+  const sideShown = fit.side === "dock" || (fit.side === "folded" && peek);
 
   // ── what changed on disk (bots, terminals, other editors) ──────────
   const gitTimer = useRef<number | undefined>(undefined);
@@ -410,63 +231,24 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     gitTimer.current = window.setTimeout(() => { void ideApi.gitStatus(id).then(setGit).catch(() => {}); }, 300);
   }, [id]);
 
-  const checkMemoryFiles = useCallback(async () => {
-    const present = await Promise.all(PROJECT_MEMORY_FILES.map((path) => ideApi.read(id, path).then(() => path, () => null)));
-    setMemoryFiles(present.filter((path): path is (typeof PROJECT_MEMORY_FILES)[number] => path !== null));
-  }, [id]);
+  const checkMemoryFiles = useCallback(() => presentMemoryFiles(id).then(setMemoryFiles), [id]);
 
   useEffect(() => {
     refreshGit();
-    void checkMemoryFiles();
+    void presentMemoryFiles(id).then(setMemoryFiles);
     return () => window.clearTimeout(gitTimer.current);
-  }, [refreshGit, checkMemoryFiles]);
+  }, [refreshGit, id]);
 
   const onDiskChange = useCallback(async (batch: ChangeBatch) => {
     explorer.current?.refresh(batch.all ? "all" : batch.paths ?? []);
     refreshGit();
     setFiles(null);
-    const changed = batch.all ? [...filesRef.current.keys()] : (batch.paths ?? []).filter((path) => filesRef.current.has(path));
     if (batch.all || (batch.paths ?? []).some((path) => (PROJECT_MEMORY_FILES as readonly string[]).includes(path) || path === ".aster")) void checkMemoryFiles();
-    // pictures have no model: look again so the preview follows the file
-    const pictures = tabsRef.current.filter((tab) => tab.image && (batch.all || batch.paths?.includes(tab.path)));
-    for (const tab of pictures) {
-      const result = await ensureEntry(tab.path);
-      // a file being rewritten can be missing for a moment: keep its image
-      // info so the next change brings the preview back
-      patchTab(tab.key, result.ok ? { status: "ready", image: undefined } : { status: result.status, error: result.error, image: result.image ?? tab.image });
-    }
-    for (const path of changed) {
-      const entry = filesRef.current.get(path);
-      if (!entry) continue;
-      try {
-        const read = await ideApi.read(id, path);
-        if (read.kind !== "text" || read.etag === entry.etag) continue;
-        const dirty = entry.model.getAlternativeVersionId() !== entry.savedVersion;
-        if (entry.model.getValue() === read.content) {
-          entry.etag = read.etag;
-          if (!dirty) entry.savedVersion = entry.model.getAlternativeVersionId();
-          continue;
-        }
-        if (!dirty) {
-          entry.model.pushEditOperations([], [{ range: entry.model.getFullModelRange(), text: read.content }], () => null);
-          entry.etag = read.etag;
-          entry.savedVersion = entry.model.getAlternativeVersionId();
-          syncDirty(path);
-        } else {
-          entry.disk = { etag: read.etag, content: read.content };
-          patchTab(path, { disk: "changed" });
-        }
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) {
-          entry.disk = null;
-          patchTab(path, { disk: "deleted" });
-        }
-      }
-    }
-  }, [id, refreshGit, checkMemoryFiles, syncDirty, patchTab, ensureEntry]);
+    await syncWithDisk(batch);
+  }, [refreshGit, checkMemoryFiles, syncWithDisk]);
 
   const onDiskChangeRef = useRef(onDiskChange);
-  onDiskChangeRef.current = onDiskChange;
+  useEffect(() => { onDiskChangeRef.current = onDiskChange; }, [onDiskChange]);
   useEffect(() => {
     const source = new EventSource(ideApi.eventsUrl(id));
     source.addEventListener("change", (event) => {
@@ -482,7 +264,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     setQuickOpen(true);
     setFiles((current) => {
       if (current) return current;
-      ideApi.files(id).then((result) => setFiles({ list: result.files, loading: false })).catch((error) => { setFiles({ list: [], loading: false }); showError(message(error)); });
+      ideApi.files(id).then((result) => setFiles({ list: result.files, loading: false })).catch((error) => { setFiles({ list: [], loading: false }); showError(errorText(error)); });
       return { list: [], loading: true };
     });
   }, [id, showError]);
@@ -493,22 +275,23 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const group = assistant?.kind === "room" ? state.groups.find((candidate) => candidate.id === assistant.id) : undefined;
   const targetName = bot?.name ?? group?.name ?? null;
   const askLabel = bot ? `Ask ${bot.name}` : group ? `Send to ${group.name}` : "Ask ASTER";
-  const active = tabs.find((tab) => tab.key === activeKey) ?? null;
   const activePath = active?.path;
+  // what the assistant is told is open: files of the folder only
+  const contextPath = activePath && isProjectPath(activePath) ? activePath : undefined;
+  const language = active?.model?.getLanguageId();
 
   const snapshot = useCallback((extra: { selection?: { path: string; startLine: number; endLine: number; text: string }; terminal?: string } = {}) => {
-    const entry = activePath ? filesRef.current.get(activePath) : undefined;
     return captureEditorContext({
       root,
       name: workspace.name,
-      ...(activePath ? { activeFile: activePath } : {}),
-      ...(cursor && activePath ? { cursor } : {}),
-      openTabs: tabsRef.current.filter((tab) => tab.kind === "file").map((tab) => tab.path),
+      ...(contextPath ? { activeFile: contextPath } : {}),
+      ...(cursor && contextPath ? { cursor } : {}),
+      openTabs: tabs.filter((tab) => tab.kind === "file" && isProjectPath(tab.path)).map((tab) => tab.path),
       memoryFiles,
-      ...(extra.selection ? { selection: { ...extra.selection, ...(entry ? { language: entry.model.getLanguageId() } : {}) } } : {}),
+      ...(extra.selection ? { selection: { ...extra.selection, ...(language ? { language } : {}) } } : {}),
       ...(extra.terminal ? { terminal: extra.terminal } : {}),
     });
-  }, [root, workspace.name, activePath, cursor, memoryFiles]);
+  }, [root, workspace.name, contextPath, cursor, memoryFiles, tabs, language]);
 
   // The assistant pane's own composer: every send carries the editor's
   // state (and saves clean edits first, so the turn's checkpoint and the
@@ -516,21 +299,22 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const composerBridge = useMemo<IdeComposerBridge>(() => ({
     capture() {
       void saveAllClean();
-      const selection = selectionRef.current && activePath ? { path: activePath, ...selectionRef.current } : undefined;
+      const selection = selectionRef.current && contextPath ? { path: contextPath, ...selectionRef.current } : undefined;
       return snapshot(selection ? { selection } : {});
     },
-  }), [saveAllClean, snapshot, activePath]);
+  }), [saveAllClean, snapshot, contextPath]);
 
-  const bind = useCallback(async (kind: "bot" | "room", targetId: string) => {
+  const bind = useCallback(async (target: AssistantTarget) => {
     try {
-      onWorkspace(await ideApi.bind(id, kind, targetId));
+      const chosen = target === "devTeam" ? { kind: "room" as const, id: await ideApi.createDevTeam(root) } : target;
+      onWorkspace(await ideApi.bind(id, chosen));
     } catch (error) {
-      showError(message(error));
+      showError(errorText(error));
     }
-  }, [id, onWorkspace, showError]);
+  }, [id, root, onWorkspace, showError]);
 
   const unbind = useCallback(() => {
-    void ideApi.unbind(id).then(onWorkspace).catch((error) => showError(message(error)));
+    void ideApi.unbind(id).then(onWorkspace).catch((error) => showError(errorText(error)));
   }, [id, onWorkspace, showError]);
 
   const submitAsk = async (text: string) => {
@@ -552,9 +336,9 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
 
   const askAboutSelection = () => {
     const selection = selectionRef.current;
-    if (!selection || !activePath) return;
+    if (!selection || !contextPath) return;
     if (!targetName) return needAssistant();
-    setAsk({ kind: "selection", label: `${activePath}:${selection.startLine}-${selection.endLine}`, defaultText: "", targetName, selection: { path: activePath, ...selection } });
+    setAsk({ kind: "selection", label: `${contextPath}:${selection.startLine}-${selection.endLine}`, defaultText: "", targetName, selection: { path: contextPath, ...selection } });
   };
 
   const sendTerminal = (text: string) => {
@@ -564,11 +348,39 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     setAsk({ kind: "terminal", label: first.slice(0, 120), defaultText: "This failed in the terminal. Find the cause and fix it.", targetName, terminal: text });
   };
 
-  const openBotMemory = bot ? () => dispatch({ type: "toggleSettings", open: true, section: "memory", botId: bot.id }) : undefined;
+  const openCheckpointDiff = useCallback((path: string, entry: TimelineEntry) => {
+    void openDiff(path, { kind: "checkpoint", hash: entry.hash, label: `Checkpoint · ${relativeTime(entry.at)}` });
+  }, [openDiff]);
+  const [checkpointFocus, setCheckpointFocus] = useState<CheckpointRequest | null>(null);
+  useCheckpointRequests(root, (request) => {
+    setSideOpen(true);
+    setPanel("checkpoints");
+    if (fit.side === "folded") setPeek(true);
+    setCheckpointFocus(request);
+  });
+
+  const revision = timelineRevision(Boolean(bot?.busy ?? group?.busyBotId), bot?.messages ?? group?.messages ?? []);
+  const members = bot ? [bot] : (group?.memberIds ?? []).flatMap((memberId) => state.bots.find((candidate) => candidate.id === memberId) ?? []);
+  // a bot writes to its memory during its turns: open pages follow
+  useEffect(() => { void syncMemory(); }, [revision, syncMemory]);
+  const bots = state.bots;
+  const displayPath = useCallback((path: string) => {
+    const memory = parseMemoryDocPath(path);
+    return memory ? `${bots.find((candidate) => candidate.id === memory.botId)?.name ?? "Removed blob"}'s memory/${memory.path.replace(/^memory\//, "")}` : path;
+  }, [bots]);
+
+  // saving a merge means "this replaces the version on the left"
+  const merging = active?.diff?.editable === true;
+  const [memorySaves, setMemorySaves] = useState(0);
+  const saveActive = useCallback(async () => {
+    if (!activePath) return;
+    const saved = await save(activePath, { overwrite: merging });
+    if (saved && !isProjectPath(activePath)) setMemorySaves((count) => count + 1);
+  }, [activePath, save, merging]);
 
   // ── keyboard ───────────────────────────────────────────────────────
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
-  keyHandler.current = (event) => {
+  const onKey = (event: KeyboardEvent) => {
     const mod = event.metaKey || event.ctrlKey;
     if (event.ctrlKey && event.key === "`") { event.preventDefault(); setTerminalOpen((open) => !open); return; }
     if (!mod) return;
@@ -576,8 +388,9 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     if (key === "p" && !event.shiftKey) { event.preventDefault(); openQuick(); }
     else if (key === "f" && event.shiftKey) { event.preventDefault(); setSideOpen(true); setPanel("search"); setSearchFocus((n) => n + 1); }
     else if (key === "b" && !event.shiftKey) { event.preventDefault(); setSideOpen((open) => !open); }
-    else if (key === "s" && activePath && active?.kind === "file") { event.preventDefault(); void save(activePath); }
+    else if (key === "s" && activePath && (active?.kind === "file" || merging)) { event.preventDefault(); void saveActive(); }
   };
+  useEffect(() => { keyHandler.current = onKey; });
   useEffect(() => {
     const listener = (event: KeyboardEvent) => keyHandler.current(event);
     window.addEventListener("keydown", listener, true);
@@ -585,19 +398,16 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   }, []);
 
   const callbacks = useMemo<EditorCallbacks>(() => ({
-    onSave: () => { if (activePath) void save(activePath); },
+    onSave: () => void saveActive(),
     onQuickOpen: openQuick,
     onCursor: setCursor,
     onSelection: (selection) => {
       selectionRef.current = selection;
       setHasSelection(Boolean(selection?.text.trim()));
     },
-  }), [activePath, save, openQuick]);
+  }), [saveActive, openQuick]);
 
-  const entry = activePath ? filesRef.current.get(activePath) : undefined;
-  const diffOriginal = active?.kind === "diff" ? diffOriginals.current.get(active.key) : undefined;
   const decorations = useMemo(() => gitDecorations(git?.files ?? []), [git]);
-  useEffect(() => { setPeek(false); }, [activeKey]);
 
   // ── layout ─────────────────────────────────────────────────────────
   const drag = (axis: "side" | "ai" | "terminal") => (event: React.PointerEvent) => {
@@ -619,7 +429,8 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     { id: "explorer", label: "Explorer", icon: <Files size={20} /> },
     { id: "search", label: `Search (${shortcutLabel("F", { shift: true })})`, icon: <Search size={20} /> },
     { id: "scm", label: "Source control", icon: <GitBranch size={20} />, badge: git?.files.length || undefined },
-    { id: "memory", label: "Project memory", icon: <Brain size={20} /> },
+    { id: "checkpoints", label: "Checkpoints", icon: <History size={20} /> },
+    { id: "memory", label: "Memory", icon: <Brain size={20} /> },
   ];
 
   return (
@@ -688,9 +499,27 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
                 {panel === "search" && (
                   <SearchPanel workspaceId={id} focusNonce={searchFocus} onOpen={(path, line, column, length) => void openFile(path, { line, column, length })} />
                 )}
-                {panel === "scm" && <ScmPanel status={git} onOpenDiff={(path) => void openDiff(path, "head")} onRefresh={refreshGit} />}
+                {panel === "scm" && <ScmPanel status={git} onOpenDiff={(path) => void openDiff(path, { kind: "head" })} onRefresh={refreshGit} />}
+                {panel === "checkpoints" && (
+                  <CheckpointsPanel
+                    workspace={workspace}
+                    revision={revision}
+                    focus={checkpointFocus}
+                    onOpenDiff={openCheckpointDiff}
+                    onError={showError}
+                  />
+                )}
                 {panel === "memory" && (
-                  <MemoryPanel workspaceId={id} present={memoryFiles} botName={bot?.name} onOpen={(path) => void openFile(path)} onOpenBotMemory={openBotMemory} onCreated={() => void checkMemoryFiles()} onError={showError} />
+                  <MemoryPanel
+                    workspaceId={id}
+                    present={memoryFiles}
+                    bots={members}
+                    revision={`${revision}:${memorySaves}`}
+                    onOpen={(path) => void openFile(path)}
+                    onProjectFilesChanged={() => void checkMemoryFiles()}
+                    onReverted={(path) => void syncWithDisk({ paths: [path] })}
+                    onError={showError}
+                  />
                 )}
               </aside>
               {fit.side === "dock" && <div role="separator" aria-orientation="vertical" onPointerDown={drag("side")} className="w-1 shrink-0 cursor-col-resize bg-hairline/30 hover:bg-accent/50" />}
@@ -704,18 +533,17 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
                 theme={theme}
                 tabs={tabs}
                 activeKey={activeKey}
-                model={active?.kind === "file" ? entry?.model ?? null : null}
-                diff={active?.kind === "diff" && entry && diffOriginal ? { original: diffOriginal, modified: entry.model } : null}
                 callbacks={callbacks}
-                reveal={reveal}
+                reveal={documents.reveal}
                 askLabel={askLabel}
-                hasSelection={hasSelection}
-                onActivate={setActiveKey}
-                onClose={closeTab}
+                hasSelection={hasSelection && contextPath !== undefined}
+                displayPath={displayPath}
+                onActivate={documents.setActiveKey}
+                onClose={documents.closeTab}
                 onAsk={askAboutSelection}
-                onReload={(path) => void reloadFromDisk(path)}
+                onReload={(path) => void documents.reloadFromDisk(path)}
                 onOverwrite={(path) => void save(path, { overwrite: true })}
-                onCompareDisk={(path) => void openDiff(path, "disk")}
+                onCompareDisk={(path) => void openDiff(path, { kind: "disk" })}
               />
               {ask && <AskPopover request={ask} onSubmit={(text) => void submitAsk(text)} onClose={() => setAsk(null)} />}
             </div>
@@ -749,7 +577,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
           workspace={workspace}
           git={git}
           cursor={active?.kind === "file" && active.status === "ready" ? cursor : null}
-          language={entry && active?.kind === "file" ? entry.model.getLanguageId() : null}
+          language={active?.kind === "file" && language ? language : null}
           terminalOpen={terminalOpen}
           onToggleTerminal={() => setTerminalOpen((open) => !open)}
           onOpenScm={() => { setSideOpen(true); setPanel("scm"); }}

@@ -48,11 +48,13 @@ const cleanLabel = (value, fallback) => {
   return label || fallback;
 };
 
-/** Pairing tokens may travel through a verified OpenMausBot HTTPS endpoint or
- * an explicit Tailscale MagicDNS name. WireGuard protects cleartext HTTP on
+/** Pairing tokens may travel through an HTTPS endpoint under the account
+ * service's own domain (OMB_COMPANION_HOST_SUFFIX, none by default) or an
+ * explicit Tailscale MagicDNS name. WireGuard protects cleartext HTTP on
  * the latter; accepting LAN IPs there would silently turn the long-lived
  * bearer into plaintext Wi-Fi traffic. */
-export function normalizeDesktopCompanionEndpoint(value) {
+export function normalizeDesktopCompanionEndpoint(value, hostSuffix = process.env.OMB_COMPANION_HOST_SUFFIX) {
+  const suffix = String(hostSuffix ?? "").trim().toLowerCase().replace(/^\.+/, "");
   let raw = String(value ?? "").trim();
   if (!raw) return "";
   if (!/^https?:\/\//i.test(raw)) {
@@ -67,7 +69,7 @@ export function normalizeDesktopCompanionEndpoint(value) {
   const hostname = parsed.hostname.toLowerCase();
   const tailscaleHttp = parsed.protocol === "http:" && hostname.endsWith(".ts.net");
   const managedHttps =
-    parsed.protocol === "https:" && hostname.endsWith(".openmausbot.com");
+    parsed.protocol === "https:" && suffix.includes(".") && hostname.endsWith(`.${suffix}`);
   if (
     (!tailscaleHttp && !managedHttps) ||
     parsed.username ||

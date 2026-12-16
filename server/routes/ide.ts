@@ -5,9 +5,12 @@
 import { z } from "zod";
 
 import { IdeFileConflict, listFolder, makeFolder, readImage, readText, renamePath, writeText } from "../ide/fs.ts";
+import { diffBetween, fileAt } from "../checkpoints.ts";
+import type { ProposedEdits } from "../ide/file-edits.ts";
 import { gitStatus, headText } from "../ide/git.ts";
 import { IdePathError } from "../ide/safe-path.ts";
 import { listFiles, searchText } from "../ide/search.ts";
+import { checkpointOwner, listTimeline, worksIn, type TimelineStore } from "../ide/timeline.ts";
 import type { WorkspaceWatchers } from "../ide/watch.ts";
 import type { IdeAssistant, IdeWorkspace, IdeWorkspaces } from "../ide/workspaces.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
@@ -15,6 +18,8 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 export interface IdeRouteDeps {
   workspaces: IdeWorkspaces;
   watchers: WorkspaceWatchers;
+  store: TimelineStore;
+  proposedEdits: Pick<ProposedEdits, "inside">;
   /** Start a new task for this bot that works in `root`; its thread id. */
   bindBot(botId: string, root: string, title: string): string | null;
   /** Point this room's desk at `root` and open a new task in it; its thread id. */
@@ -23,10 +28,11 @@ export interface IdeRouteDeps {
 
 const WRITE_BODY_LIMIT = 6 * 1024 * 1024;
 const KEEPALIVE_MS = 25_000;
+const MAX_DIFF_FILES = 2_000;
 
 const openSchema = z.object({ root: z.string().min(1).max(4096) }).strict();
 const patchSchema = z.object({ openTabs: z.array(z.string().max(4096)).max(50) }).strict();
-const bindSchema = z.object({ kind: z.enum(["bot", "room"]), id: z.string().regex(/^[\w-]+$/) }).strict();
+const bindSchema = z.object({ kind: z.enum(["bot", "room"]), id: z.string().regex(/^[\w-]+$/), threadId: z.string().regex(/^[\w-]+$/).optional() }).strict();
 const writeSchema = z.object({ path: z.string().min(1), content: z.string(), etag: z.string().max(200).nullable() }).strict();
 const mkdirSchema = z.object({ path: z.string().min(1) }).strict();
 const renameSchema = z.object({ from: z.string().min(1), to: z.string().min(1) }).strict();
@@ -66,6 +72,13 @@ export function createIdeRoutes(deps: IdeRouteDeps): RouteHandler {
         return PASS;
       }
 
+      const checkpoint = path.match(/^\/api\/ide\/checkpoints(?:\/([0-9a-f]{40})\/(diff|file))?$/);
+      if (checkpoint && method === "GET") {
+        const workspace = deps.workspaces.get(url.searchParams.get("ws") ?? "");
+        if (!workspace) return json(res, 404, { error: "no such workspace" });
+        return await handleCheckpoint(ctx, deps, workspace, checkpoint[1], checkpoint[2]);
+      }
+
       const m = path.match(/^\/api\/ide\/workspaces\/([\w-]+)(?:\/(.+))?$/);
       if (!m) return PASS;
       const workspace = deps.workspaces.get(m[1]!);
@@ -76,6 +89,21 @@ export function createIdeRoutes(deps: IdeRouteDeps): RouteHandler {
       return fail(ctx, error);
     }
   };
+}
+
+/** The timeline, or one of its checkpoints against the folder as it is now. */
+async function handleCheckpoint(ctx: RouteContext, deps: IdeRouteDeps, workspace: IdeWorkspace, hash: string | undefined, view: string | undefined) {
+  const { res, json, url } = ctx;
+  if (!hash) return json(res, 200, { checkpoints: await listTimeline(deps.store, workspace) });
+  const botId = await checkpointOwner(deps.store, workspace, hash);
+  if (!botId) return json(res, 404, { error: "no such checkpoint" });
+  if (view === "file") {
+    const file = await fileAt(botId, workspace.root, hash, url.searchParams.get("path") ?? "");
+    return file ? json(res, 200, file) : json(res, 409, { error: "the checkpoint could not be read" });
+  }
+  const files = await diffBetween(botId, workspace.root, hash, undefined, abortOnClose(ctx));
+  if (!files) return json(res, 409, { error: "the checkpoint could not be compared" });
+  return json(res, 200, { files: files.slice(0, MAX_DIFF_FILES), ...(files.length > MAX_DIFF_FILES ? { truncated: files.length - MAX_DIFF_FILES } : {}) });
 }
 
 async function handleWorkspace(ctx: RouteContext, deps: IdeRouteDeps, workspace: IdeWorkspace, sub: string, method: string, url: URL) {
@@ -95,12 +123,15 @@ async function handleWorkspace(ctx: RouteContext, deps: IdeRouteDeps, workspace:
     case "POST bind": {
       const parsed = bindSchema.safeParse(await ctx.readBody(ctx.req));
       if (!parsed.success) return json(res, 400, { error: "kind (bot or room) and id required" });
+      const { kind, id, threadId: earlier } = parsed.data;
+      // Going back to an assistant used here before continues its task.
+      if (earlier && worksIn(deps.store, { kind, id, threadId: earlier }, root)) {
+        return json(res, 200, { workspace: deps.workspaces.update(workspace.id, { assistant: { kind, id, threadId: earlier } }) });
+      }
       const title = `IDE · ${workspace.name}`;
-      const threadId = parsed.data.kind === "bot"
-        ? deps.bindBot(parsed.data.id, root, title)
-        : deps.bindRoom(parsed.data.id, root, title);
-      if (!threadId) return json(res, 404, { error: parsed.data.kind === "bot" ? "no such bot" : "no such room" });
-      const assistant: IdeAssistant = { kind: parsed.data.kind, id: parsed.data.id, threadId };
+      const threadId = kind === "bot" ? deps.bindBot(id, root, title) : deps.bindRoom(id, root, title);
+      if (!threadId) return json(res, 404, { error: kind === "bot" ? "no such bot" : "no such room" });
+      const assistant: IdeAssistant = { kind, id, threadId };
       return json(res, 200, { workspace: deps.workspaces.update(workspace.id, { assistant }) });
     }
     case "POST unbind":
@@ -109,6 +140,8 @@ async function handleWorkspace(ctx: RouteContext, deps: IdeRouteDeps, workspace:
       return json(res, 200, await listFolder(root, url.searchParams.get("path") ?? ""));
     case "GET file":
       return json(res, 200, readText(root, url.searchParams.get("path") ?? ""));
+    case "GET proposed-edits":
+      return json(res, 200, deps.proposedEdits.inside(root, url.searchParams.get("thread") ?? "", url.searchParams.get("request") ?? ""));
     case "GET image": {
       const image = readImage(root, url.searchParams.get("path") ?? "");
       res.writeHead(200, {

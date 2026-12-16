@@ -40,7 +40,7 @@ describe("remembering exact command approvals", () => {
     const fullCommand = `git diff ${"path/to/another-file ".repeat(30)}-- final-file.txt`;
     const summary = fullCommand.slice(0, 200) + "…";
     const pending = pendingApprovals([message({ subtitle: summary, commandAllowlist: { ...commandAllowlist, command: fullCommand } })])[0]!;
-    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0 }));
+    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, threadId: "thread", count: 1, index: 0 }));
     expect(html).toContain(fullCommand);
     expect(html).toContain("-- final-file.txt");
     expect(html).not.toContain(summary);
@@ -49,7 +49,7 @@ describe("remembering exact command approvals", () => {
   it("keeps the provider summary when there is no exact command to remember", () => {
     const summary = "Review the proposed file changes.";
     const pending = pendingApprovals([message({ subtitle: summary, commandAllowlist: undefined })])[0]!;
-    expect(renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0 }))).toContain(summary);
+    expect(renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, threadId: "thread", count: 1, index: 0 }))).toContain(summary);
   });
 
   it("forwards eligibility supplied by the server without deriving a grant from the tool label", () => {

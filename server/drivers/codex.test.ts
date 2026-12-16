@@ -1523,6 +1523,19 @@ describe("CodexDriver turns (fake app-server)", () => {
     await recorder.until((event) => event.type === "turn.completed");
   });
 
+  it.each([
+    { name: "file change item", method: "item/fileChange/requestApproval", params: { itemId: "change-1" }, item: { id: "change-1", type: "fileChange", changes: [{ path: "new.ts", kind: { type: "add" }, diff: "n\n" }] } },
+    { name: "legacy patch", method: "applyPatchApproval", params: { fileChanges: { "new.ts": { add: { content: "n\n" } } } } },
+  ])("says which files an edit request changes: $name", async (request) => {
+    await create({ mode: "approval" });
+    process.env.FAKE_CODEX_APPROVAL_REQUEST = JSON.stringify(request);
+    await instance.adapter.sendTurn({ threadId: "t-file-edits", text: "go", cwd: scratch });
+    const opened = await recorder.until((event) => event.type === "request.opened");
+    expect(opened).toMatchObject({ tool: "edit", fileEdits: [{ path: join(realpathSync(scratch), "new.ts"), change: { kind: "write", content: "n\n" } }] });
+    await instance.adapter.respondToRequest("t-file-edits", opened.requestId!, { behavior: "deny" });
+    await recorder.until((event) => event.type === "turn.completed");
+  });
+
   it("does not infer a helper's working directory from the parent turn", async () => {
     await create({ mode: "approval" });
     process.env.FAKE_CODEX_APPROVAL_REQUEST = JSON.stringify({

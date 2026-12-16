@@ -27,7 +27,6 @@ import {
   type AsterBlobId,
 } from "@/lib/aster-blobs";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
-import { useOrganizationBranding } from "@/lib/use-organization-branding";
 
 type AvatarPatch = Partial<
   Pick<Bot, "avatarCrop" | "avatarUrl" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "color" | "mascotBody">
@@ -266,7 +265,6 @@ export function BotProfileAvatarCard({
 }) {
   const { flushBotPatches } = useStore();
   const { request: api, uploadAvatar } = useBotEditor();
-  const organization = useOrganizationBranding();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [savingConnection, setSavingConnection] = useState(false);
@@ -361,15 +359,6 @@ export function BotProfileAvatarCard({
       </div>
 
       <div className="p-3">
-        {Boolean(organization?.icons.length) && <div className="mb-3 border-b border-hairline/40 pb-3">
-          <div className="mb-2 text-[13px] font-medium text-ink-secondary">{organization!.name} icons</div>
-          <div className="flex flex-wrap gap-2">{organization!.icons.map(icon => <button key={icon.id} type="button" disabled={busy} title={icon.name} aria-label={`Use ${icon.name} icon`} className="flex size-12 items-center justify-center rounded-lg border border-hairline/40 hover:bg-control disabled:opacity-50" onClick={() => {
-            // Use the normal attachment path, so chosen icons survive removal
-            // from Admin and travel with the user's own workspace backups.
-            const bytes = Uint8Array.from(atob(icon.image.slice(22)), byte => byte.charCodeAt(0));
-            void upload(new File([bytes], `${icon.id}.png`, { type: "image/png" }));
-          }}><img src={icon.image} alt="" className="size-10 rounded-md object-contain" /></button>)}</div>
-        </div>}
         {showsPicture ? (
           <AvatarFraming bot={bot} disabled={busy} onPatch={onPatch} />
         ) : (

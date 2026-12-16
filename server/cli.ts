@@ -17,8 +17,8 @@
 // `serve` starts the server, waits for it, and prints a pairing link with a
 // QR code: scan it with the phone or open it on a laptop. `--tailscale` asks
 // Tailscale to terminate HTTPS for it and uses the MagicDNS name in the link.
-// `--tunnel` (after `login`) serves at a public https://….openmausbot.com
-// address through a Cloudflare tunnel: no domain, no proxy, no open port.
+// `--tunnel` (after `login`) serves at a public address from the
+// account service through a Cloudflare tunnel: no proxy, no open port.
 //
 // This module only exports; openmausbot.ts is the entry that runs main(), so
 // bundling this file into other entries (pair-cli.ts) never runs it twice.
@@ -36,7 +36,7 @@ import qrcode from "qrcode-terminal";
 import { parseAllowList } from "./account-signin.ts";
 import { appendAdminAction, flushAdminActivity, sharedSignIn } from "./admin-activity.ts";
 import { bindDecisionRetention, decisionRetentionDays } from "./decision-log.ts";
-import { hostedWorkspaceConfigured } from "./enterprise.ts";
+import { hostedWorkspaceConfigured } from "./edition.ts";
 import { resolveLoopbackTrust } from "./request-auth.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { ensureCaddy, normalizeDomainOption, startCaddy, type RunningCaddy } from "./caddy.ts";
@@ -65,6 +65,7 @@ import {
   type ManagedTunnelAccess,
   type RunningTunnel,
 } from "./tunnel.ts";
+import { NO_ACCOUNT_SERVICE, resolveCompanionControlPlaneURL } from "../electron/companion-account-service.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -260,8 +261,9 @@ serve   starts the server without prompts and prints a pairing link + QR code
 pair    mints a pairing code against a running server (--client: chat only)
 sessions lists paired devices; "sessions revoke ID" signs one out
 status  what the server says about itself
-login   signs this machine in to an OpenMausBot account (an emailed code)
-        and reserves its public address for --tunnel
+login   signs this machine in to the account service named by
+        OMB_CONTROL_PLANE_URL (an emailed code) and reserves its public
+        address for --tunnel
 logout  releases that address and signs out
 access  who may sign in with an emailed code at /pair: an address or
         @domain; --chat-only gives chat and approvals without settings.
@@ -287,9 +289,9 @@ fleet   many client workspaces on one Linux server, each its own account,
 --tailscale  serve over your tailnet: Tailscale terminates HTTPS and the
              link uses this machine's MagicDNS name (needs Tailscale signed in
              and HTTPS certificates enabled for the tailnet)
---tunnel     serve at a public https://….openmausbot.com address through a
-             Cloudflare tunnel: no domain, no proxy, no open port. Run
-             \`openmausbot login\` once on this machine first.
+--tunnel     serve at a public address from your account service through a
+             Cloudflare tunnel: no proxy, no open port. Set
+             OMB_CONTROL_PLANE_URL and run \`openmausbot login\` once first.
 --domain     serve at https://HOST on your own domain: a pinned Caddy is
              downloaded once and run alongside the server, and gets the
              certificate itself. Point the domain's DNS at this machine and
@@ -741,12 +743,12 @@ export async function runLogin(options: CliOptions, io: CliIo = defaultIo()): Pr
     return 1;
   }
   if (!account.controlPlane) {
-    io.error("OMB_CONTROL_PLANE_URL is set but is not an https address");
+    io.error(NO_ACCOUNT_SERVICE);
     return 1;
   }
   const existing = describeTunnelAccount(account.credentials.read());
   if (existing.address) io.log(`already signed in as ${existing.email ?? "?"} (${existing.address}); signing in again refreshes it`);
-  const email = (options.email ?? (await io.ask("Email for your OpenMausBot account: "))).trim();
+  const email = (options.email ?? (await io.ask("Email for your account: "))).trim();
   if (!email) {
     io.error("an email address is needed: openmausbot login --email you@example.com");
     return 1;
@@ -782,6 +784,10 @@ export async function runLogout(options: CliOptions, io: CliIo = defaultIo()): P
   if (!before.email) {
     io.log("this machine is not signed in");
     return 0;
+  }
+  if (!account.controlPlane) {
+    io.error(NO_ACCOUNT_SERVICE);
+    return 1;
   }
   let state;
   try {
@@ -873,6 +879,7 @@ async function planTunnel(options: CliOptions, log: (line: string) => void): Pro
     }
   } else {
     const account = createTunnelAccount({ dataDir: options.dataDir, version: serverVersion() });
+    if (!account.controlPlane) return { error: `--tunnel: ${NO_ACCOUNT_SERVICE}` };
     if (account.credentials.status === "unavailable") return { error: `${account.credentials.file} exists but could not be read; fix or remove it` };
     if (!describeTunnelAccount(account.credentials.read()).email) {
       return { error: "no account on this machine yet: run `openmausbot login` first, then `openmausbot serve --tunnel`" };
@@ -1164,6 +1171,7 @@ export async function runOnboardingCommand(
     if (interactive && options.pair && !options.local && (options.command === "setup" || !saved)) {
       io.log("\nOne optional step: connect your phone. You can skip this and start chatting here.");
       const result = await (flow.phoneSetup ?? runPhoneSetup)(launch, prompts, {
+        managedAddress: Boolean(resolveCompanionControlPlaneURL()),
         accountReady: (value) => !!describeTunnelAccount(createTunnelAccount({ dataDir: value.dataDir, version: serverVersion() }).credentials.read()).email,
         login: (value, ui) => runLogin(value, {
           log: ui.log, error: ui.log,

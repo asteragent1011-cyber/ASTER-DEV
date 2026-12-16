@@ -10,6 +10,8 @@ export interface ConfirmDialogProps {
   open: boolean;
   title: string;
   body: string;
+  /** Shown under the body: what exactly is affected. */
+  details?: ReactNode;
   confirmLabel: string;
   /** "danger" for irreversible actions (filled red button, red frame);
    * "neutral" for reversible ones like archiving. */
@@ -91,6 +93,7 @@ export function ConfirmDialogCard({
   cancelRef,
   title,
   body,
+  details,
   confirmLabel,
   tone = "danger",
   icon,
@@ -120,13 +123,14 @@ export function ConfirmDialogCard({
         <span className={cn("mt-0.5 shrink-0", danger ? "text-danger" : "text-warning")}>
           {icon ?? <AlertTriangle size={18} />}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 id="confirm-dialog-title" className="text-[15px] font-semibold text-ink">
             {title}
           </h2>
           <p id="confirm-dialog-body" className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary">
             {body}
           </p>
+          {details}
         </div>
       </div>
       <div className="mt-5 flex justify-end gap-2">

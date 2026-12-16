@@ -1,6 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
 import { splitEditorContext } from "../shared/ide/editor-context.ts";
@@ -14,7 +15,8 @@ it("binds a project folder to a bot task and sends the editor's context with the
   mkdirSync(join(project, "src"));
   writeFileSync(join(project, "src", "app.ts"), "export const answer = 41;\n");
   writeFileSync(join(project, "AGENTS.md"), "# Rules\nUse tabs.\n");
-  const fixture = await launchVerificationServer();
+  const git = execFileSync(process.platform === "win32" ? "where" : "which", ["git"], { encoding: "utf8" }).split(/\r?\n/)[0]!;
+  const fixture = await launchVerificationServer({ ...process.env, OMB_TEST_GIT_DIR: dirname(git) });
   const api = async (method: string, path: string, body?: unknown, status?: number) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
       method, headers: { "content-type": "application/json" },
@@ -87,6 +89,19 @@ it("binds a project folder to a bot task and sends the editor's context with the
     await api("GET", `/api/ide/workspaces/${workspace.id}/file?path=${encodeURIComponent("../outside")}`, undefined, 400);
     expect(readFileSync(join(project, "src", "app.ts"), "utf8")).toBe("export const answer = 42;\n");
 
+    // the turn's checkpoint is on the timeline with the turn it belongs to,
+    // compares with the folder as it is now, and puts the files back
+    const timeline = async () => (await api("GET", `/api/ide/checkpoints?ws=${workspace.id}`)).checkpoints as any[];
+    const [before] = await timeline();
+    expect(before).toMatchObject({ botId: bot.id, turns: [{ threadId, files: { changed: [], added: [], deleted: [] }, engine: { instanceId: "claude" } }] });
+    const { files } = await api("GET", `/api/ide/checkpoints/${before.hash}/diff?ws=${workspace.id}`);
+    expect(files).toEqual([{ path: "src/app.ts", status: "changed", additions: 1, deletions: 1 }]);
+    const then = await api("GET", `/api/ide/checkpoints/${before.hash}/file?ws=${workspace.id}&path=${encodeURIComponent("src/app.ts")}`);
+    expect(then).toEqual({ kind: "text", content: "export const answer = 41;\n" });
+    await api("POST", `/api/bots/${bot.id}/checkpoints/restore`, { cwd: project, hash: before.hash });
+    expect(readFileSync(join(project, "src", "app.ts"), "utf8")).toBe("export const answer = 41;\n");
+    expect((await timeline()).map((entry) => entry.label)).toContain("before restore");
+
     // switching the workspace to a room moves the room's desk to the folder
     // and opens a room task there; the room's turns then run in it too
     const second = (await api("POST", "/api/bots", { name: "Reviewer", title: "Reviewer", modelSelection: { instanceId: "claude", model } })).bot;
@@ -103,6 +118,25 @@ it("binds a project folder to a bot task and sends the editor's context with the
       ide: { root: project, name: workspace.name, activeFile: "src/app.ts", openTabs: ["src/app.ts"] },
     });
     expect(roomSend.threadId ?? roomBound.assistant.threadId).toBe(roomBound.assistant.threadId);
+    // a room member's turn is checkpointed in the IDE's folder as well
+    await expect.poll(async () => (await timeline()).filter((entry) =>
+      entry.turns.some((turn: any) => turn.threadId === roomBound.assistant.threadId)).map((entry) => entry.botId), { timeout: 30_000 }).toEqual([bot.id]);
+    // going back to the blob continues its task instead of opening another
+    const { workspace: back } = await api("POST", `/api/ide/workspaces/${workspace.id}/bind`, roomBound.recent.bot);
+    expect(back.assistant).toEqual(bound.assistant);
+
+    // the dev team: three bots and a room led by the architect, in the folder
+    const team = await api("POST", "/api/room-presets/dev-team", { cwd: project }, 201);
+    const snapshot = await api("GET", "/api/bots?messages=0");
+    const teamRoom = (snapshot.groups as any[]).find((each) => each.id === team.room.id);
+    const architect = team.bots.find((each: any) => each.name === "Architect");
+    expect(teamRoom).toMatchObject({ cwd: project, memberIds: team.bots.map((each: any) => each.id), defaultResponder: { kind: "auto", fallbackBotId: architect.id } });
+    expect((snapshot.bots as any[]).find((each) => each.id === architect.id)).toMatchObject({ title: "Software architect", soul: expect.stringContaining("lead of a small software team") });
+    const { workspace: teamBound } = await api("POST", `/api/ide/workspaces/${workspace.id}/bind`, { kind: "room", id: team.room.id });
+    // a goal goes to the lead, who decides when it is done
+    await api("POST", `/api/groups/${team.room.id}/messages`, { text: "Keep going until the tests pass", threadId: teamBound.assistant.threadId, sendId: crypto.randomUUID(), mode: "goal", ide: { root: project, name: workspace.name, openTabs: [] } });
+    await expect.poll(async () => ((await api("GET", `/api/threads/${teamBound.assistant.threadId}/messages`)).messages as any[])
+      .find((message) => message.kind === "goal.run")?.goalRun, { timeout: 30_000 }).toMatchObject({ coordinatorBotId: architect.id, goal: "Keep going until the tests pass" });
     const unbound = await api("POST", `/api/ide/workspaces/${workspace.id}/unbind`);
     expect(unbound.workspace.assistant).toBeUndefined();
   } finally {

@@ -929,7 +929,7 @@ describe("presets from the shelf", () => {
     const { createBotPresetRoutes } = await import("./routes/bot-presets.ts");
     const library = app.open();
     // GET /api/bot-presets, wired as server/index.ts wires it.
-    const route = createBotPresetRoutes({ presets: app.importDeps.presets, orgStatuses: () => library.installStatuses() });
+    const route = createBotPresetRoutes({ presets: app.importDeps.presets, orgStatuses: () => library.installStatuses(), createRoom: async () => { throw new Error("no room is made here"); } });
     const offered = async () => {
       let answer: { status: number; body: any } | undefined;
       const json = (_res: unknown, status: number, body: unknown) => { answer = { status, body }; };

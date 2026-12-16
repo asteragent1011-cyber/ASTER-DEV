@@ -775,6 +775,20 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     }
   });
 
+  it("says which file an edit request changes", async () => {
+    await create("hang");
+    await instance.adapter.sendTurn({ threadId: "t-file-edits", text: "go" });
+    const conn = await connectSocket(permissionSocketPath("t-file-edits"));
+    try {
+      const file = join(scratch, "a.ts");
+      conn.write(JSON.stringify({ t: "ask", kind: "permission", id: "file-edit", tool: "Edit", input: { file_path: file, old_string: "a", new_string: "b" } }) + "\n");
+      const opened = await recorder.until((e) => e.type === "request.opened");
+      expect(opened).toMatchObject({ fileEdits: [{ path: file, change: { kind: "edit", edits: [{ oldText: "a", newText: "b" }] } }] });
+    } finally {
+      conn.destroy();
+    }
+  });
+
   it("flattens ask_user choices a model sends as {label, description} rows", async () => {
     // The ask_user schema says strings, but MiniMax M3 (through the
     // Anthropic-compatible endpoint) answers with AskUserQuestion-shaped

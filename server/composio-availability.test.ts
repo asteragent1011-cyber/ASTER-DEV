@@ -33,8 +33,8 @@ describe("connectorAvailability", () => {
 // "Not set up yet" and "the service we rely on is down" are also opposite
 // situations. A source build or a fresh self-hosted server has no managed
 // service at all, so the honest answer is "add a key", not "restart and retry".
-// Only the installed desktop app registers with the managed service, so only
-// there does a missing service mean something went wrong.
+// ASTER has no default broker: a missing service is an outage only where an
+// operator named one.
 describe("connectorSetup", () => {
   it("is ready when a connection service is configured", () => {
     expect(connectorSetup(cfg({ composio: { apiKey: "ak_live" } }), false)).toBe("ready");
@@ -46,7 +46,7 @@ describe("connectorSetup", () => {
     expect(connectorSetup(cfg({ composio: { apiKey: "" } }), false)).toBe("needs-setup");
   });
 
-  it("reports the managed service as unavailable only inside the installed desktop app", () => {
+  it("reports an outage only when a broker was named", () => {
     expect(connectorSetup(cfg(), true)).toBe("service-unavailable");
   });
 });
