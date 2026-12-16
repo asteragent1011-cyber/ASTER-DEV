@@ -208,7 +208,7 @@ Requirements: Docker with Compose, a DNS name pointing at the machine, and
 ports 80/443 open.
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER && cd ASTER/deploy
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV && cd ASTER-DEV/deploy
 cp .env.example .env            # set DOMAIN
 docker compose pull omb && docker compose up -d
 ```
@@ -256,7 +256,7 @@ Requirements: Node 24+, pnpm, and at least one agent CLI installed and
 signed in on the server.
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER && cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV && cd ASTER-DEV
 pnpm install
 
 # choose where data lives and start the server

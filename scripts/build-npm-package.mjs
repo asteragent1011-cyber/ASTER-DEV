@@ -41,8 +41,8 @@ writeFileSync(
       bin: { openmausbot: "cli.js" },
       files: ["cli.js", "dist-server", "dist", "skills", "LICENSE", "README.md"],
       engines: { node: ">=24" },
-      repository: { type: "git", url: "https://github.com/asteragent1011-cyber/ASTER.git" },
-      homepage: "https://github.com/asteragent1011-cyber/ASTER#readme",
+      repository: { type: "git", url: "https://github.com/asteragent1011-cyber/ASTER-DEV.git" },
+      homepage: "https://github.com/asteragent1011-cyber/ASTER-DEV#readme",
       keywords: ["openmausbot", "agents", "self-hosted", "server"],
     },
     null,
@@ -129,8 +129,8 @@ For a service, use \`serve --tunnel\` after \`login\` for managed HTTPS,
 \`login\` command signs in to an OpenMausBot account, not an AI provider;
 it does not start the tunnel itself.
 
-[Setup guide](https://github.com/asteragent1011-cyber/ASTER/blob/main/docs/cli-onboarding.md)
-· [Hosting guide](https://github.com/asteragent1011-cyber/ASTER/blob/main/docs/self-hosting.md)
+[Setup guide](https://github.com/asteragent1011-cyber/ASTER-DEV/blob/main/docs/cli-onboarding.md)
+· [Hosting guide](https://github.com/asteragent1011-cyber/ASTER-DEV/blob/main/docs/self-hosting.md)
 `,
 );
 console.log(`npm package assembled at ${out} (openmausbot@${app.version})`);

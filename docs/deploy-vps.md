@@ -68,7 +68,7 @@ Get ASTER into this account's home and install its dependencies (Node 24 and
 pnpm must be on the PATH); run the `pnpm aster` commands below from `~/ASTER`:
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER.git ~/ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git ~/ASTER
 cd ~/ASTER && pnpm install --frozen-lockfile
 ```
 
@@ -111,7 +111,7 @@ One container for the server plus Caddy for HTTPS at `https://maus.example.com`.
 3. **Get the deploy files and set the name:**
 
    ```sh
-   git clone https://github.com/asteragent1011-cyber/ASTER && cd ASTER/deploy
+   git clone https://github.com/asteragent1011-cyber/ASTER-DEV && cd ASTER-DEV/deploy
    cp .env.example .env
    nano .env                # DOMAIN=maus.example.com ; ENGINES=@anthropic-ai/claude-code @openai/codex
    ```

@@ -396,7 +396,7 @@ The rebrand is deliberately surface-level so existing installs keep working.
 **Changed**
 - Product name, window, tray and startup-screen titles, and artifact names
   (`ASTER-${version}-${arch}.${ext}`).
-- GitHub publish target: `asteragent1011-cyber/ASTER`.
+- GitHub publish target: `asteragent1011-cyber/ASTER-Main`.
 - `DEFAULT_BRAND.name = "ASTER"`.
 - New scripts `aster` and `control:aster`.
 - `ASTER_*` env names, each falling back to the old `OMB_*` name.

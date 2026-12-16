@@ -80,8 +80,8 @@ swift --version          # confirms Swift is available
 ### 2. Get the code
 
 ```sh
-git clone https://github.com/asteragent1011-cyber/ASTER.git
-cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
+cd ASTER-DEV
 ```
 
 ### 3. Install dependencies
@@ -95,7 +95,7 @@ install also sets up the repository's git hooks.
 
 ### 4. Run in development mode
 
-Open **three terminal windows** in the `ASTER` folder and run one command in each:
+Open **three terminal windows** in the `ASTER-DEV` folder and run one command in each:
 
 ```sh
 # Terminal 1: the server, on http://127.0.0.1:8799
@@ -230,8 +230,8 @@ You do **not** need Visual Studio Build Tools or the Windows SDK (see [What you 
 ### 2. Get the code
 
 ```powershell
-git clone https://github.com/asteragent1011-cyber/ASTER.git
-cd ASTER
+git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
+cd ASTER-DEV
 ```
 
 ### 3. Install dependencies
@@ -242,7 +242,7 @@ pnpm install --frozen-lockfile
 
 ### 4. Run in development mode
 
-Open **three PowerShell windows** in the `ASTER` folder:
+Open **three PowerShell windows** in the `ASTER-DEV` folder:
 
 ```powershell
 # Window 1: the server, on http://127.0.0.1:8799
@@ -288,7 +288,7 @@ prompt) and creates an **ASTER** shortcut in the Start menu.
 
 The installer is **not code-signed yet**, so Windows SmartScreen may say "Windows protected your PC"
 or "Unknown publisher". Make sure the file came from your own build or the official
-[ASTER releases page](https://github.com/asteragent1011-cyber/ASTER/releases), then choose
+[ASTER releases page](https://github.com/asteragent1011-cyber/ASTER-Main/releases), then choose
 **More info → Run anyway**. Microsoft Defender may also scan the new app the first time it starts,
 which can make that first launch slow.
 

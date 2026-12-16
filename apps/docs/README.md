@@ -21,7 +21,7 @@ pnpm --filter @openmausbot/docs types:check
 pnpm --filter @openmausbot/docs lint
 ```
 
-The changelog reads published releases from `asteragent1011-cyber/ASTER` and
+The changelog reads published releases from `asteragent1011-cyber/ASTER-Main` and
 caches the result for five minutes. If GitHub is unavailable (or the repository
 is private and no `GITHUB_RELEASES_TOKEN` is set), the page links directly to
 GitHub instead.
@@ -34,7 +34,7 @@ incremental regeneration so published releases appear without a source commit.
 
 Create a Vercel project for the docs:
 
-1. Import the `asteragent1011-cyber/ASTER` repository.
+1. Import the `asteragent1011-cyber/ASTER-DEV` repository.
 2. Set **Root Directory** to `apps/docs`.
 3. Keep the detected **Next.js** framework settings.
 4. Set the production branch to `main` and deploy.
