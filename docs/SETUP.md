@@ -4,7 +4,7 @@ This guide takes you from a fresh machine to a running ASTER, two ways:
 
 - **Development mode** runs ASTER from source: three processes you start yourself, with the UI
   reloading as you edit. Use it to work on ASTER.
-- **A packaged app** is the installable `ASTER.app` (macOS) or `ASTER-<version>-setup.exe`
+- **A packaged app** is the installable `ASTER.app` (macOS) or `ASTER-Setup-<version>.exe`
   (Windows). It carries its own server and needs nothing else running. Use it to *use* ASTER.
 
 > **What was tested.** Every macOS command below was run on macOS (Apple Silicon) while writing this
@@ -275,7 +275,7 @@ pnpm package:win
 That runs `pnpm package:prepare`, then `pnpm build:cua:win`, then `electron-builder --win`, and writes to
 `release\`:
 
-- `ASTER-<version>-setup.exe`: the installer
+- `ASTER-Setup-<version>.exe`: the installer
 - a `.zip` of the same app, for a portable copy
 
 You can also build it without a Windows PC: the repository's `package-win.yml` GitHub Actions workflow
@@ -283,7 +283,7 @@ runs the same build on GitHub's Windows machines.
 
 ### 6. Launch the packaged app
 
-Double-click `release\ASTER-<version>-setup.exe`. It installs for your user only (no administrator
+Double-click `release\ASTER-Setup-<version>.exe`. It installs for your user only (no administrator
 prompt) and creates an **ASTER** shortcut in the Start menu.
 
 The installer is **not code-signed yet**, so Windows SmartScreen may say "Windows protected your PC"

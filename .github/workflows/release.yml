@@ -402,7 +402,7 @@ jobs:
         shell: bash
         run: |
           v=$(node -p "require('./package.json').version")
-          cp "release/ASTER-$v-setup.exe" release/ASTER-setup.exe
+          cp "release/ASTER-Setup-$v.exe" release/ASTER-setup.exe
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-release
@@ -529,8 +529,8 @@ jobs:
             "ASTER-$VERSION-arm64.dmg.blockmap"
             "ASTER-$VERSION-arm64.zip"
             "ASTER-$VERSION-arm64.zip.blockmap"
-            "ASTER-$VERSION-setup.exe"
-            "ASTER-$VERSION-setup.exe.blockmap"
+            "ASTER-Setup-$VERSION.exe"
+            "ASTER-Setup-$VERSION.exe.blockmap"
             "ASTER-$VERSION-x64.dmg"
             "ASTER-$VERSION-x64.dmg.blockmap"
             "ASTER-$VERSION-x64.zip"
@@ -558,7 +558,7 @@ jobs:
               "ASTER-${{ needs.prepare.outputs.version }}-x64.dmg",
               "ASTER-${{ needs.prepare.outputs.version }}-arm64.dmg",
             ]],
-            ["latest.yml", ["ASTER-${{ needs.prepare.outputs.version }}-setup.exe"]],
+            ["latest.yml", ["ASTER-Setup-${{ needs.prepare.outputs.version }}.exe"]],
             ["latest-linux.yml", [
               "ASTER-${{ needs.prepare.outputs.version }}-x86_64.AppImage",
               "ASTER-${{ needs.prepare.outputs.version }}-amd64.deb",

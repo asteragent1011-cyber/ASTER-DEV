@@ -209,7 +209,7 @@ nsis:
   # Versioned, like the .dmg. The README's /latest/download/ button needs a
   # STABLE filename, so ship a second copy named ASTER-setup.exe on the
   # release — the same trick as ASTER.dmg beside ASTER-${version}-${arch}.dmg.
-  artifactName: ASTER-${version}-setup.${ext}
+  artifactName: ASTER-Setup-${version}.${ext}
 
 linux:
   target:

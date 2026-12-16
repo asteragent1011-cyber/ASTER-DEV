@@ -53,8 +53,8 @@ jobs:
             "ASTER-$version-arm64.dmg.blockmap"
             "ASTER-$version-arm64.zip"
             "ASTER-$version-arm64.zip.blockmap"
-            "ASTER-$version-setup.exe"
-            "ASTER-$version-setup.exe.blockmap"
+            "ASTER-Setup-$version.exe"
+            "ASTER-Setup-$version.exe.blockmap"
             "ASTER-$version-x64.dmg"
             "ASTER-$version-x64.dmg.blockmap"
             "ASTER-$version-x64.zip"
@@ -85,7 +85,7 @@ jobs:
               `ASTER-${version}-x64.dmg`,
               `ASTER-${version}-arm64.dmg`,
             ]],
-            ["latest.yml", [`ASTER-${version}-setup.exe`]],
+            ["latest.yml", [`ASTER-Setup-${version}.exe`]],
             ["latest-linux.yml", [
               `ASTER-${version}-x86_64.AppImage`,
               `ASTER-${version}-amd64.deb`,
