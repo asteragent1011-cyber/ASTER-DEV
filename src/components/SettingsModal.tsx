@@ -47,7 +47,6 @@ import { AutomaticRecoverySettings } from "./AutomaticRecoverySettings";
 import { ThreadCleanupSettings } from "./ThreadCleanupSettings";
 import { DefaultBotSettings } from "./NewBotDialog";
 import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
-import { CompanyBackupSettings } from "./CompanyBackupSettings";
 import { cn } from "@/lib/cn";
 import { setNotificationSounds, useNotificationSounds } from "@/lib/notification-preferences";
 import { setCompanionSounds, useCompanionSounds } from "@/lib/companion-sounds";
@@ -918,7 +917,7 @@ export function SettingsModal() {
               <EnginesSettings />
             )}
 
-            {section === "backups" && <><WorkspaceBackupSettings /><CompanyBackupSettings /></>}
+            {section === "backups" && <WorkspaceBackupSettings />}
 
             {section === "companion" && (
               <>
