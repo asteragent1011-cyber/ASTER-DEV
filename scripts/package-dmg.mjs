@@ -13,7 +13,8 @@
 // app: no .env, Supabase config, credentials, profile registry or
 // ~/.aster data may be inside, and the asar is checked file by file.
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -182,6 +183,16 @@ export function auditApp(app) {
   return [...new Set(hits)];
 }
 
+/** Files that mention the builder's home folder, which carries their user
+ * name. Compilers leave it in debug info. */
+export function filesNamingHome(app, home = homedir()) {
+  return walk(app).filter((path) => {
+    if (path.endsWith("/")) return false;
+    const full = join(app, path);
+    return lstatSync(full).isFile() && readFileSync(full).includes(home);
+  });
+}
+
 /** The whole bundle must carry a valid signature covering its resources, or
  * Gatekeeper calls the download damaged. */
 function verifySeal(app) {
@@ -192,6 +203,8 @@ export function assertShippable(app) {
   verifySeal(app);
   const leaks = auditApp(app);
   if (leaks.length) throw new Error(`refusing to ship: personal, secret or source files inside ASTER.app:\n  ${leaks.join("\n  ")}`);
+  const named = filesNamingHome(app);
+  if (named.length) throw new Error(`refusing to ship: these files contain this computer's home folder path:\n  ${named.join("\n  ")}`);
 }
 
 function run(command, args, env) {

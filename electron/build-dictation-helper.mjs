@@ -31,6 +31,8 @@ export function buildDictationHelper() {
   copyFileSync(path.join(binDir, "dictation-helper"), dictationHelperBinary);
   const archs = execFileSync("lipo", ["-archs", dictationHelperBinary], { timeout: 60_000 }).toString().trim();
   if (archs !== "arm64") throw new Error(`dictation helper should be arm64 only, built ${archs}`);
+  // Drop the debug map: it lists this computer's build folders by full path.
+  execFileSync("strip", ["-S", dictationHelperBinary], { stdio: "inherit", timeout: 60_000 });
   // Same ad-hoc development identity and audio entitlement as ASTER Speech;
   // electron-builder re-signs it inside a signed distribution.
   execFileSync(

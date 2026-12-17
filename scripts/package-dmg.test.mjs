@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appPath, asarFiles, auditApp, buildEnv, builtCommit, builderArgs, hasDeveloperId, dmgPath, forbiddenPaths, listAsarEntries, parseArgs } from "./package-dmg.mjs";
+import { appPath, asarFiles, auditApp, buildEnv, builtCommit, builderArgs, hasDeveloperId, dmgPath, filesNamingHome, forbiddenPaths, listAsarEntries, parseArgs } from "./package-dmg.mjs";
 
 const fixtures = [];
 function fixture() { const dir = mkdtempSync(join(tmpdir(), "aster-dmg-test-")); fixtures.push(dir); return dir; }
@@ -102,6 +102,14 @@ describe("package:dmg", () => {
     writeFileSync(join(resources, "supabase.json"), "{}");
     writeAsar(join(resources, "app.asar"), { files: { electron: { files: { ".env": { size: 1, offset: "0" } } } } });
     expect(auditApp(app).sort()).toEqual(["Contents/Resources/app.asar:electron/.env", "Contents/Resources/supabase.json"]);
+  });
+
+  it("finds files that carry the builder's home folder path", () => {
+    const app = join(fixture(), "ASTER.app");
+    mkdirSync(join(app, "Contents", "MacOS"), { recursive: true });
+    writeFileSync(join(app, "Contents", "MacOS", "clean"), "/usr/lib/swift");
+    writeFileSync(join(app, "Contents", "MacOS", "helper"), Buffer.from("\0\x01/Users/someone/Projects/x.o\0"));
+    expect(filesNamingHome(app, "/Users/someone")).toEqual(["Contents/MacOS/helper"]);
   });
 
   it("seals the app ad-hoc when this Mac has no Developer ID, and signs for real when it does", () => {
