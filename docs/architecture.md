@@ -224,6 +224,27 @@ member) answers. Timeout: 1.5 s. Background: `docs/decision-model.md`.
 
 ---
 
+### Auto model (not the decider)
+
+The decider only answers "who speaks in this room". Which **model** a bot on
+Auto answers with is a separate, smaller piece: `server/auto-model.ts`, with the
+pool's types and name rules in `shared/auto-pool.ts`.
+
+- **Marker**: `ModelSelection.auto: true` beside a real `instanceId`/`model` (the
+  last pick). Choosing a model by hand drops it.
+- **Allowlist**: `config.autoPool.enabledModels`. The router returns a *kind of
+  work* (`code`, `reasoning`, `fast`, `general`) and looks that up in the pool, so
+  no answer can name an unchecked model. `uncheckedAutoModel` checks again just
+  before dispatch, and automatic recovery only uses a backup that is checked.
+  With nothing usable the turn is refused with the reason per model.
+- **Strategies**: `smart` (built-in word rules, or an optional sorting model with
+  a 3 s limit that falls back to the rules), `priority`, `round-robin`.
+- **Where it runs**: `applyAutoModel` before a direct turn, and
+  `runGroupMemberTurn` for rooms. Full and Custom access are never carried to
+  another engine.
+- **Outside the pick**: titles and memory notes use the engine's own small helper
+  model, and get nothing when the bot's last pick is no longer checked.
+
 ## 6. API changes in the current working tree
 
 No endpoints were added, removed or renamed. Three changed shape or behaviour,
