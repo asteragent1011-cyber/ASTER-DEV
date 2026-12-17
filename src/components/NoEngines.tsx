@@ -6,13 +6,21 @@
 // gets a screen that says what to do rather than a bot that can't answer.
 import { Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { useStore } from "@/state/store";
+import { type InstanceInfo, useStore } from "@/state/store";
 import { EngineGroupLabel } from "@/components/EngineGroupLabel";
 import { EngineSetup, installCommandFor } from "@/components/EngineSetup";
 import { InstanceProviderMark } from "@/components/ProviderIcons";
 import { splitEngineRail } from "@/lib/engine-rail";
 import { t } from "@/lib/i18n";
 import { brand } from "../lib/brand";
+
+/** The engines most people already have an account for lead the list. */
+const FIRST_DRIVERS = ["claudeAgent", "codex"];
+
+function setupRank(instance: InstanceInfo): number {
+  const preferred = FIRST_DRIVERS.indexOf(instance.driverKind);
+  return (installCommandFor(instance.install) ? 0 : 100) + (preferred < 0 ? FIRST_DRIVERS.length : preferred);
+}
 
 export function NoEngines() {
   const { state, refreshInstances } = useStore();
@@ -52,11 +60,7 @@ export function NoEngines() {
     // An engine with a command for this platform is one the user can act on
     // right now; the rest (GUI downloads, POSIX-only installers on Windows)
     // sort below so the actionable path is the obvious one.
-    .sort((a, b) => {
-      const aCmd = installCommandFor(a.install) ? 0 : 1;
-      const bCmd = installCommandFor(b.install) ? 0 : 1;
-      return aCmd - bCmd;
-    });
+    .sort((a, b) => setupRank(a) - setupRank(b));
 
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-app">
