@@ -314,8 +314,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
             // w-auto, not a fixed 300px: the sidebar sizes itself (320px, or
             // its resized width, plus the floating pane's inset), and a fixed
             // wrapper clipped its right edge. interpolate-size (Chromium 129+)
-            // keeps the width animating to and from auto.
-            "relative transition-[width,opacity] duration-300 ease-out shrink-0 overflow-hidden [interpolate-size:allow-keywords]",
+            // keeps the width animating to and from auto. No overflow-hidden:
+            // the header's menus are wider than the avatar column.
+            "relative transition-[width,opacity] duration-300 ease-out shrink-0 [interpolate-size:allow-keywords]",
             sidebarExpanded ? "w-auto opacity-100" : "w-0 opacity-0 pointer-events-none md:w-0",
             drawerOpen && "max-md:w-full max-md:opacity-100 max-md:pointer-events-auto",
           )}

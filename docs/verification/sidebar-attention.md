@@ -46,5 +46,8 @@ fixtures.
 The geometry is the renderer's own layout, so no unit test can stand in for
 it; the assertions above run headlessly through the same Electron smoke
 pattern as the approval fixtures (`scripts/testing/approval-ui-smoke.cjs`).
+This leg mounts the Sidebar alone, so it cannot see clipping by the app around
+it; `scripts/testing/sidebar-menus-ui.e2e.test.ts` hit-tests the avatar
+column's menus in the full app.
 For the interactive sidebar checks that need a human eye, see the
 [sidebar fixture](sidebar.md).
