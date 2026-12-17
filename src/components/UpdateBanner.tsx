@@ -169,7 +169,7 @@ export function UpdateBanner() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-[13.5px] font-semibold text-ink">{title}</div>
-          <div className="mt-0.5 text-[12.5px] text-ink-secondary" title={subtitle}>
+          <div className="mt-0.5 break-words text-[12.5px] text-ink-secondary" title={subtitle}>
             {subtitle}
           </div>
         </div>
