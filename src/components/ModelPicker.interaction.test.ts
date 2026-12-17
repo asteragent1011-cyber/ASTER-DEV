@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Bot, InstanceInfo } from "@/state/store";
+import type { AutoPool } from "../../shared/auto-pool";
 
 // Opens the real picker and clicks through it without a DOM: useState is
 // held here by call order (the picker's own hooks run first, children after),
@@ -17,6 +18,7 @@ const fixture = vi.hoisted(() => {
     index: 0,
     own: 0,
     instances: [] as InstanceInfo[],
+    config: null as { autoPool?: AutoPool } | null,
     dispatch: (() => {}) as (...args: unknown[]) => void,
     refreshInstances: (() => Promise.resolve()) as () => Promise<void>,
     refreshModels: ((_id: string) => Promise.resolve()) as (instanceId: string) => Promise<void>,
@@ -39,13 +41,14 @@ vi.mock("./MenuMotion", () => ({ useMenuMotion: (open: boolean) => ({ shown: ope
 vi.mock("@/state/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/state/store")>()),
   useStore: () => ({
-    state: { instances: fixture.instances, bots: [], modelVariantSessions: {} },
+    state: { instances: fixture.instances, bots: [], modelVariantSessions: {}, config: fixture.config },
     dispatch: fixture.dispatch,
     refreshInstances: fixture.refreshInstances,
     refreshModels: fixture.refreshModels,
   }),
 }));
 
+const { ModelAutoRow } = await import("./ModelAutoRow");
 const { LOCAL_PROBE_TIMEOUT_MS, ModelEngineRail, ModelPicker, offersLocalModels, probeLocalModels } = await import("./ModelPicker");
 
 afterAll(() => vi.unstubAllGlobals());
@@ -260,5 +263,44 @@ describe("the way into local models", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(settled).toBe(true);
     await expect(probeLocalModels("claude", () => Promise.reject(new Error("offline")))).resolves.toBeUndefined();
+  });
+});
+
+describe("Auto", () => {
+  const autoRow = (rendered: ReturnType<typeof render>) => rendered.nodes.find((node) => node.type === ModelAutoRow)!;
+  const clickAuto = (rendered: ReturnType<typeof render>) =>
+    ((ModelAutoRow(autoRow(rendered).props as Parameters<typeof ModelAutoRow>[0]) as Node).props.onClick as () => void)();
+  const checked = { enabledModels: [{ instanceId: "codex", model: "gpt-5.6" }], strategy: "smart" as const };
+
+  beforeEach(() => { fixture.values = []; fixture.instances = [signedIn(), codex]; fixture.config = { autoPool: checked }; fixture.dispatch = vi.fn(); });
+  afterEach(() => { fixture.config = null; fixture.dispatch = () => {}; });
+
+  it("turns on for the thread and drops the effort of the model before it", () => {
+    const atlas = bot("claude", "claude-opus-5-5");
+    atlas.modelSelection.effort = "high";
+    const opened = open(atlas);
+    expect(opened.html).toContain("GPT-5.6");
+    clickAuto(opened);
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "setModel", botId: "atlas", threadId: "thread-atlas", updateBotDefault: false,
+      selection: { instanceId: "claude", model: "claude-opus-5-5", auto: true } });
+  });
+
+  it("leads to Settings while no model is checked", () => {
+    fixture.config = null;
+    clickAuto(open(bot("claude", "claude-opus-5-5")));
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "toggleAppSettings", open: true, section: "engines" });
+  });
+
+  it("names Auto and its last pick, marks no single model, and picking one leaves Auto", () => {
+    const atlas = bot("claude", "claude-opus-5-5");
+    atlas.modelSelection.auto = true;
+    const opened = open(atlas);
+    expect(opened.html).toContain("data-model-auto-active");
+    expect(opened.html).toContain('aria-label="Auto · Opus 5.5"');
+    const rows = opened.nodes.filter((node) => node.props.onPick && node.type !== ModelAutoRow);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((row) => row.props.current)).toBe(false);
+    (rows[0]!.props.onPick as () => void)();
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ selection: { instanceId: "claude", model: "claude-opus-5-5" } }));
   });
 });
