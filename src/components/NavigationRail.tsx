@@ -18,6 +18,7 @@ import {
 import { useStore, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { railDestination } from "@/lib/rail-destination";
 import { applySkin, readAppearancePreference, type AppearanceMode } from "@/lib/skins";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
@@ -136,9 +137,18 @@ export const NavigationRail = memo(function NavigationRail({
 
   const { dragClass } = useCaptionChrome();
 
+  const here = railDestination(state, expanded);
+
   const goHome = () => {
     if (state.activeView !== "chat") dispatch({ type: "showChat" });
     if (expanded) onToggleExpanded();
+  };
+
+  // From another view the first click brings the chat back, list open.
+  const goChat = () => {
+    if (state.activeView === "chat") return onToggleExpanded();
+    dispatch({ type: "showChat" });
+    if (!expanded) onToggleExpanded();
   };
 
   return (
@@ -181,23 +191,23 @@ export const NavigationRail = memo(function NavigationRail({
         <NavItem
           icon={<House size={18} />}
           label="Home"
-          active={state.activeView === "chat" && !expanded && !state.pluginsOpen && !state.appSettingsOpen}
+          active={here === "home"}
           onClick={goHome}
         />
         <NavItem
           icon={<MessageSquare size={18} />}
           label="Chat"
           title={`${t("sidebar.aria") || "Agent Chats"}${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
-          active={expanded}
+          active={here === "chat"}
           expandedState={expanded}
-          onClick={onToggleExpanded}
+          onClick={goChat}
           badge={unreadCount}
         />
         <NavItem
           icon={<FolderClosed size={18} />}
           label="Projects"
           title="Projects: the team map"
-          active={state.activeView === "team-map"}
+          active={here === "projects"}
           onClick={() => dispatch(state.activeView === "team-map" ? { type: "showChat" } : { type: "showTeamMap" })}
         />
         {ideAvailable && (
@@ -205,7 +215,7 @@ export const NavigationRail = memo(function NavigationRail({
             icon={<Code2 size={18} />}
             label="Code"
             title="Code: ASTER IDE"
-            active={state.activeView === "ide"}
+            active={here === "code"}
             onClick={() => {
               if (state.activeView === "ide") return dispatch({ type: "showChat" });
               // Its own window where the desktop build has one; the in-app
@@ -220,7 +230,7 @@ export const NavigationRail = memo(function NavigationRail({
           icon={<BookOpen size={18} />}
           label="Knowledge"
           title="Knowledge: tools, skills and connectors"
-          active={state.pluginsOpen}
+          active={here === "knowledge"}
           onClick={() => dispatch({ type: "togglePlugins", open: true })}
         />
         <NavItem
@@ -229,7 +239,7 @@ export const NavigationRail = memo(function NavigationRail({
           // The profile menu has a "Settings" item; keep the rail's own name.
           ariaLabel="Open settings"
           title="Settings (⌘,)"
-          active={state.appSettingsOpen}
+          active={here === "settings"}
           onClick={() => dispatch({ type: "toggleAppSettings", open: true })}
         />
       </div>
