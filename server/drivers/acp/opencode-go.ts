@@ -10,6 +10,7 @@ import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { cloudHomeConfigured } from "../../cloud-home.ts";
 import { DATA_DIR } from "../../config.ts";
 import { hostedWorkspaceConfigured } from "../../edition.ts";
+import { gitAvailable } from "../../git-cli.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { createAcpDriver, offeredModels, type AccountErrorCode, type AcpSupport } from "./core.ts";
 import type { ModelCatalog, ProviderErrorCode } from "../../contracts.ts";
@@ -248,7 +249,8 @@ function runOpenCodeModelsVerbose(
   });
 }
 
-function runGit(directory: string, args: string[]): Promise<void> {
+async function runGit(directory: string, args: string[]): Promise<void> {
+  if (!(await gitAvailable())) throw new Error("git is not available");
   // The person's git settings stay out: no signing prompt, no hooks, no
   // repository named by a GIT_* variable.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));

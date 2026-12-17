@@ -35,6 +35,7 @@ import { isAbsolute, join, parse, resolve } from "node:path";
 
 import { BEFORE_RESTORE_LABEL, type CheckpointFile, type CheckpointFileChange } from "../shared/ide/checkpoints.ts";
 import { DATA_DIR } from "./config.ts";
+import { gitAvailable } from "./git-cli.ts";
 import { normalizeRel } from "./ide/safe-path.ts";
 
 export const CHECKPOINTS_DIR = join(DATA_DIR, "checkpoints");
@@ -150,15 +151,6 @@ const disabledBots = new Set<string>();
 function disable(botId: string, message: string): void {
   disabledBots.add(botId);
   console.warn(`workspace checkpoints disabled for bot ${botId} this session: ${message}`);
-}
-
-// probed once: either the system has a usable git or checkpoints stay off
-let gitProbe: Promise<boolean> | null = null;
-function gitAvailable(): Promise<boolean> {
-  gitProbe ??= new Promise((resolveProbe) => {
-    execFile("git", ["--version"], { windowsHide: true, timeout: 5_000 }, (err) => resolveProbe(!err));
-  });
-  return gitProbe;
 }
 
 /** Folders a checkpoint must never be taken in: missing paths, the sprawling

@@ -4,11 +4,13 @@
 // index lock a bot's own git command may need at the same moment.
 import { execFile } from "node:child_process";
 
+import { gitAvailable } from "../git-cli.ts";
 import { normalizeRel } from "./safe-path.ts";
 
 const MAX_STATUS_FILES = 5_000;
 
-function git(root: string, args: string[], opts: { maxBuffer?: number; timeout?: number } = {}): Promise<{ ok: boolean; stdout: string }> {
+async function git(root: string, args: string[], opts: { maxBuffer?: number; timeout?: number } = {}): Promise<{ ok: boolean; stdout: string }> {
+  if (!(await gitAvailable())) return { ok: false, stdout: "" };
   return new Promise((resolve) => {
     execFile("git", ["-C", root, ...args], {
       timeout: opts.timeout ?? 5_000,

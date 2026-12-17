@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, existsSync,
 import { dirname, extname } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
+import { gitAvailable } from "../git-cli.ts";
 import { IdePathError, resolveInRoot } from "./safe-path.ts";
 
 export const MAX_READ_BYTES = 5 * 1024 * 1024;
@@ -72,8 +73,8 @@ function entryKind(entry: Dirent, abs: string): "dir" | "file" | null {
 
 /** Which of these workspace-relative paths git ignores. Empty when the
  * folder is not a repository or git is missing; never throws. */
-function gitIgnored(root: string, rels: string[]): Promise<Set<string>> {
-  if (!rels.length) return Promise.resolve(new Set());
+async function gitIgnored(root: string, rels: string[]): Promise<Set<string>> {
+  if (!rels.length || !(await gitAvailable())) return new Set();
   return new Promise((resolve) => {
     const child = execFile("git", ["-C", root, "check-ignore", "-z", "--stdin"], {
       timeout: 2_000,
