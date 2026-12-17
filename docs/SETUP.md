@@ -13,6 +13,34 @@ This guide takes you from a fresh machine to a running ASTER, two ways:
 
 ---
 
+## Just want to use ASTER?
+
+You need none of the developer steps below. Download the app from the
+**[latest release](https://github.com/asteragent1011-cyber/ASTER-Main/releases/latest)**, under
+**Assets**. The apps are not signed with a paid developer certificate yet, so your system asks you to
+confirm the first time. Only download them from that page.
+
+**Mac with Apple silicon (M1 or newer)**
+
+1. Open `ASTER-<version>-arm64.dmg` and drag ASTER to Applications.
+2. Open ASTER. If macOS says it could not verify the app, click **Done**, not Move to Trash.
+3. Go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to ASTER
+   and confirm.
+
+There is no download for Intel Macs yet; [build it yourself](#5-build-the-packaged-app) instead.
+
+**Windows 10 or 11, 64-bit**
+
+1. Run `ASTER-Setup-<version>.exe`. If it is not under Assets, the Windows build is not out yet.
+2. If SmartScreen appears, click **More info → Run anyway**.
+3. Open ASTER from the Start menu.
+
+**Then, on either one:** sign in to at least one agent. ASTER's first screen helps you install Claude
+Code (needs a paid Claude plan) or Codex (needs a ChatGPT account). [Ollama](https://ollama.com) runs
+free local models without an account. ASTER tells you when a new version is ready.
+
+---
+
 ## How ASTER is put together
 
 Knowing the three pieces makes every step below make sense:
@@ -40,12 +68,13 @@ left behind as a link, so paths saved in old chats keep working. Development and
 | OS | macOS 12 Monterey or newer | Windows 10 or 11, 64-bit (x64) |
 | Hardware | Apple Silicon (arm64) or Intel (x64) | x64. There is no Windows-on-ARM package. |
 | Node.js | **24 or newer** (`package.json` → `engines`) | **24 or newer** |
-| pnpm | **10.33.0**, pinned in `package.json`; Corepack installs it | same |
+| pnpm | **10.33.0**, pinned in `package.json` | same |
 | Git | any recent version | Git for Windows |
+| GitHub access | `ASTER-DEV` is private: ask its owner to add your account | same |
 | An agent CLI | at least one, installed and signed in: [Claude Code](https://claude.com/claude-code) (`claude`) or [Codex](https://github.com/openai/codex) (`codex`) | same |
 | To package the app | Xcode Command Line Tools (for the Swift speech helper) | nothing extra (see below) |
 
-**No C/C++ toolchain is needed.** ASTER has no native Node modules to compile: the only install-time
+**No C/C++ toolchain is needed.** ASTER compiles no native Node modules: the only install-time
 builds are `electron` and `esbuild` (listed under `onlyBuiltDependencies` in `pnpm-workspace.yaml`),
 and both download prebuilt binaries. You do **not** need Visual Studio Build Tools or the Windows SDK.
 
@@ -61,8 +90,8 @@ Android platform tools and the computer-use driver), so it needs an internet con
 Install [Node.js 24 or newer](https://nodejs.org) (the installer or `brew install node`), then:
 
 ```sh
-# Turn on Corepack, which ships with Node and installs the exact pnpm version ASTER pins
-corepack enable
+# The pnpm version ASTER pins. Put sudo in front if it reports EACCES.
+npm install -g pnpm@10.33.0
 
 # Check the versions
 node -v      # v24.x or newer
@@ -121,7 +150,17 @@ pnpm dev:desktop
 
 ### 5. Build the packaged app
 
-The one-command build makes a `.dmg` and a `.zip` for **both** Apple Silicon and Intel:
+For the Mac you are on, which is what you usually want:
+
+```sh
+pnpm package:dmg
+```
+
+It writes `release-next/ASTER-<version>-<arch>.dmg` and checks that nothing personal, such as keys or
+your bots, is inside. To try a build beside the ASTER you use every day, build
+[ASTER Dev](#aster-dev-a-second-app-for-testing) instead.
+
+To make a `.dmg` and a `.zip` for **both** Apple Silicon and Intel:
 
 ```sh
 pnpm package:mac
@@ -137,36 +176,17 @@ That runs, in order:
    exact version is installed, otherwise it downloads the checksummed release.
 4. `electron-builder --mac`: writes the app, `.dmg` and `.zip` to `release/`.
 
-**Building only for your own Mac (faster).** On some Apple Silicon Macs the Intel half of the speech
-helper fails to link (see [Troubleshooting](#macos-troubleshooting)). To build just for the Mac you are
-on, run the steps yourself with one architecture:
-
-```sh
-pnpm package:prepare
-
-# The speech helper for this Mac's architecture only (arm64 shown; use x86_64 on an Intel Mac)
-mkdir -p "electron/resources/ASTER Speech.app/Contents/MacOS"
-cp electron/resources/speech-helper-Info.plist "electron/resources/ASTER Speech.app/Contents/Info.plist"
-swiftc -O -target arm64-apple-macos12 electron/resources/speech-helper.swift \
-  -o "electron/resources/ASTER Speech.app/Contents/MacOS/speech-helper"
-
-pnpm build:cua
-
-# An unpacked app (no .dmg) for this architecture only; use --x64 on an Intel Mac
-pnpm exec electron-builder --mac dir --arm64 --publish never
-```
-
 ### 6. Launch the packaged app
 
 ```sh
-open release/mac-arm64/ASTER.app     # release/mac/ASTER.app on an Intel Mac
+open release-next/ASTER-*.dmg     # release/ if you ran pnpm package:mac
 ```
 
-Or open the `.dmg` from `release/` and drag ASTER to Applications.
+Drag ASTER to Applications and open it.
 
 Local builds are **not signed** with an Apple Developer ID. An app you built yourself opens normally.
-A build downloaded from someone else may be blocked by Gatekeeper the first time: right-click it,
-choose **Open**, then **Open** again.
+macOS blocks a build downloaded from someone else the first time: allow it under
+**System Settings → Privacy & Security → Open Anyway**.
 
 ### 7. Permissions
 
@@ -194,7 +214,7 @@ tccutil reset SpeechRecognition com.openmausbot.app.speech-helper
 
 | What you see | Why | Fix |
 |---|---|---|
-| `error: link command failed` … `swiftc -O -target x86_64-apple-macos12` during `pnpm package:mac` | The Intel slice of the speech helper does not link on this Apple Silicon Mac's toolchain | Build for your own architecture only (step 5, second block) |
+| `error: link command failed` … `swiftc -O -target x86_64-apple-macos12` during `pnpm package:mac` | The Intel slice of the speech helper does not link on this Apple Silicon Mac's toolchain | Build for your own Mac only: `pnpm package:dmg` |
 | `ASTER is already running — focusing that window` and `pnpm dev:desktop` exits | The packaged app is open, and only one ASTER desktop can run | Quit the packaged ASTER (⌘Q), then run `pnpm dev:desktop` |
 | `pnpm dev:server` stops with `Error: listen EADDRINUSE: address already in use 127.0.0.1:8799` | The packaged app's server already uses port 8799 | Quit the packaged app, or run the dev server on another port: `ASTER_PORT=8899 pnpm dev:server` **and** `ASTER_PORT=8899 pnpm dev` |
 | The web UI shows **Connecting to the bot server…** | The server is not running, or the UI is forwarding to the wrong port | Start `pnpm dev:server`; give both commands the same `ASTER_PORT` |
@@ -216,9 +236,8 @@ Install [Node.js 24 or newer](https://nodejs.org) (the Windows x64 installer) an
 [Git for Windows](https://git-scm.com/download/win). Then, in **PowerShell**:
 
 ```powershell
-# Turn on Corepack, which installs the exact pnpm version ASTER pins.
-# Run this PowerShell window as Administrator if it reports a permissions error.
-corepack enable
+# The pnpm version ASTER pins
+npm install -g pnpm@10.33.0
 
 node -v      # v24.x or newer
 pnpm -v      # 10.33.0
@@ -309,10 +328,34 @@ yet work on Windows.
 | What you see | Why | Fix |
 |---|---|---|
 | `prepare-cua-win requires Windows x64` | `pnpm package:win` was run on macOS, Linux or Windows on ARM | Build on a Windows x64 PC, or use the `package-win.yml` workflow |
-| `pnpm : … running scripts is disabled on this system` | PowerShell's execution policy blocks the `pnpm` shim | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or use `corepack pnpm …` instead |
-| `corepack enable` reports a permissions error | Corepack writes next to Node's install | Run that one command in PowerShell as Administrator |
+| `pnpm : … running scripts is disabled on this system` | PowerShell's execution policy blocks the `pnpm` shim | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run `pnpm.cmd …` instead |
 | ASTER keeps running after you close its window | Closing hides it to the tray | Right-click the tray icon → **Quit ASTER** |
 | Port 8799 already in use | The installed ASTER is running, or an earlier dev server | Quit ASTER from the tray, or use another port: `$env:ASTER_PORT = "8899"` in both windows before `pnpm dev:server` and `pnpm dev` |
+
+---
+
+## Updating your copy
+
+`main` on `ASTER-DEV` is the base for all work. Bring your clone up to date before you start, on macOS
+or Windows:
+
+```sh
+git status --short        # commit or stash anything it lists first
+git switch main
+git pull --ff-only
+pnpm install --frozen-lockfile
+git switch -c my-change   # do new work on a branch
+```
+
+To bring a branch you already have up to date, run `git switch my-branch`, then `git merge main`.
+
+- **Your clone still points at the old `ASTER` repository:**
+  `git remote set-url origin https://github.com/asteragent1011-cyber/ASTER-DEV.git`
+- **`git pull` says `Not possible to fast-forward`:** the clone has its own commits on `main`, or is
+  from before 26 November 2026, when the history was rewritten. Clone again into a new folder and copy
+  your changes over. Do not merge or push the old history.
+
+This updates the code only. The installed app updates from its own update message.
 
 ---
 
@@ -372,7 +415,7 @@ documentation, or in an issue or chat.
 |---|---|
 | Work on ASTER's code | Development mode: `pnpm dev:server` + `pnpm dev` (+ `pnpm dev:desktop`) |
 | Check that the code builds | `pnpm typecheck`, `pnpm lint`, `pnpm build` (writes the production UI to `dist/`) |
-| Make an installable app | `pnpm package:mac` (on a Mac) or `pnpm package:win` (on Windows x64); output in `release/` |
+| Make an installable app | `pnpm package:dmg` on a Mac (output in `release-next/`) or `pnpm package:win` on Windows x64 (`release\`) |
 | Use ASTER day to day | Install and open the packaged app; it runs its own server on port 8799 |
 | Point the development UI at a server that is already running | Start `pnpm dev` with that server's port, e.g. `ASTER_PORT=8799 pnpm dev` to use the packaged app's server and data in your browser at http://127.0.0.1:5199 |
 | Run the server without the app (a home server or another machine) | `pnpm aster setup`, then `pnpm aster serve`; `pnpm pair` mints a code to pair another device. Self-hosting and Docker: [`docs/self-hosting.md`](self-hosting.md) |

@@ -45,12 +45,12 @@ Requirements for building from source:
 
 - Ubuntu 24.04 LTS x86_64
 - Node.js 24 or newer
-- pnpm 10.33.0 (Corepack can install the version declared by the project)
+- pnpm 10.33.0
 
 ```sh
 git clone https://github.com/asteragent1011-cyber/ASTER-DEV.git
 cd ASTER-DEV
-corepack enable
+npm install -g pnpm@10.33.0
 pnpm install --frozen-lockfile
 pnpm package:linux
 ```

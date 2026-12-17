@@ -25,7 +25,7 @@ the harness server itself is portable Node and the test suite runs on macOS, Lin
 
 ```sh
 git clone https://github.com/asteragent1011-cyber/ASTER-DEV && cd ASTER-DEV
-pnpm install
+pnpm install --frozen-lockfile
 
 pnpm dev:server    # harness server → 127.0.0.1:8799
 pnpm dev           # app → http://127.0.0.1:5199

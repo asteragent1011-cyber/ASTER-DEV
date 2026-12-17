@@ -26,6 +26,7 @@ Talk to bots like contacts, watch them work, and approve what matters.
 
 ## Contents
 
+- [Download](#download)
 - [Why ASTER](#why-aster)
 - [Capabilities](#capabilities)
 - [Architecture](#architecture)
@@ -40,6 +41,16 @@ Talk to bots like contacts, watch them work, and approve what matters.
 - [Roadmap](#roadmap)
 - [Provenance](#provenance)
 - [License](#license)
+
+## Download
+
+To use ASTER, not work on it, get the app from
+**[ASTER-Main → latest release](https://github.com/asteragent1011-cyber/ASTER-Main/releases/latest)**:
+the `.dmg` for a Mac with Apple silicon, the `.exe` for 64-bit Windows 10 or 11, or the `.apk` for
+Android. A file that is not listed there is not out yet.
+[Install steps for Mac and Windows](docs/SETUP.md#just-want-to-use-aster) cover the first-open warning.
+
+To work on the code, see [Getting started](#getting-started).
 
 ## Why ASTER
 
@@ -157,7 +168,7 @@ skills/         Bundled agent skills
 ### Prerequisites
 
 - macOS, Windows, or Ubuntu 24.04 x64
-- **Node.js 24 or newer** and **pnpm 10** (`corepack enable` gives the pinned version)
+- **Node.js 24 or newer** and **pnpm 10** (`npm install -g pnpm@10.33.0`)
 - At least one agent CLI, installed and signed in:
   [`claude`](https://claude.com/claude-code), [`codex`](https://github.com/openai/codex), or another
   supported engine. Installed engines appear in the model picker automatically.
@@ -174,6 +185,8 @@ pnpm dev:server    # harness server → http://127.0.0.1:8799
 pnpm dev           # web UI        → http://127.0.0.1:5199
 pnpm dev:desktop   # Electron shell; keep the two commands above running
 ```
+
+Already have a clone? [Update it](docs/SETUP.md#updating-your-copy) before you start work.
 
 To run the server through the CLI entry point instead (setup, serve, pair):
 
