@@ -404,3 +404,25 @@ pnpm exec vitest run <files>   # run specific tests
 | `pnpm package:mac` (both architectures) | ✗ the Intel speech helper failed to link on this Mac (documented above) | n/a |
 | `pnpm package:win` | n/a: requires Windows x64 | not run |
 | `pnpm typecheck`, `pnpm lint`, `pnpm build` | ✓ | not run |
+
+## ASTER Dev: a second app for testing
+
+`pnpm package:dev` builds **ASTER Dev**, which installs beside ASTER and can be
+open at the same time. It has an orange icon and its own bots, settings, logs
+and ports, and it starts with nothing in it, as it does for a new user.
+
+1. Build it. The `.dmg` lands in `release-dev/`.
+2. To see what someone who downloads ASTER sees, mark it as downloaded first:
+
+   ```sh
+   xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;" release-dev/ASTER-Dev-*.dmg
+   open release-dev/ASTER-Dev-*.dmg
+   ```
+
+3. Drag it to Applications and open it.
+
+To go through the first launch again, quit ASTER Dev and move `~/.aster-dev` and
+`~/Library/Application Support/openmausbot-dev` to the Trash.
+
+Both apps use the same Claude, Codex and Kiro sign-ins from your Mac. ASTER Dev never
+updates itself; build it again. Install links always open ASTER.

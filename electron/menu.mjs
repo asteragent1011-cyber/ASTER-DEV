@@ -4,9 +4,10 @@
 // built explicitly). Everything else is Electron's standard roles so macOS
 // keeps Edit/Window and Windows/Linux get the same items under a visible bar.
 import { Menu } from "electron";
+import { CHANNEL } from "./app-channel.mjs";
 
 /** The product name people see in the menu bar and About panel. */
-export const APP_DISPLAY_NAME = "ASTER";
+export const APP_DISPLAY_NAME = CHANNEL.displayName;
 
 /**
  * @param {object} input

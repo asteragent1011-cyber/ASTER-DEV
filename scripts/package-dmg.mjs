@@ -3,6 +3,7 @@
 //
 //   pnpm package:dmg            # host arch (arm64 on Apple silicon)
 //   pnpm package:dmg --arch x64
+//   pnpm package:dev            # "ASTER Dev", installable beside ASTER
 //
 // Unlike `pnpm package:mac` (the release build: arm64 + x64, dmg + zip into
 // release/), this is the local one-arch build: it stages only this arch's
@@ -18,6 +19,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 export const OUTPUT_DIR = "release-next";
+
+/** The two apps this builds. ASTER Dev has its own folder, so it can never be
+ * mistaken for a build to publish. */
+const RELEASE_APP = { name: "ASTER", artifact: "ASTER", outputDir: OUTPUT_DIR };
+const DEV_APP = { name: "ASTER Dev", artifact: "ASTER-Dev", outputDir: "release-dev", config: "electron-builder.dev.mjs" };
 
 /** File names that must never ship: local secrets, per-person data, and
  * source maps or tests, which would publish source from a private repo. */
@@ -39,13 +45,15 @@ const FORBIDDEN_DIRS = [/^\.aster$/, /^\.openmausbot$/, /^engine-homes$/];
 
 export function parseArgs(argv, { arch = process.arch } = {}) {
   let chosen = arch;
+  let product = RELEASE_APP;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--arch") chosen = argv[++i];
     else if (argv[i].startsWith("--arch=")) chosen = argv[i].slice("--arch=".length);
+    else if (argv[i] === "--dev") product = DEV_APP;
     else throw new Error(`unknown argument: ${argv[i]}`);
   }
   if (chosen !== "arm64" && chosen !== "x64") throw new Error(`--arch must be arm64 or x64, got ${JSON.stringify(chosen)}`);
-  return { arch: chosen };
+  return { arch: chosen, product };
 }
 
 /** The environment for a one-arch local build. */
@@ -63,8 +71,9 @@ export function hasDeveloperId(identities) {
   return /"Developer ID Application:/.test(identities);
 }
 
-export function builderArgs(arch, { targets = ["dmg"], developerId, commit = null }) {
-  const args = ["exec", "electron-builder", "--mac", ...targets, `--${arch}`, "--publish", "never", `-c.directories.output=${OUTPUT_DIR}`];
+export function builderArgs(arch, { targets = ["dmg"], developerId, commit = null, product = RELEASE_APP }) {
+  const args = ["exec", "electron-builder", "--mac", ...targets, `--${arch}`, "--publish", "never", `-c.directories.output=${product.outputDir}`];
+  if (product.config) args.push("--config", product.config);
   // The in-app updater compares this with origin/main to tell whether a
   // build from the local clone would bring anything new.
   if (commit) args.push(`-c.extraMetadata.asterBuildCommit=${commit}`);
@@ -88,12 +97,12 @@ function codesigningIdentities() {
   }
 }
 
-export function dmgPath(version, arch, base = root) {
-  return join(base, OUTPUT_DIR, `ASTER-${version}-${arch}.dmg`);
+export function dmgPath(version, arch, base = root, product = RELEASE_APP) {
+  return join(base, product.outputDir, `${product.artifact}-${version}-${arch}.dmg`);
 }
 
-export function appPath(arch, base = root) {
-  return join(base, OUTPUT_DIR, arch === "arm64" ? "mac-arm64" : "mac", "ASTER.app");
+export function appPath(arch, base = root, product = RELEASE_APP) {
+  return join(base, product.outputDir, arch === "arm64" ? "mac-arm64" : "mac", `${product.name}.app`);
 }
 
 /** Names that would leak secrets, personal data or source, as paths relative to the
@@ -195,7 +204,7 @@ export function packageVersion() {
 }
 
 /** Build, seal and audit the app; `targets` are electron-builder's. */
-export function buildMac({ arch, targets = ["dmg"] }) {
+export function buildMac({ arch, targets = ["dmg"], product = RELEASE_APP }) {
   if (process.platform !== "darwin") throw new Error("a macOS disk image must be built on a Mac");
   const env = buildEnv(arch);
   const version = packageVersion();
@@ -206,15 +215,15 @@ export function buildMac({ arch, targets = ["dmg"] }) {
   run("pnpm", ["build:cua"], env);
   const developerId = hasDeveloperId(codesigningIdentities());
   if (!developerId) console.log("\nNo Developer ID certificate: sealing the app with an ad-hoc signature (friends use Open Anyway).");
-  run("pnpm", builderArgs(arch, { targets, developerId, commit: headCommit() }), env);
+  run("pnpm", builderArgs(arch, { targets, developerId, commit: headCommit(), product }), env);
 
-  const app = appPath(arch);
-  const dmg = dmgPath(version, arch);
+  const app = appPath(arch, root, product);
+  const dmg = dmgPath(version, arch, root, product);
   if (!existsSync(app)) throw new Error(`electron-builder finished but ${app} is missing`);
   if (!existsSync(dmg)) throw new Error(`electron-builder finished but ${dmg} is missing`);
   assertShippable(app);
   const megabytes = (statSync(dmg).size / 1024 / 1024).toFixed(0);
-  console.log(`\nASTER ${version} (${arch}) → ${dmg} (${megabytes} MB); contents audit clean`);
+  console.log(`\n${product.name} ${version} (${arch}) → ${dmg} (${megabytes} MB); contents audit clean`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) buildMac(parseArgs(process.argv.slice(2)));

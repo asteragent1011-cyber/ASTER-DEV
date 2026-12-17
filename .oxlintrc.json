@@ -18,6 +18,7 @@
     "electron/vendor/**",
     "release/**",
     "release-next/**",
+    "release-dev/**",
     "third_party/**",
     "electron/resources/**"
   ]

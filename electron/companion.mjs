@@ -13,6 +13,7 @@
 import { app, utilityProcess } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { CHANNEL } from "./app-channel.mjs";
 import { resolveCompanionEntry } from "./companion-entry.mjs";
 import {
   cleanupCompanionOriginEndpoint,
@@ -25,8 +26,8 @@ import {
 // sidecar opened. They must stay clear of the harness, which takes 8799 for
 // itself and 8800 for its webhook receiver — the sidecar refuses to start on
 // either and says which, rather than racing it for the socket.
-const CONTROL_PORT = 8811;
-const COMPANION_PORT = 8810;
+const CONTROL_PORT = CHANNEL.companionControlPort;
+const COMPANION_PORT = CHANNEL.companionPort;
 
 let proc = null;
 let lastError = null;

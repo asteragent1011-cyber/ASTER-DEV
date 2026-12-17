@@ -79,6 +79,7 @@ import localOriginModule from "./local-origin.cjs";
 import { APP_DISPLAY_NAME, buildApplicationMenu } from "./menu.mjs";
 import { createComputerSharing, validateSharedFolders } from "./computer-sharing.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
+import { CHANNEL, channelEnvironment } from "./app-channel.mjs";
 import { defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
 import { createProfileSwitcher } from "./profile-switch.mjs";
 import { withHostBinDirs } from "./host-path.mjs";
@@ -117,11 +118,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Finder launches get launchd's bare PATH: add ~/.local/bin (claude, kiro-cli)
 // and Homebrew before anything spawns, so the forked server inherits them too.
 process.env.PATH = withHostBinDirs(process.env.PATH, app.getPath("home"), process.platform);
+Object.assign(process.env, channelEnvironment(CHANNEL, app.getPath("home")));
 // 127.0.0.1 explicitly — vite binds IPv4; a bare "localhost" here can
 // resolve to ::1 and paint a black window
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
-let SERVER_PORT = 8799;
-const APP_ICON = path.join(__dirname, "resources/app-icon.png");
+let SERVER_PORT = CHANNEL.serverPorts[0];
+const APP_ICON = path.join(__dirname, "resources", CHANNEL.icon);
 let desktopViewerWindow = null;
 let desktopViewerOwner = null;
 let desktopViewerContextId = null;
@@ -1263,7 +1265,7 @@ async function startServerPackaged() {
   // server during teardown — one settle-and-retry covers it
   let everyPortForeignOwned = true;
   for (let attempt = 0; attempt < 2; attempt++) {
-    for (const port of [8799, 18799, 28799]) {
+    for (const port of CHANNEL.serverPorts) {
       if (desktopShutdownStarted) return false;
       const started = await startServerOn(port);
       if (started.proc) {
@@ -1306,7 +1308,7 @@ function buildErrorPage({ allPortsOccupied }) {
   const serverLogPath = path.join(LOG_DIR, "server.log");
   const serverLogHref = pathToFileURL(serverLogPath).href;
   const reason = allPortsOccupied
-    ? "Every ASTER port answered health checks from another process — likely a second copy of the app, or another program on ports 8799–28799. Quit that program, then quit and reopen ASTER."
+    ? `Every ASTER port answered health checks from another process — likely a second copy of the app, or another program on ports ${CHANNEL.serverPorts.join(", ")}. Quit that program, then quit and reopen ASTER.`
     : "The background server didn't come up in time — this is usually slow startup, not a port conflict. Quit and reopen ASTER.";
   return (
     "data:text/html;charset=utf-8," +
@@ -3333,7 +3335,8 @@ app.whenReady().then(async () => {
     }
   }
   if (app.isPackaged) {
-    app.setAsDefaultProtocolClient("openmausbot");
+    // Install links belong to the installed app.
+    if (CHANNEL.id === "release") app.setAsDefaultProtocolClient("openmausbot");
     // The desktop capability header is installed per app session in
     // configureAppSession(), below, once the profile is known.
   }

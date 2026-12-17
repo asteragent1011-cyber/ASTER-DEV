@@ -16,8 +16,9 @@ export const LEGACY_DATA_DIR_NAMES = [".openmausbot", ".opengrokbot"];
 /** Linked to the new folder after a move, for paths saved under the old name. */
 const LINKED_LEGACY_NAME = ".openmausbot";
 
+/** ASTER_DATA_DIR_NAME names another app's folder (electron/app-channel.mjs). */
 export function defaultDataDir(home) {
-  return join(home, DATA_DIR_NAME);
+  return join(home, process.env.ASTER_DATA_DIR_NAME || DATA_DIR_NAME);
 }
 
 function isRealDirectory(path) {
@@ -61,7 +62,9 @@ export function migrateLegacyDataDir(dataDir, legacyDirs, options = {}) {
   }
 }
 
-/** The legacy folders under `home`, newest first. */
+/** The legacy folders under `home`, newest first. They hold the installed
+ * app's data, so an app with its own folder name has none to move. */
 export function legacyDataDirs(home) {
+  if (process.env.ASTER_DATA_DIR_NAME) return [];
   return LEGACY_DATA_DIR_NAMES.map((name) => join(home, name));
 }

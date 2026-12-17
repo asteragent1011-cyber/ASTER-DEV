@@ -30,6 +30,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readlinkSync, renameSyn
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
+import { defaultDataDir } from "../electron/data-dir-migrate.mjs";
 import { startHostClaudeLoginSharing } from "./host-claude-login.ts";
 
 export const ENGINE_HOMES_DIR = "engine-homes";
@@ -102,7 +103,7 @@ export function shareCredentialFile(profileFile: string, sharedFile: string, opt
 /** Where shared engine sign-ins live when the engine has no Mac-wide home
  * of its own: beside the profiles, never inside one. */
 export function sharedAuthDir(home = homedir()): string {
-  return join(home, ".aster", "shared-auth");
+  return join(defaultDataDir(home), "shared-auth");
 }
 
 /**

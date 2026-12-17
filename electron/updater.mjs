@@ -23,6 +23,7 @@ import {
 } from "./package-install-command.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
 import { createUpdaterCoordinator } from "./updater-coordinator.mjs";
+import { CHANNEL } from "./app-channel.mjs";
 import { createManualUpdater } from "./manual-updater.mjs";
 import {
   downloadToFile,
@@ -114,8 +115,9 @@ export function attachUpdaterWindow(mainWindow) {
 }
 
 export function startUpdater() {
-  // dev builds run from source — leave the banner dormant
-  if (!app.isPackaged) {
+  // Running from source, and ASTER Dev, which is rebuilt rather than updated
+  // (a release would replace the installed app): leave the banner dormant.
+  if (!app.isPackaged || CHANNEL.id === "dev") {
     updaterCoordinator = null;
     active = null;
     setState({ status: "idle" });
