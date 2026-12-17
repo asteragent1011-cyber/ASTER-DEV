@@ -431,8 +431,9 @@ export interface EngineInstall {
   docsUrl?: string;
   /** Interactive sign-in run after installing, when install isn't enough. */
   signInCommand?: string;
-  /** `command` needs npm on PATH, so the UI can say so when Node is absent. */
-  needsNode?: boolean;
+  /** The npm package that provides this engine, when `command` is another
+   * installer. Lets the server install it where npm is already present. */
+  npmPackage?: string;
   /** The app downloads and verifies a pinned provider runtime itself. */
   managed?: {
     label: string;
@@ -443,7 +444,7 @@ export interface EngineInstall {
   settings?: "connections";
   /** Settings can install or update this engine on the machine running the
    * server, as the server's own user, into a directory the app owns. Set by
-   * the registry when the install one-liner is an npm package and npm is on
+   * the registry when the engine comes as an npm package and npm is on
    * PATH; never something a client chooses. */
   server?: { package: string };
 }

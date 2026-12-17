@@ -86,7 +86,6 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
       win32: "npm install -g mmx-cli",
     },
     signInCommand: "mmx auth login --api-key YOUR_MINIMAX_API_KEY",
-    needsNode: true,
   },
   decodeConfig: decodeMinimaxConfig,
   defaultConfig: () => decodeMinimaxConfig({}),

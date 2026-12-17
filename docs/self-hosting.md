@@ -285,14 +285,15 @@ rely on routines running unattended.
 
 ## Installing the engines without a terminal
 
-Engines whose installer is an npm package (Claude Code, Codex, OpenCode,
+Engines that are published as an npm package (Claude Code, Codex, OpenCode,
 MiniMax, pi) can be installed and updated from **Settings → Engines** when
 npm is on the server's PATH. OMB runs `npm install -g` as its own user into
 `<data dir>/tools/npm`, so nothing needs sudo and nothing touches a global
 prefix; that folder goes ahead of everything else on the engines' PATH, so
 the copy OMB installed is the one bots run. The package name comes from the
-engine's own install descriptor, never from the browser. Engines installed
-by a `curl | bash` script still need the command on the server.
+engine's own install descriptor, never from the browser. Without
+npm, or for an engine that has no npm package, run the command Settings shows
+on the server.
 
 ## Provider keys, billed per token
 

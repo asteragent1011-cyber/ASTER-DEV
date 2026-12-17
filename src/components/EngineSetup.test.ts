@@ -105,7 +105,6 @@ describe("install from Settings on the server", () => {
       ...instance(snapshot),
       install: {
         command: { linux: "npm install -g kimi-fixture", darwin: "npm install -g kimi-fixture", win32: "npm install -g kimi-fixture" },
-        needsNode: true,
         signInCommand: "kimi login",
         ...(server ? { server: { package: "kimi-fixture" } } : {}),
       },

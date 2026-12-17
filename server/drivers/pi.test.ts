@@ -146,7 +146,6 @@ describe("PiDriver config + install", () => {
         win32: "npm install -g @earendil-works/pi-coding-agent",
       },
       docsUrl: "https://pi.dev",
-      needsNode: true,
     });
     expect(PiDriver.metadata).toMatchObject({ displayName: "pi", access: "custom" });
   });

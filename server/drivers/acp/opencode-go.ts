@@ -844,13 +844,13 @@ const support = (loadCatalog: OpenCodeCatalogLoader): AcpSupport => ({
     "OpenCode has no usable models — run `opencode auth login` or connect a provider in the OpenCode app",
   install: {
     command: {
-      darwin: "npm install -g opencode-ai",
-      linux: "npm install -g opencode-ai",
+      darwin: "curl -fsSL https://opencode.ai/install | bash",
+      linux: "curl -fsSL https://opencode.ai/install | bash",
       win32: "npm install -g opencode-ai",
     },
     docsUrl: "https://opencode.ai/docs/",
     signInCommand: "opencode auth login",
-    needsNode: true,
+    npmPackage: "opencode-ai",
   },
   spawnArgs: () => ["acp"],
   credentialEnv: ["OPENCODE_API_KEY", ...OPENCODE_PROVIDER_ENV],

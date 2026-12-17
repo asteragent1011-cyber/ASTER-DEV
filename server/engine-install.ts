@@ -30,8 +30,9 @@ export function registerEnginesBinDir(baseDir = DATA_DIR): void {
   registerPathDir(enginesBinDir(baseDir));
 }
 
-/** The npm package a driver's own install one-liner names, when it is one. */
+/** The npm package a driver names, or its own install one-liner does. */
 export function npmPackageOf(install: EngineInstall | undefined): string | null {
+  if (install?.npmPackage) return install.npmPackage;
   const line = install?.command?.linux ?? install?.command?.darwin ?? install?.command?.win32;
   const match = line ? /^npm install -g ((?:@[\w.-]+\/)?[\w.-]+)$/.exec(line.trim()) : null;
   return match ? match[1]! : null;

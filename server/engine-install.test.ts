@@ -38,6 +38,7 @@ describe("npm package detection", () => {
     expect(npmPackageOf({ command: { linux: "curl -fsSL https://x.ai/cli/install.sh | bash" } })).toBeNull();
     expect(npmPackageOf({ command: { linux: "npm install -g codex; rm -rf /" } })).toBeNull();
     expect(npmPackageOf({ command: { linux: "npm install -g ../evil" } })).toBeNull();
+    expect(npmPackageOf({ npmPackage: "@openai/codex", command: { linux: "curl -fsSL https://example.test | sh" } })).toBe("@openai/codex");
     expect(npmPackageOf(undefined)).toBeNull();
   });
 

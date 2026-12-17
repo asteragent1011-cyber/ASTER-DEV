@@ -1135,15 +1135,14 @@ function diagnosticClaudeUserMessage(message: ClaudeUserMessage): ClaudeUserMess
 export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
   driverKind: DRIVER_KIND,
   metadata: { displayName: "Claude", supportsMultipleInstances: true },
-  // npm on all three: the one recipe that is genuinely cross-platform. The
-  // native installers differ per OS and would need verifying separately.
+  // Anthropic's own installers: npm would ask a new user for Node first.
   install: {
     command: {
-      darwin: "npm install -g @anthropic-ai/claude-code",
-      linux: "npm install -g @anthropic-ai/claude-code",
-      win32: "npm install -g @anthropic-ai/claude-code",
+      darwin: "curl -fsSL https://claude.ai/install.sh | bash",
+      linux: "curl -fsSL https://claude.ai/install.sh | bash",
+      win32: "irm https://claude.ai/install.ps1 | iex",
     },
-    needsNode: true,
+    npmPackage: "@anthropic-ai/claude-code",
     docsUrl: "https://claude.com/claude-code",
     signInCommand: "claude",
   },

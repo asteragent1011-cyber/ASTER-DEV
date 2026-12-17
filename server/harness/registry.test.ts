@@ -252,7 +252,7 @@ process.exit(0);
     withFakeNpm(true);
     const fake = makeFakeDriver();
     fake.driver.defaultConfig = () => ({ cli: "fakebin" });
-    Object.assign(fake.driver, { install: { command: { linux: "npm install -g fake-engine", darwin: "npm install -g fake-engine" }, needsNode: true } });
+    Object.assign(fake.driver, { install: { command: { linux: "npm install -g fake-engine", darwin: "npm install -g fake-engine" } } });
     const registry = new ProviderRegistry([fake.driver], { enginesBaseDir: join(scratch, "data") });
     await registry.load({ a: { driver: "fake" } });
     const [described] = await registry.describe();

@@ -472,7 +472,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       linux: "npm install -g @earendil-works/pi-coding-agent",
       win32: "npm install -g @earendil-works/pi-coding-agent",
     },
-    needsNode: true,
     docsUrl: "https://pi.dev",
   },
   models: EMPTY,

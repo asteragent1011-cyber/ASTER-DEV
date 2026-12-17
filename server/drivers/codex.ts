@@ -595,11 +595,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
   metadata: { displayName: "Codex", supportsMultipleInstances: true },
   install: {
     command: {
-      darwin: "npm install -g @openai/codex",
-      linux: "npm install -g @openai/codex",
-      win32: "npm install -g @openai/codex",
+      darwin: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+      linux: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+      win32: "irm https://chatgpt.com/codex/install.ps1 | iex",
     },
-    needsNode: true,
+    npmPackage: "@openai/codex",
     docsUrl: "https://github.com/openai/codex",
     signInCommand: "codex login",
   },

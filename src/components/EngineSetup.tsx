@@ -516,7 +516,7 @@ export function EngineSetup({
         </p>
       )}
 
-      {!signInOnly && install.needsNode && !install.server && (
+      {!signInOnly && command?.startsWith("npm ") && !install.server && (
         <p className="mt-2 text-[11px] leading-relaxed text-ink-tertiary">
           {/* the sentence is one catalog entry; {npm} marks where the code
               chip goes, so a translator can move it */}
