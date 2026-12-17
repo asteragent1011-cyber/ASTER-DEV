@@ -858,17 +858,61 @@ describe("Antigravity driver over shared ACP", () => {
       return { done, events: recorder!.events.filter((event) => event.turnId === turnId) };
     };
     expect((await run("thread-known", "gemini-3.8-flash-low")).done).toMatchObject({ ok: true });
-    // a tier-locked model, and OMB's static default the account lacks
-    for (const [index, model] of ["gemini-3.8-pro-high", STATIC_ANTIGRAVITY_MODELS.default].entries()) {
-      const { done, events } = await run(`thread-unavailable-${index}`, model);
-      expect(done).toMatchObject({ ok: false });
-      expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_ACP_DEFAULT_MODEL).toBeUndefined();
-      expect(events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining(model) });
-      expect(events.some((event) => event.type === "item.completed" && event.itemType === "assistant_text")).toBe(false);
-    }
+    // a tier-locked model somebody chose
+    const { done, events } = await run("thread-unavailable", "gemini-3.8-pro-high");
+    expect(done).toMatchObject({ ok: false });
+    expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_ACP_DEFAULT_MODEL).toBeUndefined();
+    expect(events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining("gemini-3.8-pro-high") });
+    expect(events.some((event) => event.type === "item.completed" && event.itemType === "assistant_text")).toBe(false);
     // an offered one still starts on the session's own model
     expect((await run("thread-offered", "gemini-3.8-flash-low")).done).toMatchObject({ ok: true });
     expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash-low");
+  });
+
+  // Seen with a personal Google account on 2026-12-17: the built-in default
+  // was refused ("Model 'gemini-3.8-flash-high' is not available for the
+  // current authentication method"), so every first message failed.
+  it("replaces a built-in model the account lacks, says so, and lists the account's own", async () => {
+    ensureDirs();
+    const fake = fakeRuntime();
+    const dump = join(fake.directory, "dump.json");
+    const instanceId = "antigravity-built-in-retired";
+    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
+    mkdirSync(tokenDirectory, { recursive: true });
+    writeFileSync(join(tokenDirectory, "acp_token.json"), "{}", { mode: 0o600 });
+    instance = await AntigravityDriver.create({
+      instanceId,
+      displayName: "Antigravity",
+      environment: {
+        FAKE_ACP_AUTH_METHOD: "oauth-personal",
+        FAKE_ACP_MODELS: "gemini-4-flash-high,gemini-4-flash-low",
+        FAKE_ACP_MODES: "default,yolo,auto_edit",
+        FAKE_ACP_DUMP: dump,
+      },
+      enabled: true,
+      config: { cli: fake.executable, fullAuto: false },
+    });
+    recorder = recordEvents(instance.adapter);
+    expect(instance.models).toEqual(STATIC_ANTIGRAVITY_MODELS);
+    const run = async (text: string) => {
+      const { turnId } = await instance!.adapter.sendTurn({
+        threadId: "thread-built-in", text, approvalMode: "ask", model: STATIC_ANTIGRAVITY_MODELS.default, cwd: fake.directory,
+      });
+      const done = await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
+      return { done, notices: recorder!.events.filter((event) => event.turnId === turnId && event.type === "runtime.notice") };
+    };
+
+    const first = await run("hello");
+    expect(first.done).toMatchObject({ ok: true });
+    expect(first.notices).toEqual([expect.objectContaining({
+      message: expect.stringContaining("no longer offers gemini-3.8-flash-high, so this conversation uses gemini-4-flash-high"),
+    })]);
+    expect(instance.models.options.map((option) => option.id)).toEqual(["gemini-4-flash-high", "gemini-4-flash-low"]);
+
+    // the live process is not mistaken for one older than the catalog
+    const second = await run("again");
+    expect(second.done).toMatchObject({ ok: true });
+    expect(second.notices).toEqual([]);
   });
 
   it("fails closed when Antigravity does not confirm its permission mode", async () => {

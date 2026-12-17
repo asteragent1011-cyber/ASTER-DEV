@@ -261,10 +261,15 @@ export interface AcpSupport {
   selectModel?: { configId: string };
   /** With `selectModel`: the model a turn runs when it asked for none, or for
    * one this live session does not offer (a retired id saved on an old bot).
-   * Receives the session's config snapshot and the instance catalog default;
-   * returns an offered model, or null to keep today's strict behaviour. A
-   * replaced, non-empty request is reported to the person as a notice. */
-  fallbackModel?(sessionConfig: unknown, catalogDefault: string): string | null;
+   * Receives the session's config snapshot, the instance catalog default and
+   * the requested model; returns an offered model, or null to keep today's
+   * strict behaviour. A replaced, non-empty request is reported to the person
+   * as a notice. */
+  fallbackModel?(sessionConfig: unknown, catalogDefault: string, wanted: string | undefined): string | null;
+  /** Reads the account's catalog out of a new session's config, for a support
+   * not probed at startup (resolveModelsOnCreate): the picker then lists the
+   * account's models after the first turn instead of the built-in ones. */
+  modelsFromSession?(sessionConfig: unknown): ModelCatalog | null;
   /** The environment variable this runtime reads its new-session default
    * model from. Set at spawn to the turn's model so session/new already runs
    * it and the separate model switch is skipped. It is not part of the spawn
@@ -1740,7 +1745,10 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 const offered = offeredModels(session.sessionConfigResult, configId);
                 // A process started without a default model lists exactly
                 // what this account offers.
-                if (support.sessionModelEnv && !session.launchModel && offered.length) accountModels = new Set(offered);
+                if (support.sessionModelEnv && !session.launchModel && offered.length) {
+                  accountModels = new Set(offered);
+                  if (launchedThisTurn) models = support.modelsFromSession?.(session.sessionConfigResult) ?? models;
+                }
                 // The instance catalog lists the model but a pooled process
                 // does not: the process is older than the catalog (a provider
                 // added since it started). That is no reason to run another
@@ -1754,7 +1762,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 // process started earlier may not list it yet: never replace it.
                 if (support.fallbackModel && offered.length && !skipSubscriptionAuthForLocalInject(turn.model)
                     && !staleProcess && (!wanted || !offered.includes(wanted))) {
-                  const fallback = support.fallbackModel(session.sessionConfigResult, models.default);
+                  const fallback = support.fallbackModel(session.sessionConfigResult, models.default, wanted);
                   if (fallback && fallback !== wanted && offered.includes(fallback)) {
                     const notice = wanted ? `${wanted}\n${fallback}` : null;
                     if (notice && session.fallbackNotice !== notice) {

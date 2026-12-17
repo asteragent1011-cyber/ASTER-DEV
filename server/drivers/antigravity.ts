@@ -71,6 +71,12 @@ const support: AcpSupport = {
   images: true,
   spawnArgs: () => [],
   selectModel: { configId: "model" },
+  // Google retires models and varies them by account, so the built-in list
+  // above is only a guess until the account answers. Replace a guess the
+  // account lacks; a model somebody chose still fails with Google's words.
+  fallbackModel: (_sessionConfig, catalogDefault, wanted) =>
+    STATIC_ANTIGRAVITY_MODELS.options.some((option) => option.id === wanted) ? catalogDefault : null,
+  modelsFromSession: (sessionConfig: any) => antigravityModelsFromSession(sessionConfig?.configOptions),
   // Google's server reads its new-session default from this variable
   // (model_selection.get_default_model_id in agy_acp_server 1.1.1). Starting
   // on OMB's model skips a switch that re-fetches the account's model list
