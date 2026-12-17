@@ -135,14 +135,21 @@ describe("source builds", () => {
     expect(isAsterRemote("https://github.com/someone/ASTER-fork.git")).toBe(false);
   });
 
-  it("finds the first candidate that is a clone of the repo", async () => {
+  it("finds the first candidate that is a clone of the repo on main", async () => {
     const root = temp();
     const fork = join(root, "fork");
     const clone = join(root, "clone");
     for (const dir of [fork, clone]) { mkdirSync(join(dir, ".git"), { recursive: true }); writeFileSync(join(dir, "package.json"), "{}"); }
-    const git = async (dir) => (dir === fork ? "https://github.com/someone/other.git" : "https://github.com/asteragent1011-cyber/ASTER.git");
+    let branch = "main";
+    const git = async (dir, args) => {
+      if (args[0] === "rev-parse") return `${branch}\n`;
+      return dir === fork ? "https://github.com/someone/other.git" : "https://github.com/asteragent1011-cyber/ASTER.git";
+    };
     expect(await findSourceClone({ candidates: [join(root, "missing"), fork, clone], git })).toBe(clone);
     expect(await findSourceClone({ candidates: [fork], git })).toBeNull();
+    // Offering a build from a clone on another branch could only fail.
+    branch = "fix/wip";
+    expect(await findSourceClone({ candidates: [clone], git })).toBeNull();
   });
 
   it("reports origin/main only when it moved past the build commit", async () => {

@@ -10,8 +10,8 @@
 //      newer than this app and carries ASTER-<version>-<arch>.dmg → download it to
 //      ~/Downloads with progress, then open it (macOS mounts it and shows the
 //      drag-to-Applications window).
-//   2. "source": no newer release, but this Mac has a clone of the repo whose
-//      origin/main moved past the commit this app was built from → pull,
+//   2. "source": no newer release, but this Mac has a clone of the repo on its
+//      main branch, whose origin/main moved past the commit this app was built from → pull,
 //      install, `pnpm package:dmg`, and swap the built app into
 //      /Applications, then offer a restart.
 //
@@ -136,12 +136,14 @@ export function isAsterRemote(url) {
   return SOURCE_REPO_PATTERN.test(String(url ?? "").trim());
 }
 
-/** The first candidate that is a git clone of the source repo. */
+/** The first candidate an update can be built from: a git clone of the source
+ * repo on main. A clone on another branch holds someone's work in progress. */
 export async function findSourceClone({ candidates = sourceCandidates(), git, exists = existsSync }) {
   for (const dir of candidates) {
     if (!exists(join(dir, ".git")) || !exists(join(dir, "package.json"))) continue;
     try {
-      if (isAsterRemote(await git(dir, ["remote", "get-url", "origin"]))) return dir;
+      if (!isAsterRemote(await git(dir, ["remote", "get-url", "origin"]))) continue;
+      if ((await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim() === "main") return dir;
     } catch {
       // not a usable clone; keep looking
     }
