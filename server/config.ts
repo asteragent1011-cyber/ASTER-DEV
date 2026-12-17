@@ -14,6 +14,7 @@ import { writeFileAtomic } from "./atomic.ts";
 import { newBotDefaultsSchema, type NewBotDefaults } from "./new-bot-defaults.ts";
 import { EFFORT_LEVELS, type EffortLevel } from "../shared/wire.ts";
 import { isModelVariant, type InstanceConfigMap, type ModelSelection } from "./contracts.ts";
+import { AUTO_STRATEGIES, MAX_AUTO_POOL_MODELS, MODEL_STRENGTHS, type AutoPool } from "../shared/auto-pool.ts";
 import { PROVIDER_ICON_PRESETS, providerIconError } from "../shared/provider-icon.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { isRemoteMcpServer, parseStoredMcpServer } from "./mcp-registry.ts";
@@ -355,8 +356,23 @@ const defaultModelSelectionSchema = z.object({
   model: z.string().trim().min(1).max(500),
   effort: z.enum(EFFORT_LEVELS).optional(),
   variant: z.string().refine(isModelVariant, "invalid model variant").optional(),
+  auto: z.literal(true).optional(),
 }).refine((selection) => selection.variant === undefined || selection.effort === undefined,
   "choose either a model variant or an effort level");
+const modelRefSchema = z.object({
+  instanceId: z.string().trim().min(1).max(200),
+  model: z.string().trim().min(1).max(500),
+}).strict();
+const autoPoolSchema = z.object({
+  enabledModels: z.array(modelRefSchema.extend({
+    label: z.string().trim().max(200).optional(),
+    strengths: z.array(z.enum(MODEL_STRENGTHS)).max(MODEL_STRENGTHS.length).optional(),
+  })).max(MAX_AUTO_POOL_MODELS).refine(
+    (models) => new Set(models.map((entry) => JSON.stringify([entry.instanceId, entry.model]))).size === models.length,
+    "each model can be in the Auto pool once"),
+  strategy: z.enum(AUTO_STRATEGIES),
+  routerModel: modelRefSchema.nullable().optional(),
+}).strict();
 const automaticRecoverySchema = z.object({
   enabled: z.boolean(),
   backup: defaultModelSelectionSchema.optional(),
@@ -395,6 +411,8 @@ const appConfigSchema = z.object({
   signIn: z.object({ admins: z.array(z.string().max(320)).max(500).optional(), members: z.array(z.string().max(320)).max(5000).optional() }).optional(),
   defaultModelSelection: defaultModelSelectionSchema.optional(),
   automaticRecovery: automaticRecoverySchema.optional(),
+  /** The only models Auto may use, and how it chooses (server/auto-model.ts). */
+  autoPool: autoPoolSchema.optional(),
   newBotDefaults: newBotDefaultsSchema.optional(),
   newBots: newBotsConfigSchema.optional(),
   /** CLI-only launch preferences. Never enable remote access implicitly. */
@@ -591,6 +609,8 @@ export interface AppConfig {
   defaultModelSelection?: ModelSelection;
   /** Off by default; one backup attempt only before any work starts. */
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
+  /** The only models Auto may use, and how it chooses (server/auto-model.ts). */
+  autoPool?: AutoPool;
   /** UI creation template. Saving it never mutates a bot or grants access. */
   newBotDefaults?: NewBotDefaults;
   /** Defaults for newly created bots that no model selection carries. */
@@ -943,6 +963,7 @@ export const FLEET_NEUTRAL_KEYS: ReadonlySet<string> = new Set([
   "rooms",
   "threads",
   "automaticRecovery",
+  "autoPool",
   "context",
   "memory",
   "localVm",
@@ -1342,6 +1363,7 @@ export function saveConfig(
   if (checkedPatch.signIn !== undefined) disk.signIn = checkedPatch.signIn;
   // Replace the section so clearing a backup cannot revive the old selection.
   if (checkedPatch.automaticRecovery !== undefined) disk.automaticRecovery = checkedPatch.automaticRecovery;
+  if (checkedPatch.autoPool !== undefined) disk.autoPool = checkedPatch.autoPool;
   // A selection is replaced as one value, so changing engines also clears
   // an effort level omitted from the new selection.
   if (checkedPatch.defaultModelSelection !== undefined) {
