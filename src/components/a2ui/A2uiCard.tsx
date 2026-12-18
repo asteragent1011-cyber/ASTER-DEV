@@ -7,12 +7,15 @@ import { CheckCircle2 } from "lucide-react";
 import { api, type Message } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
+import { useIdeComposer } from "../ide/IdeComposerContext";
 import { A2uiSurfaceRenderer, type A2uiEventAction } from "./A2uiSurfaceRenderer";
 
 export function A2uiCard({ message, threadId }: { message: Message; threadId: string }) {
   const surface = message.a2ui;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Inside the IDE, ide.open buttons open files; elsewhere they stay off.
+  const ide = useIdeComposer();
   if (!surface) return null;
   if (surface.deleted) {
     return <div className="text-[13px] italic text-ink-secondary">{t("a2ui.withdrawn")}</div>;
@@ -52,6 +55,7 @@ export function A2uiCard({ message, threadId }: { message: Message; threadId: st
         readOnly={Boolean(resolved) || pending}
         onEvent={(action) => void submit(action)}
         onOpenUrl={(url) => void openExternalLink(url)}
+        {...(ide ? { onOpenFile: ide.openAt } : {})}
       />
       {resolved && (
         <div className="mt-3 flex items-center gap-1.5 border-t border-hairline/40 pt-2.5 text-[13px] text-ink-secondary">

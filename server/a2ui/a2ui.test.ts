@@ -16,6 +16,8 @@ import { extractA2uiFences } from "./fence.ts";
 import { A2uiStreamFilter } from "./stream-filter.ts";
 import { checkA2ui, renderA2ui, type A2uiSurfaceStore } from "./surfaces.ts";
 import { a2uiErrorReport, validateA2uiPayload } from "./validator.ts";
+import { ideOpenTarget } from "../../shared/a2ui/ide-open.ts";
+import { A2UI_IDE_PROMPT, a2uiPrompt } from "../system-prompt.ts";
 
 const checkIn = (surfaceId = "checkin") => [{
   version: "1.0",
@@ -139,6 +141,70 @@ describe("A2UI v1.0 Basic Catalog validation", () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     const version = validateA2uiPayload([{ version: "0.9", createSurface: { surfaceId: "s" } }], none);
     expect(!version.ok && version.errors[0]!.path).toBe("/0/version");
+  });
+});
+
+describe("A2UI dev cards in the IDE", () => {
+  const openButton = (action: unknown) => [{
+    version: "1.0",
+    createSurface: {
+      surfaceId: "tests",
+      catalogId: A2UI_BASIC_CATALOG_ID,
+      components: [
+        { id: "root", component: "List", children: { componentId: "open", path: "/failures" } },
+        { id: "open_label", component: "Text", text: { "@path": "name" } },
+        { id: "open", component: "Button", child: "open_label", variant: "borderless", action },
+      ],
+      dataModel: { failures: [{ name: "adds", file: "src/sum.test.ts", line: 12 }] },
+    },
+  }];
+  const messagesOf = (action: unknown) => {
+    const result = validateA2uiPayload(openButton(action), none);
+    return result.ok ? "" : result.errors.map((error) => `${error.path} ${error.message}`).join("\n");
+  };
+
+  it("accepts ide.open with a workspace path, an optional line, or bindings", () => {
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "src/sum.ts", line: 4 } } })).toBe("");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "./README.md" } } })).toBe("");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: { "@path": "file" }, line: { "@path": "line" } } } })).toBe("");
+  });
+
+  it("refuses ide.open outside the workspace, with a bad line, unknown args, or as an event", () => {
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "/etc/passwd" } } })).toContain("relative to the workspace");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "C:\\x.ts" } } })).toContain("relative to the workspace");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "src/../../x" } } })).toContain("no ..");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "" } } })).toContain("non-empty");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "a.ts", line: 0 } } })).toContain("line must be a whole number");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "a.ts", line: 2.5 } } })).toContain("line must be a whole number");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { line: 3 } } })).toContain("requires args.path");
+    expect(messagesOf({ functionCall: { "@call": "ide.open", args: { path: "a.ts", column: 3 } } })).toContain("column");
+    expect(messagesOf({ event: { name: "ide.open", context: { path: "a.ts" } } })).toContain("not as an event");
+    // ide.open has no value, so it cannot stand in for text
+    const asText = validateA2uiPayload([{ version: "1.0", createSurface: { surfaceId: "s", components: [
+      { id: "root", component: "Text", text: { "@call": "ide.open", args: { path: "a.ts" } } },
+    ] } }], none);
+    expect(!asText.ok && asText.errors[0]!.message).toContain("has no value");
+  });
+
+  it("normalizes what the renderer opens and refuses anything that leaves the folder", () => {
+    expect(ideOpenTarget("./src//a.ts", 3)).toEqual({ path: "src/a.ts", line: 3 });
+    expect(ideOpenTarget("src\\b.ts", undefined)).toEqual({ path: "src/b.ts" });
+    expect(ideOpenTarget("../x", 1)).toBeNull();
+    expect(ideOpenTarget("/abs", 1)).toBeNull();
+    expect(ideOpenTarget("~/x", 1)).toBeNull();
+    expect(ideOpenTarget("a.ts", -1)).toBeNull();
+    expect(ideOpenTarget(42, 1)).toBeNull();
+    expect(ideOpenTarget("./", undefined)).toBeNull();
+  });
+
+  it("teaches dev cards only on IDE turns and leaves every other prompt as it was", () => {
+    for (const tools of [true, false]) {
+      expect(a2uiPrompt(tools, { ide: false })).toBe(a2uiPrompt(tools));
+      expect(a2uiPrompt(tools)).not.toContain("ide.open");
+      expect(a2uiPrompt(tools, { ide: true })).toBe(a2uiPrompt(tools) + A2UI_IDE_PROMPT);
+    }
+    expect(A2UI_IDE_PROMPT).toContain('"@call":"ide.open"');
+    expect(A2UI_IDE_PROMPT).toContain("ChoicePicker");
   });
 });
 

@@ -3,7 +3,8 @@
 // reaches the DOM: text is text, media URLs are sanitized, icons come from
 // ASTER's own icon set, and the only side effects are the two the protocol
 // allows on a press: dispatching an `event` action, or openUrl to an
-// http(s) address in the system browser.
+// http(s) address in the system browser. ASTER adds one: ide.open, which
+// opens a workspace file in the IDE and is unavailable anywhere else.
 import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -18,6 +19,7 @@ import { t } from "@/lib/i18n";
 import type { A2uiComponent, A2uiSurface } from "../../../shared/a2ui/surface";
 import { setAtPointer } from "../../../shared/a2ui/surface";
 import { sanitizeMediaUrl } from "../../../shared/a2ui/vendor/sanitize_media_url";
+import { IDE_OPEN, ideOpenTarget, type IdeOpenTarget } from "../../../shared/a2ui/ide-open";
 import {
   absolutePath, failingChecks, isBinding, parseDate, resolveBoolean, resolveContext, resolveNumber, resolveString,
   resolveStringList, resolveValue, safeOpenUrl, stringify, type EvalContext,
@@ -42,6 +44,8 @@ interface RenderEnv {
   touch: (componentKey: string) => void;
   onEvent: (action: A2uiEventAction) => void;
   onOpenUrl: (url: string) => void;
+  /** Set only inside the ASTER IDE. */
+  onOpenFile?: (target: IdeOpenTarget) => void;
 }
 
 const Env = createContext<RenderEnv | null>(null);
@@ -66,11 +70,12 @@ const JUSTIFY: Record<string, string> = {
 };
 const ALIGN: Record<string, string> = { start: "items-start", center: "items-center", end: "items-end", stretch: "items-stretch" };
 
-export function A2uiSurfaceRenderer({ surface, readOnly, onEvent, onOpenUrl }: {
+export function A2uiSurfaceRenderer({ surface, readOnly, onEvent, onOpenUrl, onOpenFile }: {
   surface: A2uiSurface;
   readOnly: boolean;
   onEvent: (action: A2uiEventAction) => void;
   onOpenUrl: (url: string) => void;
+  onOpenFile?: (target: IdeOpenTarget) => void;
 }) {
   // The person's edits ride over the agent's data model, so an incremental
   // updateDataModel from the agent lands without discarding what they typed.
@@ -110,6 +115,7 @@ export function A2uiSurfaceRenderer({ surface, readOnly, onEvent, onOpenUrl }: {
       onEvent(action);
     },
     onOpenUrl,
+    ...(onOpenFile ? { onOpenFile } : {}),
   };
   return (
     <Env.Provider value={env}>
@@ -376,12 +382,24 @@ function ButtonView({ component, ctx, depth }: { component: A2uiComponent; ctx: 
   const blocked = failingChecks(component["@checks"], ctx).length > 0;
   const action = component.action as { event?: { name: string; context?: unknown; userMessage?: unknown }; functionCall?: { "@call"?: string; args?: Record<string, unknown> } } | undefined;
   const isEvent = Boolean(action?.event);
-  const disabled = blocked || (env.readOnly && isEvent);
+  const call = action?.functionCall;
+  // ide.open: the resolved args must name a usable file, and only the IDE
+  // can open it; elsewhere the button stays visible but says why it is off.
+  const fileTarget = call?.["@call"] === IDE_OPEN
+    ? ideOpenTarget(resolveValue(call.args?.path, ctx), resolveValue(call.args?.line, ctx))
+    : undefined;
+  const fileUnavailable = fileTarget !== undefined && (!fileTarget || !env.onOpenFile);
+  const disabled = blocked || (env.readOnly && isEvent) || fileUnavailable;
+  const hint = fileTarget === undefined ? undefined
+    : !env.onOpenFile ? t("a2ui.ideOpenOnlyInIde")
+    : fileTarget ? t("a2ui.ideOpenTitle", { path: fileTarget.line ? `${fileTarget.path}:${fileTarget.line}` : fileTarget.path })
+    : t("a2ui.ideOpenInvalid");
   const variant = String(component.variant ?? "default");
   return (
     <button
       type="button"
       disabled={disabled}
+      title={hint}
       onClick={() => {
         if (action?.event) {
           const userMessage = action.event.userMessage !== undefined ? resolveString(action.event.userMessage, ctx) : undefined;
@@ -392,9 +410,11 @@ function ButtonView({ component, ctx, depth }: { component: A2uiComponent; ctx: 
             ...(userMessage ? { userMessage } : {}),
             dataModel: env.model,
           });
-        } else if (action?.functionCall?.["@call"] === "openUrl") {
-          const url = safeOpenUrl(resolveValue(action.functionCall.args?.url, ctx));
+        } else if (call?.["@call"] === "openUrl") {
+          const url = safeOpenUrl(resolveValue(call.args?.url, ctx));
           if (url) env.onOpenUrl(url);
+        } else if (fileTarget) {
+          env.onOpenFile?.(fileTarget);
         }
       }}
       className={cn(

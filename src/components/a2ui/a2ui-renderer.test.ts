@@ -78,4 +78,34 @@ describe("A2uiSurfaceRenderer", () => {
     expect(html).not.toContain("Stretch");
     expect(html).toMatch(/<button[^>]*disabled/);
   });
+
+  describe("ide.open buttons", () => {
+    const filesSurface: A2uiSurface = {
+      ...surface,
+      components: [
+        { id: "root", component: "Column", children: ["ok", "bad"] },
+        { id: "ok_label", component: "Text", text: "sum.ts:4" },
+        { id: "ok", component: "Button", child: "ok_label", action: { functionCall: { "@call": "ide.open", args: { path: { "@path": "/file" }, line: 4 } } } },
+        { id: "bad_label", component: "Text", text: "outside" },
+        { id: "bad", component: "Button", child: "bad_label", action: { functionCall: { "@call": "ide.open", args: { path: "../secret" } } } },
+      ],
+      dataModel: { file: "src/sum.ts" },
+    };
+    const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((match) => match[0]);
+
+    it("opens the resolved file inside the IDE and refuses one outside the workspace", () => {
+      const html = renderToStaticMarkup(createElement(A2uiSurfaceRenderer, { surface: filesSurface, readOnly: true, onEvent: () => {}, onOpenUrl: () => {}, onOpenFile: () => {} }));
+      const [ok, bad] = buttons(html);
+      // a submitted card still opens files: ide.open never goes to the bot
+      expect(ok).not.toContain('disabled=""');
+      expect(ok).toContain("src/sum.ts:4");
+      expect(bad).toContain('disabled=""');
+    });
+
+    it("stays off outside the IDE", () => {
+      const html = renderToStaticMarkup(createElement(A2uiSurfaceRenderer, { surface: filesSurface, readOnly: false, onEvent: () => {}, onOpenUrl: () => {} }));
+      for (const button of buttons(html)) expect(button).toContain('disabled=""');
+      expect(html).toContain("Opens in the ASTER IDE");
+    });
+  });
 });

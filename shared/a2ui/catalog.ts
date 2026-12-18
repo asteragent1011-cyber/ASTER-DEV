@@ -120,7 +120,7 @@ export const A2UI_COMPONENTS: Record<string, A2uiComponentSpec> = {
 export const A2UI_COMMON_COMPONENT_KEYS = ["id", "component", "@catalogId", "@accessibility", "@metadata"] as const;
 
 export interface A2uiFunctionSpec {
-  args: Record<string, A2uiPropKind | { kind: "regexPattern" } | { kind: "boolList" } | { kind: "url" }>;
+  args: Record<string, A2uiPropKind | { kind: "regexPattern" } | { kind: "boolList" } | { kind: "url" } | { kind: "idePath" }>;
   required: readonly string[];
   /** The args object must name at least one of these. */
   anyOf?: readonly string[];
@@ -158,6 +158,9 @@ export const A2UI_FUNCTIONS: Record<string, A2uiFunctionSpec> = {
   or: { args: { values: { kind: "boolList" } }, required: ["values"], returns: "boolean" },
   not: { args: { value: { kind: "dbool" } }, required: ["value"], returns: "boolean" },
   "@index": { args: { offset: { kind: "dnumber" } }, required: [], returns: "number" },
+  // ASTER extension, not in the Basic Catalog: open a workspace file at a
+  // line in the ASTER IDE (shared/a2ui/ide-open.ts). Client-side only.
+  "ide.open": { args: { path: { kind: "idePath" }, line: { kind: "dnumber" } }, required: ["path"], returns: "void" },
 };
 
 /** Size limits ASTER puts on one surface. The protocol sets none; these keep a

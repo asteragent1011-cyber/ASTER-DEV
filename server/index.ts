@@ -6262,6 +6262,10 @@ const checkpointRestoreLeases = new Set<string>();
 /** Folders open in the ASTER IDE. Their checkpoints keep a history, and room
  * turns there are checkpointed too: the IDE lists and restores both. */
 const ideWorkspaces = new IdeWorkspaces(DATA_DIR);
+/** A turn from the ASTER IDE: its thread is a workspace's assistant, or its
+ * line carries editor context. Such turns learn the dev cards (a2uiPrompt). */
+const ideTurn = (threadId: string, text?: string) =>
+  ideWorkspaces.bindsThread(threadId) || Boolean(text && splitEditorContext(text).context);
 const LOCAL_VM_IDLE_MS = 8 * 60 * 60_000;
 /** How long a turn waits for Cua Driver after starting the container itself.
  * A cold XFCE desktop needs some seconds; past this the turn reports the
@@ -9970,7 +9974,7 @@ async function startTurn(
         { id: "assignment", label: "Teammate task", text: coordinationNode ? `\n${coordinationSystemInstructions()}` : "" },
         { id: "outstanding", label: "Outstanding teammate work", text: outstandingAssignmentsPrompt(threadId) },
         { id: "credential", label: "Credentials", text: credentialPrompt },
-        { id: "a2ui", label: "Interactive cards", text: a2uiPrompt(Boolean(integrations.agents)) },
+        { id: "a2ui", label: "Interactive cards", text: a2uiPrompt(Boolean(integrations.agents), { ide: ideTurn(threadId, text) }) },
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
         { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" ? ROUTINE_EXECUTION_PROMPT : "" },
@@ -12095,7 +12099,7 @@ async function runGroupMemberTurn(
     `Reply as yourself, briefly and conversationally. To bring a teammate in, mention them like @Name — they'll see the conversation and respond.`,
     outsideRoom.length > 0 && orchestration && !orchestration.roomHandoffId && roomPeerRosterSystemPrompt(outsideRoom),
     integrations.agents && (CREDENTIAL_PROMPT + (orchestration && !orchestration.roomHandoffId ? THREADS_PROMPT : "")).trim(),
-    a2uiPrompt(Boolean(integrations.agents)).trim(),
+    a2uiPrompt(Boolean(integrations.agents), { ide: ideTurn(threadId) }).trim(),
     integrations.agents && (!orchestration || orchestration.roomHandoffId) && "For actual ASTER teamwork, discover IDs with list_room_targets and use coordinate_bots for advice or work in this or another room. Do not substitute native coding helpers for these named bots. Consult only when needed to make a decision; no discussion step is mandatory. Give concrete responsibilities, exact accessible paths and acceptance checks. End your turn after assigning; busy teammates queue and results automatically resume you. When they return, finish the requested verification and give the user one final answer. Native helper names are not evidence that an ASTER teammate participated. Plain @mentions are only for conversational replies in this room.",
     integrations.agents && ROUTINE_PROMPT.trim(),
     integrations.agents && PROFILE_PROMPT.trim(),

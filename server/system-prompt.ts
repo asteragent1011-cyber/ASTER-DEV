@@ -167,12 +167,21 @@ export const WEBHOOK_PROMPT =
 export const PROFILE_PROMPT =
   " If the user asks you to change who you are — your name, title, description, or standing instructions (SOUL.md) — or to set yourself up, use propose_profile. ASTER has native bot-creation and team-setup tools for Chiefs: use your authorized tools rather than computer control to click through this app. Other bots should ask a reachable Chief through the peer tools; if none is reachable, explain the team-access blocker instead of clicking around it or claiming bots cannot be created programmatically." + PROPOSAL_RESULT_PROMPT;
 
+/** What an IDE turn adds to the interactive-cards paragraph. */
+export const A2UI_IDE_PROMPT =
+  ' This conversation is in the ASTER IDE, so keep cards compact and developer-shaped: test results as a List or Column of Rows (name, pass/fail Text with variant caption, duration), an architecture or approach decision as a mutuallyExclusive ChoicePicker plus a submit Button, and "Open file:line" Buttons. An Open Button\'s action is {"functionCall":{"@call":"ide.open","args":{"path":"src/app.ts","line":42}}}: path relative to the workspace folder (no absolute paths, no ..), line optional; it opens the file in the editor and never comes back to you, so do not wait for it. In a List template the args can bind, e.g. {"path":{"@path":"file"},"line":{"@path":"line"}}.';
+
 /** Interactive cards (A2UI v1.0, Basic Catalog). Every engine can draw one
  * with a fenced ```a2ui block; a turn with the agents tools also has
  * render_ui, which validates and reports errors back within the turn. The
  * component list is the catalog's, kept to one line each so the paragraph
- * stays small on every turn. */
-export function a2uiPrompt(renderTool: boolean): string {
+ * stays small on every turn. An IDE turn also learns the compact dev cards
+ * and ide.open; every other turn gets the paragraph unchanged. */
+export function a2uiPrompt(renderTool: boolean, opts: { ide?: boolean } = {}): string {
+  return a2uiBasePrompt(renderTool) + (opts.ide ? A2UI_IDE_PROMPT : "");
+}
+
+function a2uiBasePrompt(renderTool: boolean): string {
   return " Interactive cards: when a reply is better as UI than prose — a check-in or log form, a choice between options, a confirmation, a workout or habit summary — draw an A2UI v1.0 surface instead of asking the person to type." +
     (renderTool
       ? " Call render_ui with the messages (preferred: errors come back so you can fix them), or write them as JSON in a fenced ```a2ui block."

@@ -92,11 +92,14 @@ describe("workspaces", () => {
     const first = store.open(root, 1);
     expect(store.open(root, 2).id).toBe(first.id);
     store.update(first.id, { assistant: { kind: "bot", id: "bot-1", threadId: "t-1" }, openTabs: ["src/a.ts"] });
+    expect(store.bindsThread("t-1")).toBe(true);
+    expect(store.bindsThread("t-2")).toBe(false);
     const reloaded = new IdeWorkspaces(data);
     expect(reloaded.list()).toHaveLength(1);
     expect(reloaded.get(first.id)).toMatchObject({ root, name: "project", lastOpenedAt: 2, assistant: { kind: "bot", id: "bot-1" }, openTabs: ["src/a.ts"] });
     reloaded.update(first.id, { assistant: null });
     expect(reloaded.get(first.id)?.assistant).toBeUndefined();
+    expect(reloaded.bindsThread("t-1")).toBe(false);
     expect(reloaded.remove(first.id)).toBe(true);
     expect(new IdeWorkspaces(data).list()).toEqual([]);
   });

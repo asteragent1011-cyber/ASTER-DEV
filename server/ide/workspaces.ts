@@ -102,6 +102,11 @@ export class IdeWorkspaces {
     }
   }
 
+  /** Whether this thread is a workspace's assistant right now. */
+  bindsThread(threadId: string): boolean {
+    return this.items.some((item) => item.assistant?.threadId === threadId);
+  }
+
   /** Open (or reopen) a folder. The same folder is one workspace. */
   open(root: string, now = Date.now()): IdeWorkspace {
     const problem = workspaceRootProblem(root, this.dataDir);

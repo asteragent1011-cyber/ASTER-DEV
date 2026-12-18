@@ -306,7 +306,8 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
       return snapshot(selection ? { selection } : {});
     },
     provideAttach,
-  }), [saveAllClean, snapshot, contextPath, provideAttach]);
+    openAt: ({ path, line }) => void openFile(path, line ? { line, column: 1, length: 0 } : undefined),
+  }), [saveAllClean, snapshot, contextPath, provideAttach, openFile]);
 
   const bind = useCallback(async (target: AssistantTarget) => {
     try {

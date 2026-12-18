@@ -1,8 +1,10 @@
-// How a chat composer inside the ASTER IDE's assistant pane learns what the
-// editor shows. Kept free of Monaco and xterm so ChatView/GroupView can read
+// How chat inside the ASTER IDE's assistant pane talks to the editor: the
+// composer learns what it shows, and A2UI ide.open buttons open files in it.
+// Kept free of Monaco and xterm so ChatView/GroupView can read
 // it without pulling the IDE's lazy chunk into the main bundle.
 import { createContext, useCallback, useContext, useRef } from "react";
 
+import type { IdeOpenTarget } from "../../../shared/a2ui/ide-open";
 import type { EditorContext } from "../../../shared/ide/editor-context";
 
 export interface IdeComposerBridge {
@@ -11,13 +13,16 @@ export interface IdeComposerBridge {
   /** The composer offers how files join its draft (the preview's
    * screenshot uses it); returns the withdrawal. */
   provideAttach?(attach: (files: File[]) => Promise<void>): () => void;
+  /** Open a workspace file, at a line when given (A2UI ide.open). */
+  openAt(target: IdeOpenTarget): void;
 }
 
 const IdeComposerContext = createContext<IdeComposerBridge | null>(null);
 
 export const IdeComposerProvider = IdeComposerContext.Provider;
 
-/** Null outside the IDE: ordinary chats send no editor context. */
+/** Null outside the IDE: ordinary chats send no editor context and cannot
+ * open files. */
 export function useIdeComposer(): IdeComposerBridge | null {
   return useContext(IdeComposerContext);
 }

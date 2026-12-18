@@ -25,6 +25,7 @@ import {
   type A2uiServerMessage,
   type A2uiSurface,
 } from "../../shared/a2ui/surface.ts";
+import { IDE_OPEN, ideOpenLineProblem, ideOpenPathProblem } from "../../shared/a2ui/ide-open.ts";
 import { analyzeRegex } from "../../shared/a2ui/vendor/regex_subset.ts";
 import { sanitizeMediaUrl } from "../../shared/a2ui/vendor/sanitize_media_url.ts";
 import { ExpressionParser, type DynamicValue as ParsedExpression } from "../../shared/a2ui/vendor/expression_parser.ts";
@@ -391,9 +392,20 @@ function validateCall(value: Record<string, unknown>, path: string, issues: Issu
       } else if (isBinding(arg)) validateBinding(arg, argPath, issues);
       else if (isCall(arg)) validateCall(arg, argPath, issues, depth + 1, false);
       else issues.add(argPath, "url must be a string, a binding or a function call.");
+    } else if (kind.kind === "idePath") {
+      if (typeof arg === "string") {
+        const problem = ideOpenPathProblem(arg);
+        if (problem) issues.add(argPath, `${IDE_OPEN} ${problem}`);
+      } else if (isBinding(arg)) validateBinding(arg, argPath, issues);
+      else if (isCall(arg)) validateCall(arg, argPath, issues, depth + 1, false);
+      else issues.add(argPath, "path must be a string, a binding or a function call.");
     } else {
       validateProp(arg, kind, argPath, issues, depth + 1);
     }
+  }
+  if (name === IDE_OPEN && typeof args.line === "number") {
+    const problem = ideOpenLineProblem(args.line);
+    if (problem) issues.add(at(at(path, "args"), "line"), `${IDE_OPEN} ${problem}`);
   }
   if (name === "formatString" && typeof args.value === "string") validateTemplate(args.value, at(at(path, "args"), "value"), issues);
 }
@@ -502,6 +514,8 @@ function validateProp(value: unknown, kind: A2uiPropKind, path: string, issues: 
       onlyKeys(event, ["name", "userMessage", "context"], eventPath, issues);
       if (typeof event.name !== "string" || !event.name.trim() || event.name.length > 64) {
         issues.add(at(eventPath, "name"), "event.name must be a non-empty string of at most 64 characters.");
+      } else if (event.name === IDE_OPEN) {
+        issues.add(at(eventPath, "name"), `${IDE_OPEN} runs in the IDE, not as an event: use {"functionCall": {"@call": "${IDE_OPEN}", "args": {"path", "line"}}}.`);
       }
       if (event.userMessage !== undefined) validateProp(event.userMessage, { kind: "dstring" }, at(eventPath, "userMessage"), issues, depth + 1);
       if (event.context !== undefined) {
