@@ -7,12 +7,13 @@
 // the person making it, so the chat header and the settings dialog render the
 // same row and write through the same action.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, Wand2 } from "lucide-react";
 import { useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
 import type { EffortLevel } from "../../shared/wire";
 import type { ModelVariantOption } from "../../shared/runtime-events";
 import { filterCustomModels, partitionCustomModels, suggestedModels } from "@/lib/custom-models";
 import { configuredModelInstances, isCustomOnly, splitEngineRail } from "@/lib/engine-rail";
+import { ModelAutoRow } from "./ModelAutoRow";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { EngineSetup, EngineUpdateNotice, needsCli, needsSignIn } from "./EngineSetup";
 import { EngineGroupLabel } from "./EngineGroupLabel";
@@ -114,6 +115,8 @@ export function EffortRow({
   const { state, dispatch } = useStore();
   const selection = bot.modelSelection;
   const instance = state.instances.find((candidate) => candidate.instanceId === selection.instanceId);
+  // Auto changes the model under the level, so each engine keeps its own.
+  if (selection.auto) return null;
   if (instance?.capabilities?.modelVariants) {
     return <ModelVariantRow bot={bot} threadId={threadId} updateBotDefault={updateBotDefault} className={className} label={label} compact={compact} />;
   }
@@ -592,6 +595,12 @@ export function ModelPicker({
     setOpen(false);
   };
 
+  const autoPrefix = selection.auto ? `${t("autoModel.auto")} · ` : "";
+  const openEngineSettings = () => {
+    setOpen(false);
+    dispatch({ type: "toggleAppSettings", open: true, section: "engines" });
+  };
+
   const official = railInstance?.models.options.filter((option) => !option.custom) ?? [];
   const custom = railInstance?.models.options.filter((option) => option.custom) ?? [];
   const currentModel = selection.instanceId === railInstance?.instanceId ? selection.model : undefined;
@@ -624,7 +633,7 @@ export function ModelPicker({
     <ModelRow
       key={option.id}
       option={option}
-      current={selection.instanceId === railInstance?.instanceId && selection.model === option.id}
+      current={!selection.auto && selection.instanceId === railInstance?.instanceId && selection.model === option.id}
       defaultId={railInstance?.models.default ?? ""}
       onPick={() => railInstance && pick(railInstance, option.id)}
     />
@@ -650,7 +659,7 @@ export function ModelPicker({
       // The compact chip hides the label below, which would otherwise leave
       // the tooltip as the button's name; keep the name the label reads.
       aria-label={active
-        ? `${showActiveAccount ? `${active.displayName} · ` : ""}${modelLabel(active, selection.model)}${
+        ? `${autoPrefix}${showActiveAccount ? `${active.displayName} · ` : ""}${modelLabel(active, selection.model)}${
             modelProvider(active, selection.model) ? ` · ${modelProvider(active, selection.model)}` : ""
           }${selectedVariantLabel !== undefined ? ` · ${selectedVariantLabel}` : selection.effort ? ` · ${effortLabel(selection.effort)}` : ""}`
         : undefined}
@@ -666,18 +675,19 @@ export function ModelPicker({
         bot.busy
           ? t(threadId ? "model.threadBusy" : "model.busy")
           : active
-          ? `${active.displayName} · ${modelLabel(active, selection.model)}${
+          ? `${autoPrefix}${active.displayName} · ${modelLabel(active, selection.model)}${
               modelProvider(active, selection.model) ? ` · ${modelProvider(active, selection.model)}` : ""
             }${selectedVariantLabel ? ` · ${selectedVariantLabel}` : selection.effort ? ` · ${effortLabel(selection.effort)} effort` : ""}`
           : selection.model
       }
     >
-      {active && <InstanceProviderMark instance={active} size={14} />}
+      {active && (selection.auto ? <Wand2 size={14} className="shrink-0 text-accent" aria-hidden="true" /> : <InstanceProviderMark instance={active} size={14} />)}
       {!contained && active && showActiveAccount && (
         <span data-model-account-compact className="hidden max-w-20 truncate @max-4xl/chathead:inline">{active.displayName}</span>
       )}
       <span className={cn("flex min-w-0 items-center gap-1", !contained && active && "@max-4xl/chathead:hidden")}>
         <span className="max-w-[160px] truncate">
+          {autoPrefix && <span data-model-auto-active className="text-ink-secondary">{autoPrefix}</span>}
           {active && showActiveAccount && (
             <span data-model-account className="text-ink-secondary">{active.displayName} · </span>
           )}
@@ -751,6 +761,12 @@ export function ModelPicker({
                 </p>
               </div>
             )}
+            <ModelAutoRow selection={selection}
+              onPick={(next) => {
+                dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: !threadId || scope === "bot", selection: next });
+                setOpen(false);
+              }}
+              onSetUp={openEngineSettings} />
             {railInstance ? (
               <>
                 <div className="shrink-0 px-4 pb-2 pt-3.5">
@@ -978,10 +994,7 @@ export function ModelPicker({
             ) : (
               <div className="px-4 py-5 text-[13px] text-ink-secondary">{t("model.noProviders")}</div>
             )}
-            <button type="button" onClick={() => {
-              setOpen(false);
-              dispatch({ type: "toggleAppSettings", open: true, section: "engines" });
-            }} className="shrink-0 border-t border-hairline/40 px-4 py-2 text-left text-[12px] text-ink-secondary hover:bg-control/60 hover:text-ink">
+            <button type="button" onClick={openEngineSettings} className="shrink-0 border-t border-hairline/40 px-4 py-2 text-left text-[12px] text-ink-secondary hover:bg-control/60 hover:text-ink">
               {t("settings.engines.title")}
             </button>
           </div>

@@ -537,6 +537,9 @@ export interface TextGenerationUsage {
 export interface TextGenerationOptions {
   signal?: AbortSignal;
   onUsage?: (usage: TextGenerationUsage) => void;
+  /** Run this model instead of the engine's helper default. Only engines with
+   * `generateTextModels` honour it. */
+  model?: string;
 }
 
 export interface ProviderInstance {
@@ -563,6 +566,9 @@ export interface ProviderInstance {
    * The signal is a best-effort cap: drivers that can honor it abort the
    * underlying provider call; the rest keep their own timeout. */
   generateText?(prompt: string, options?: TextGenerationOptions): Promise<string>;
+  /** generateText is a plain API call that runs whichever model it is given,
+   * quick enough to sort a prompt before a turn (server/auto-model.ts). */
+  readonly generateTextModels?: true;
   /** Isolated, tool-free permission review on this same provider. Kept
    * separate from generateText so the UI never infers a security capability
    * from a generic helper that may expose prompts in argv or lack approvals. */

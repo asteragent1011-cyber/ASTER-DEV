@@ -112,6 +112,7 @@ import { useCanWriteIn } from "@/lib/cloud-guest";
 import { latestReply, type TranscriptSnapshot } from "@/lib/transcript-announcer";
 import { pendingApprovals } from "./PendingApproval";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
+import { AutoModelLabel } from "./ModelAutoRow";
 import { engineLabel, useDevMode } from "@/lib/dev-overlay";
 
 /** Long user messages collapse behind a fade so pasted walls of text don't
@@ -582,6 +583,9 @@ function Bubble({
         >
           {formatTime(message.at)}
         </span>
+        {!devMode && !user && message.engine?.auto && message.engine.model && (
+          <AutoModelLabel engine={message.engine} />
+        )}
         {devMode && !user && engineLabel(message.engine) && (
           <span data-dev-engine className="ml-2 min-w-0 self-end truncate pb-1 font-mono text-[10.5px] text-ink-tertiary" title={engineLabel(message.engine) ?? undefined}>
             {engineLabel(message.engine)}

@@ -258,6 +258,7 @@ export class ProviderRegistry {
             localComputerMcp: inst.adapter.capabilities.localComputerMcp === true,
             cloudComputerMcp: inst.adapter.capabilities.cloudComputerMcp === true,
             approvalReview: inst.reviewPermission !== undefined,
+            promptRouter: inst.generateTextModels === true,
           },
           access: driver?.metadata.access ?? "subscription",
           install: withServerInstall(driver?.install, npmPresent),

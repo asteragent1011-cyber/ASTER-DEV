@@ -16,6 +16,7 @@ import {
 } from "react";
 import type { BotVisibility, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, ServerFrame, GroupThreadUsage, SteerQueueReason } from "../../shared/wire";
 import type { TurnDigest } from "../../shared/digest";
+import type { AutoPool } from "../../shared/auto-pool";
 import type { EditorContext } from "../../shared/ide/editor-context";
 import type { ModelVariantOption, RuntimeEvent } from "../../shared/runtime-events";
 import type { MausColor, MausMotion } from "@/lib/mascot";
@@ -281,6 +282,8 @@ export interface ModelSelection {
   model: string;
   effort?: EffortLevel;
   variant?: string;
+  /** Auto: the server picks instanceId and model per turn from the checked pool. */
+  auto?: true;
 }
 
 /** One of a bot's separate contexts: its own thread, transcript and
@@ -631,6 +634,8 @@ export interface ConfigStatus {
   newBots?: { effort?: EffortLevel };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
+  /** The models Auto may use (Settings → Engines → Auto model). */
+  autoPool?: AutoPool;
   localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number };
   opencodeGo?: { configured: boolean };
   /** Voice. `configured` = the engine has what it needs (an ElevenLabs or
@@ -737,7 +742,7 @@ export interface BrowserProfile {
 // Settings shows (a saved key's Test button used to vanish that way).
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "xai" | "mistral" | "anthropic" | "openaiCompat" | "fleet" | "composio" | "box" | "vps" | "rooms" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "retell" | "decider" | "imageGen" | "profile" | "language" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "edition" | "budgets" | "billing" | "managedPolicy" | "cloudHome"
+  "xai" | "mistral" | "anthropic" | "openaiCompat" | "fleet" | "composio" | "box" | "vps" | "rooms" | "threads" | "automaticRecovery" | "autoPool" | "localVm" | "opencodeGo" | "tts" | "retell" | "decider" | "imageGen" | "profile" | "language" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "edition" | "budgets" | "billing" | "managedPolicy" | "cloudHome"
 >;
 
 export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
@@ -753,6 +758,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     rooms: frame.rooms,
     threads: frame.threads,
     automaticRecovery: frame.automaticRecovery,
+    autoPool: frame.autoPool,
     localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
@@ -840,6 +846,8 @@ export interface InstanceInfo {
     /** This engine can answer a bounded review prompt without changing the
      * bot's active conversation. */
     approvalReview?: boolean;
+    /** quick enough, and free to run any of its models, to sort prompts for Auto */
+    promptRouter?: boolean;
   };
   /** `custom` agents sit below the rail divider — no subscription catalog. */
   access?: "subscription" | "custom" | "api";
@@ -2839,10 +2847,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const expectedSelection = expected.modelSelection;
         if (
           approvalModeFor(persisted) !== approvalModeFor(expected) ||
-          persisted.modelSelection.instanceId !== expectedSelection.instanceId ||
-          persisted.modelSelection.model !== expectedSelection.model ||
-          persisted.modelSelection.effort !== expectedSelection.effort ||
-          persisted.modelSelection.variant !== expectedSelection.variant
+          persisted.modelSelection.auto !== expectedSelection.auto ||
+          // on Auto the server picks these, and may have since
+          (!expectedSelection.auto && (
+            persisted.modelSelection.instanceId !== expectedSelection.instanceId ||
+            persisted.modelSelection.model !== expectedSelection.model ||
+            persisted.modelSelection.effort !== expectedSelection.effort ||
+            persisted.modelSelection.variant !== expectedSelection.variant))
         ) {
           throw new Error("The approval level or model could not be saved, so this work was not started");
         }

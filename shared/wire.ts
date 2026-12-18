@@ -50,6 +50,10 @@ export interface ModelSelection {
   effort?: EffortLevel;
   /** Explicit model-specific variant. Omitted leaves the native session alone. */
   variant?: string;
+  /** Auto: before each turn the server replaces instanceId and model with its
+   * pick from the person's checked pool (shared/auto-pool.ts). Between turns
+   * they hold the last pick. */
+  auto?: true;
 }
 
 /** Which cloud computer backs computer: "cloud"; absent means Boat. */
@@ -473,8 +477,8 @@ export interface WireMessage {
   /** Which engine wrote this reply, for Dev Mode's per-message label: the
    * instance, its driver, the model and effort the turn was sent with, and
    * how long the turn took to reach this reply. Absent on older messages
-   * and on anything that is not an assistant reply. */
-  engine?: { instanceId: string; driver: string; model?: string; effort?: string; latencyMs?: number };
+   * and on anything that is not an assistant reply. `auto`: Auto picked it. */
+  engine?: { instanceId: string; driver: string; model?: string; effort?: string; latencyMs?: number; auto?: true };
   /** Set on the user-role line another bot delivered into this bot's own
    * conversation (ask_bot, start_thread). */
   peerAsk?: { botId: string; name: string; unattended?: boolean };

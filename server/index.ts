@@ -302,6 +302,7 @@ import {
 import { CLOUD_PERSONAL_REFUSAL, settleCloudOwnership, type CloudOwnership } from "./cloud-owner.ts";
 import { holdIncludedServices } from "./included-services.ts";
 import type { ProviderInstance } from "./contracts.ts";
+import { isDeepStrictEqual } from "node:util";
 import { selectDefaultModelSelection, withNewBotEffort } from "./default-model-selection.ts";
 import { cancelPeerApprovalsFor, cancelPeerApprovalsForThread, dismissStalePeerCards, peerApprovalFailure, requestPeerApproval, resolvePeerComms, type ApprovalBus } from "./peer-approval.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "./peer-delivery.ts";
@@ -325,6 +326,8 @@ import {
 import * as tts from "./tts/index.ts";
 import { mergeStagedBotsAtBoot, receiveSyncMessage, startProfileSync } from "./sync/profile-sync.ts";
 import { decodeOllamaConfig, DEFAULT_OLLAMA_URL, normalizeOllamaUrl } from "./drivers/ollama.ts";
+import { createAutoModelRouter } from "./auto-model.ts";
+import { EMPTY_AUTO_POOL } from "../shared/auto-pool.ts";
 import { clefEngine, clefReady, createDecider, deciderIncludedHere, deciderReady, deciderSavePatch, describeDecider } from "./decider/index.ts";
 import { decideRoomResponder, type RoomRoutingInput } from "./decider/room-routing.ts";
 import { warmOllamaModel } from "./decider/ollama.ts";
@@ -798,6 +801,16 @@ function customDomainStatus() {
   };
 }
 const registry = new ProviderRegistry(BUILT_IN_DRIVERS);
+// Auto model (server/auto-model.ts): what a bot on Auto answers with, picked
+// per turn from the checked pool. Separate from the decider's room routing.
+const autoModel = createAutoModelRouter({
+  pool: () => cfg.autoPool ?? EMPTY_AUTO_POOL,
+  instance: (instanceId) => registry.get(instanceId),
+  ollamaUrl: (instanceId) => registry.get(instanceId)?.driverKind === "ollama" ? ollamaEndpoint(providerConfigs()[instanceId]) : undefined,
+});
+function ollamaEndpoint(entry: { config?: unknown } | undefined): string {
+  try { return decodeOllamaConfig(entry?.config).url; } catch { return DEFAULT_OLLAMA_URL; /* a malformed address shows the default */ }
+}
 // The approval gates below hand this their model selection — or a driver
 // view they already hold — and let the registry resolve the driver, instead
 // of each site unwrapping registry.cliTarget(...)?.driverKind itself.
@@ -2713,8 +2726,12 @@ function botForThread(botId: string, threadId: string): BotRecord | null {
 }
 
 function threadBusy(botId: string, threadId: string): boolean {
-  return store.taskByThread(botId, threadId)?.busy === true || directTurnDispatchClaims.has(threadId);
+  return store.taskByThread(botId, threadId)?.busy === true || directTurnDispatchClaims.has(threadId) || autoPickingThreads.has(threadId);
 }
+
+/** Threads whose next turn waits for Auto's pick (applyAutoModel). They count
+ * as busy, so a message that arrives meanwhile queues behind that turn. */
+const autoPickingThreads = new Set<string>();
 
 /** Opt-in direct-chat parking (#1194): when this bot's person chose to queue
  * messages behind running work, a message that arrives while delegated
@@ -3231,7 +3248,7 @@ function checkedModelSelection(
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, status: 400, error: "modelSelection must be an object" };
   }
-  const value = raw as { instanceId?: unknown; model?: unknown; effort?: unknown; variant?: unknown };
+  const value = raw as { instanceId?: unknown; model?: unknown; effort?: unknown; variant?: unknown; auto?: unknown };
   if (typeof value.instanceId !== "string" || !value.instanceId.trim()) {
     return { ok: false, status: 400, error: "modelSelection.instanceId is required" };
   }
@@ -3258,11 +3275,19 @@ function checkedModelSelection(
     }
     selection.variant = value.variant;
   }
+  if (value.auto !== undefined) {
+    if (value.auto !== true) return { ok: false, status: 400, error: "modelSelection.auto must be true or absent" };
+    if (!current?.selection.auto && !cfg.autoPool?.enabledModels.length) {
+      return { ok: false, status: 400, error: "Check at least one model under Settings → Engines → Auto model before using Auto" };
+    }
+    selection.auto = true;
+  }
   const changed = current && (
     selection.instanceId !== current.selection.instanceId ||
     selection.model !== current.selection.model ||
     selection.effort !== current.selection.effort ||
-    selection.variant !== current.selection.variant
+    selection.variant !== current.selection.variant ||
+    selection.auto !== current.selection.auto
   );
   if (current?.busy && changed) {
     return { ok: false, status: 409, error: "the bot is working — stop it before changing models" };
@@ -5807,7 +5832,7 @@ const memoryUpkeep = createMemoryUpkeep({
   bot: (id) => store.bot(id) ?? undefined,
   engine: (botId) => {
     const bot = store.bot(botId);
-    const instance = bot ? registry.get(bot.modelSelection.instanceId) : undefined;
+    const instance = bot ? textHelperInstance(bot) : undefined;
     // an engine the organisation disallows never receives memory text
     if (!bot || !instance || policyModelRefusal(instance)) return null;
     const generate = instance.generateText?.bind(instance);
@@ -6591,6 +6616,40 @@ function turnProvider(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string): 
   return bot.cloudBackend === "vps" ? "vps" : wants === "cloud" ? "box" : null;
 }
 
+/** The engine for a bot's background text (titles, memory notes). A bot on
+ * Auto holds its last pick between turns; once that model is unchecked, its
+ * engine gets nothing more until a turn picks again. */
+function textHelperInstance(bot: BotRecord): ReturnType<typeof registry.get> {
+  return bot.modelSelection.auto && !autoModel.allows(bot.modelSelection) ? null : registry.get(bot.modelSelection.instanceId);
+}
+
+/** Auto's pick for one turn of this bot. Throws, with the reason, when no
+ * checked model may run it: never another model. */
+async function pickAutoModel(bot: BotRecord, text: string, options: {
+  mode: ApprovalMode; keepCurrent?: boolean; runOn?: RoutineRunOn; threadId?: string;
+}): Promise<ModelSelection> {
+  const { text: words, images } = extractTurnImages(text);
+  const currentDriver = registry.cliTarget(bot.modelSelection.instanceId)?.driverKind;
+  const result = await autoModel.route({
+    text: words, images: images.length > 0, current: bot.modelSelection, keepCurrent: options.keepCurrent,
+    refusal: (selection, instance) => {
+      if (providerInstancesChanging.has(selection.instanceId)) return "is being updated";
+      if (hostedModels && !hostedModels.allows(selection)) return "is not assigned to this workspace";
+      if (policyModelRefusal(instance)) return "is not allowed by your organization";
+      // Full access was confirmed for one engine; Auto never carries it to another.
+      if (modelSwitchNeedsAsk(options.mode, currentDriver, instance.driverKind)) return `cannot use this chat's "${options.mode}" permissions`;
+      // A cloud computer may run the turn on its own engine instead.
+      if (turnInstance({ ...bot, modelSelection: selection }, options.runOn, options.threadId) !== instance ||
+          (options.runOn === "cloud" && !instance.adapter.capabilities.cloudComputerMcp)) return "cannot run on this bot's cloud computer";
+      return undefined;
+    },
+  });
+  if (!result.ok) throw Object.assign(new Error(result.error), { status: 409, code: "auto_model_unavailable" });
+  // Ids and reasons only: never message text.
+  console.log(`[auto-model] bot ${bot.id}: ${result.selection.instanceId}/${result.selection.model} by ${result.by}${result.kind ? ` (${result.kind})` : ""}`);
+  return result.selection;
+}
+
 /** A driver with a Boat bridge keeps the selected model. Other engines use
  * Boat's native runner. Start and interrupt must resolve the same owner. */
 function turnInstance(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string): ReturnType<typeof registry.get> {
@@ -6727,13 +6786,14 @@ function continueComputerSelection(threadId: string, generation: string | undefi
 const runningTurnEngines = new Map<string, NonNullable<ReturnType<typeof registry.get>>>();
 /** What each thread's current turn was sent to, for the `engine` label on its
  * replies (Dev Mode): set at dispatch, read when a reply completes. */
-const turnEngineByThread = new Map<string, { instanceId: string; driver: string; model?: string; effort?: string; dispatchedAt: number }>();
-function recordTurnEngine(threadId: string, instance: { instanceId: string; driverKind: string; models: { default: string } }, model?: string, effort?: string): void {
+const turnEngineByThread = new Map<string, { instanceId: string; driver: string; model?: string; effort?: string; auto?: true; dispatchedAt: number }>();
+function recordTurnEngine(threadId: string, instance: { instanceId: string; driverKind: string; models: { default: string } }, model?: string, effort?: string, auto?: true): void {
   turnEngineByThread.set(threadId, {
     instanceId: instance.instanceId,
     driver: instance.driverKind,
     ...(model || instance.models.default ? { model: model || instance.models.default } : {}),
     ...(effort ? { effort } : {}),
+    ...(auto ? { auto } : {}),
     dispatchedAt: Date.now(),
   });
 }
@@ -6748,6 +6808,7 @@ function replyEngine(threadId: string): Message["engine"] | undefined {
     ...(model ? { model } : {}),
     ...(turn.effort ? { effort: turn.effort } : {}),
     latencyMs: Math.max(0, Date.now() - turn.dispatchedAt),
+    ...(turn.auto ? { auto: turn.auto } : {}),
   };
 }
 function runningTurnInstance(bot: NonNullable<ReturnType<typeof store.bot>>, threadId: string, runOn?: RoutineRunOn): ReturnType<typeof registry.get> {
@@ -8746,6 +8807,44 @@ async function generateThreadTitle(
 }
 
 // ── turn dispatch (upstream ProviderCommandReactor, miniature) ──────────
+/** Whether this turn's model is Auto's to pick. Synchronous, because a turn
+ * that is not on Auto must claim its thread before startTurn first yields. A
+ * thread the admission checks will refuse picks nothing. */
+function autoPicksTurn(botId: string, threadId: string): boolean {
+  return store.projectBotForTask(botId, threadId)?.modelSelection.auto === true &&
+    !threadBusy(botId, threadId) && !activeGroupTurnForBot(botId) && !botAtThreadCapacity(botId);
+}
+
+/** Pick this direct turn's model and save it on the thread. */
+async function applyAutoModel(botId: string, threadId: string, text: string, opts: Parameters<typeof startTurn>[2]): Promise<void> {
+  const bot = store.projectBotForTask(botId, threadId)!;
+  autoPickingThreads.add(threadId);
+  try {
+    const selection = await pickAutoModel(bot, text, {
+      mode: approvalModeFor(bot), runOn: opts?.runOn, threadId,
+      // A resumed card, a summary or a moved computer is the same work going on.
+      keepCurrent: opts?.compactOnly || opts?.computerSelectionContinuation ||
+        (opts?.cardContinuation && (!opts.coordination || opts.coordination.resumed)),
+    });
+    workspaceMaintenance.assertAvailable();
+    if (isDeepStrictEqual(bot.modelSelection, selection)) return;
+    store.switchTaskModel(botId, threadId, selection, false, false, hostedModels?.resetTask(bot.modelSelection, selection));
+  } catch (error) {
+    // Nothing runs, so no turn will end and wake what queued behind this one.
+    queueMicrotask(drainQueuedSends);
+    throw error;
+  } finally {
+    autoPickingThreads.delete(threadId);
+  }
+}
+
+/** The last check before a turn on Auto reaches an engine: its model is one
+ * the person has checked right now. */
+function uncheckedAutoModel(bot: BotRecord): string | undefined {
+  return bot.modelSelection.auto && !autoModel.allows(bot.modelSelection)
+    ? "Auto's model was unchecked in Settings while this turn was starting. Send it again." : undefined;
+}
+
 async function startTurn(
   botId: string,
   text: string,
@@ -8816,6 +8915,7 @@ async function startTurn(
       },
     };
   }
+  if (!opts?.automaticRecoveryAttempted && autoPicksTurn(botId, threadId)) await applyAutoModel(botId, threadId, text, opts);
   const bot = store.projectBotForTask(botId, threadId);
   if (!bot) throw Object.assign(new Error("no such task"), { status: 404 });
   // Routines and legacy peer delivery already have their own completion
@@ -8865,6 +8965,8 @@ async function startTurn(
   const task = store.taskByThread(bot.id, threadId);
   if (!task) throw Object.assign(new Error("no such task"), { status: 404 });
   if (hostedModels && !hostedModels.allows(bot.modelSelection)) throw Object.assign(new Error(hostedModels.error()), { status: 409 });
+  const unchecked = uncheckedAutoModel(bot);
+  if (unchecked) throw Object.assign(new Error(unchecked), { status: 409, code: "auto_model_unavailable" });
   const plan = turnSurfacePlan(bot, opts?.runOn, threadId);
   const instance = turnInstance(bot, opts?.runOn, threadId);
   if (!instance) {
@@ -9914,7 +10016,7 @@ async function startTurn(
       if (strictResume && !(opts?.cardContinuation && continuingRoutine) && dispatchedConfig !== plannedConfig) dispatchContext = decideContext(dispatchedConfig);
       // Before sendTurn: an adapter may emit the whole turn before it resolves.
       handoffs.dispatching(threadId, dispatchClaimId, dispatchContext.handoff);
-      recordTurnEngine(threadId, instance, model, effort);
+      recordTurnEngine(threadId, instance, model, effort, bot.modelSelection.auto);
       const dispatch = await guardTurnDispatch(instance.adapter.sendTurn({
         threadId,
         botId: bot.id,
@@ -10050,7 +10152,10 @@ async function startTurn(
         return;
       }
       let message = e instanceof Error ? e.message : String(e);
-      const backup = cfg.automaticRecovery?.enabled ? cfg.automaticRecovery.backup : undefined;
+      const savedBackup = cfg.automaticRecovery?.enabled ? cfg.automaticRecovery.backup : undefined;
+      // On Auto, recovery stays inside the checked pool and stays on Auto.
+      const backup: ModelSelection | undefined = !savedBackup || !bot.modelSelection.auto ? savedBackup
+        : autoModel.allows(savedBackup) ? { ...savedBackup, auto: true } : undefined;
       const current = store.projectBotForTask(bot.id, threadId);
       if (mayRecover && backup && current && !opts?.automaticRecoveryAttempted && (!opts?.cardContinuation || opts.coordination) &&
           !directRequestOwners.get(threadId)?.stopped && !hasQueuedSteeredMessages(bot.id, threadId) &&
@@ -11515,6 +11620,18 @@ async function runGroupMemberTurn(
   // such room turn then reads as "settings changed", retries once, and
   // settles as busy without ever dispatching.
   const preparedApprovalMode = roomTurnApprovalMode(bot, threadId, orchestration);
+  let autoRefusal: string | undefined;
+  if (bot.modelSelection.auto && !bot.busy && setupRetry === 0) {
+    try {
+      const asked = orchestration?.turnInstructions ?? store.activePath(threadId).findLast((message) => message.role === "user" && message.kind === "text")?.text ?? "";
+      const selection = await pickAutoModel(bot, asked, { mode: preparedApprovalMode, keepCurrent: Boolean(cardContinuation) });
+      if (isCancelled?.()) return false;
+      if (store.bot(botId)?.modelSelection.auto && !isDeepStrictEqual(bot.modelSelection, selection)) store.patchBot(botId, { modelSelection: selection });
+    } catch (error) {
+      autoRefusal = error instanceof Error ? error.message : String(error);
+    }
+  }
+  if (!bot.busy) autoRefusal ??= uncheckedAutoModel(bot);
   const preparedSelection = { ...bot.modelSelection };
   const preparedComposio = bot.composio;
   const instance = turnInstance(bot);
@@ -11529,8 +11646,8 @@ async function runGroupMemberTurn(
   if (!groupSpeakers.has(threadId)) guestDrivenTurns.delete(threadId);
   const roomGuestConfined = cloudGuestDriven(threadId) || cloudGuestDrivenHandoff(orchestration?.roomHandoffId);
   const roomGuestRefusal = roomGuestConfined && instance?.adapter.capabilities.guestTurns !== "confined" ? guestEngineRefusal(threadId) : undefined;
-  if (!instance || roomPolicyRefusal || roomGuestRefusal) {
-    const message = roomPolicyRefusal ?? roomGuestRefusal ?? `${bot.name}'s model is unavailable`;
+  if (!instance || autoRefusal || roomPolicyRefusal || roomGuestRefusal) {
+    const message = autoRefusal ?? roomPolicyRefusal ?? roomGuestRefusal ?? `${bot.name}'s model is unavailable`;
     store.appendMessage(threadId, {
       role: "bot",
       kind: "activity",
@@ -12194,7 +12311,7 @@ async function runGroupMemberTurn(
     const roomSelection = instance.instanceId === readyBot.modelSelection.instanceId
       ? memberTurnSelection(readyBot.modelSelection)
       : { model: instance.models.default };
-    recordTurnEngine(threadId, instance, roomSelection.model, "effort" in roomSelection ? roomSelection.effort : undefined);
+    recordTurnEngine(threadId, instance, roomSelection.model, "effort" in roomSelection ? roomSelection.effort : undefined, readyBot.modelSelection.auto);
     guardTurnDispatch(instance.adapter.sendTurn({
         threadId,
         botId: readyBot.id,
@@ -12950,7 +13067,7 @@ function startGroupTurn(
   // one-shot simply keeps the snippet.
   const titleText = extractTurnImages(text).text;
   const startTitle = (titleBot: (typeof members)[number]) => {
-    const titleInstance = registry.get(titleBot.modelSelection.instanceId);
+    const titleInstance = textHelperInstance(titleBot);
     // An engine the organisation disallows never receives the text, even for a title.
     if (titled && snippet && titleText.trim() && llmThreadTitlesEnabled(cfg) && titleInstance?.generateText && !policyModelRefusal(titleInstance)) {
       void generateThreadTitle(titleInstance, titleText)
@@ -14254,6 +14371,7 @@ function configStatus() {
     language: cfg.language ?? "",
     rooms: { turnTimeoutMinutes: roomTurnTimeoutMinutes(cfg) },
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },
+    autoPool: cfg.autoPool ?? EMPTY_AUTO_POOL,
     // absent effort = no level is sent, so clients can tell it from any level
     newBots: cfg.newBots?.effort ? { effort: cfg.newBots.effort } : {},
     threads: {
@@ -14380,9 +14498,7 @@ async function describeInstances() {
     if (instance.driverKind === "antigravityAgent" && process.platform === "win32") return { ...described, ...policy, freeUpSpace: true };
     // Ollama's address is a setting (not a credential): its card edits it.
     if (instance.driverKind === "ollama") {
-      let endpoint = DEFAULT_OLLAMA_URL;
-      try { endpoint = decodeOllamaConfig(entry?.config).url; } catch { /* a malformed address shows the default */ }
-      return { ...described, ...policy, endpoint };
+      return { ...described, ...policy, endpoint: ollamaEndpoint(entry) };
     }
     if (entry?.driver !== "claudeAgent") return { ...described, ...policy };
     try {
@@ -22737,6 +22853,10 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         const refusal = policyModelRefusal(target);
         if (refusal) return json(res, 403, { error: refusal, code: "managed_policy" });
         patch.automaticRecovery.backup = checked.selection;
+      }
+      const router = patch.autoPool?.routerModel;
+      if (router && !registry.get(router.instanceId)?.generateTextModels) {
+        return json(res, 400, { error: "The sorting model must run on Ollama or an API-key engine. Command-line engines are too slow to ask before every message." });
       }
       if (!Object.keys(patch).length) return json(res, 400, { error: "nothing to save" });
       if (patch.decider) {
