@@ -5,10 +5,11 @@
 // routes with the editor's context attached; terminals live in Electron's
 // main process.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Bot as BotIcon, Brain, Files, FolderOpen, GitBranch, History, Loader2, PanelBottom, PanelRight, Search, Trash2, X } from "lucide-react";
+import { Bot as BotIcon, Brain, CalendarClock, Files, FolderOpen, GitBranch, History, Loader2, PanelBottom, PanelRight, Search, Trash2, X } from "lucide-react";
 
 import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
 import { ideApi, type ChangeBatch, type GitStatus, type IdeWorkspace } from "@/lib/ide/api";
 import { PROJECT_MEMORY_FILES, captureEditorContext, fitPanes, gitDecorations, isIdeWindow, parentOf, shortcutLabel } from "@/lib/ide/workbench";
 import { announceOpenWorkspace, useCheckpointRequests, type CheckpointRequest } from "@/lib/ide/open-workspace";
@@ -25,6 +26,7 @@ import { SearchPanel } from "./SearchPanel";
 import { ScmPanel } from "./ScmPanel";
 import { CheckpointsPanel } from "./CheckpointsPanel";
 import { MemoryPanel } from "./MemoryPanel";
+import { RoutinesPanel } from "./RoutinesPanel";
 import { QuickOpen } from "./QuickOpen";
 import { TerminalPanel, type TerminalHandle } from "./TerminalPanel";
 import { AssistantPane, type AssistantTarget } from "./AssistantPane";
@@ -36,7 +38,7 @@ import { PreviewPane } from "./PreviewPane";
 const LAST_WORKSPACE = "aster.ide.workspace";
 const LAYOUT = "aster.ide.layout";
 
-type Panel = "explorer" | "search" | "scm" | "checkpoints" | "memory";
+type Panel = "explorer" | "search" | "scm" | "checkpoints" | "memory" | "routines";
 
 /** The strip along the window's top edge. In the IDE's own window it is
  * the title bar: it drags the window and clears the macOS traffic lights
@@ -442,6 +444,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     { id: "scm", label: "Source control", icon: <GitBranch size={20} />, badge: git?.files.length || undefined },
     { id: "checkpoints", label: "Checkpoints", icon: <History size={20} /> },
     { id: "memory", label: "Memory", icon: <Brain size={20} /> },
+    { id: "routines", label: t("ide.routines.title"), icon: <CalendarClock size={20} /> },
   ];
 
   return (
@@ -532,6 +535,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
                     onError={showError}
                   />
                 )}
+                {panel === "routines" && <RoutinesPanel workspace={workspace} onError={showError} />}
               </aside>
               {fit.side === "dock" && <div role="separator" aria-orientation="vertical" onPointerDown={drag("side")} className="w-1 shrink-0 cursor-col-resize bg-hairline/30 hover:bg-accent/50" />}
             </>

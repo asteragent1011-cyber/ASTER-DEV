@@ -2973,5 +2973,10 @@
   "dictation.model.active": "On-device Parakeet is in use.",
   "dictation.model.failed": "The speech model could not be downloaded. Check your connection and try again.",
   "dictation.cleanup": "Clean up what I say",
-  "dictation.cleanup.detail": "Removes ums and repeated words, and applies spoken corrections like “Thursday, no wait, Friday” or “scratch that”."
+  "dictation.cleanup.detail": "Removes ums and repeated words, and applies spoken corrections like “Thursday, no wait, Friday” or “scratch that”.",
+  "ide.routines.title": "Routines",
+  "ide.routines.empty": "No routines work on this folder yet. A routine shows here when it reports to the thread bound to this IDE, or its blob or room works in this folder. Add one from a chat or the Routines page.",
+  "ide.routines.runNow": "Run {name} now",
+  "ide.routines.pause": "Pause {name}",
+  "ide.routines.resume": "Resume {name}"
 }
