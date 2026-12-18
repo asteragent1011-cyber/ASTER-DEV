@@ -888,6 +888,7 @@
   "settings.threads.help": "Applies to a bot's 1:1 threads. Extra messages queue until a slot opens. A room turn runs one at a time per bot, and direct messages queue behind it. Delegated work waits for a free thread. Threads waiting for approval use a slot. Lowering this limit does not stop running work; model limits and shared-computer protections still apply.",
   "settings.threads.saving": "Saving…",
   "settings.threads.error": "Could not save the thread limit. Please try again.",
+  "app.devBuild": "ASTER DEV",
   "autoModel.auto": "Auto",
   "autoModel.row.setUp": "Choose which models Auto may use",
   "autoModel.row.more": "{names} and {count} more",

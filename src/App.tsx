@@ -42,6 +42,7 @@ import { isIdeWindow } from "@/lib/ide/workbench";
 import { shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { effectiveLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { botShowsUnread } from "@/lib/bot-unread";
+import { DevBuildTag } from "./components/DevBuildTag";
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
@@ -481,5 +482,5 @@ function Application() {
 }
 
 export default function App() {
-  return <WorkspaceBackupRecovery><Application /></WorkspaceBackupRecovery>;
+  return <WorkspaceBackupRecovery><Application /><DevBuildTag /></WorkspaceBackupRecovery>;
 }

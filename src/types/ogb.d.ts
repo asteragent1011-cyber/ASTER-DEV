@@ -187,6 +187,8 @@ const __APP_VERSION__: string;
   interface Window {
     ogb?: {
       platform: NodeJS.Platform;
+      /** "dev" in ASTER Dev, the second app for testing builds. */
+      appChannel?: "dev" | "release";
       /** Local profiles; local page only (never on a remote server's page). */
       profiles?: DesktopProfilesBridge;
       workspaces?: {
