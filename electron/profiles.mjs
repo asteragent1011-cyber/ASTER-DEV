@@ -42,7 +42,7 @@ function staysInRoot(name) {
 
 /** JSON files whose absolute paths name the old flat folder (a bot's task
  * workspace, a room folder). Rewritten once, during the move. */
-const PATH_BEARING_FILES = ["bots.json", "groups.json", "config.json", "section-contexts.json", "room-handoffs.json"];
+export const PATH_BEARING_FILES = ["bots.json", "groups.json", "config.json", "section-contexts.json", "room-handoffs.json"];
 
 /** The sign-in email bound to a profile: trimmed, lowercased, one address.
  * Same rule as the account service (control-plane-client.mjs). "" if not. */
@@ -157,6 +157,25 @@ function rewritePathPrefixes(value, prefixes, replacement, keep) {
     return next;
   }
   return value;
+}
+
+/** Rewrite every absolute path in a JSON file that starts with one of
+ * `prefixes` to start with `replacement` instead. False when the file is
+ * missing, unreadable or unchanged. */
+export function rewriteJsonPaths(file, prefixes, replacement, fs = nodeFs) {
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return false;
+  }
+  const next = rewritePathPrefixes(parsed, prefixes, replacement, []);
+  const serialized = JSON.stringify(next, null, 2);
+  if (serialized === JSON.stringify(parsed, null, 2)) return false;
+  const temp = `${file}.path-rewrite.tmp`;
+  fs.writeFileSync(temp, `${serialized}\n`, { mode: 0o600 });
+  fs.renameSync(temp, file);
+  return true;
 }
 
 /** Re-point absolute paths written under the old flat folder (or a legacy

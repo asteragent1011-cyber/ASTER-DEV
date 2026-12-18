@@ -18,8 +18,9 @@ export const APP_DISPLAY_NAME = CHANNEL.displayName;
  * @param {() => void} input.onConnect
  * @param {(id: string) => void} input.onForget
  * @param {() => void} input.onOpenSettings
+ * @param {() => void} [input.onCopyFromRelease] ASTER Dev only
  */
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onCopyFromRelease }) {
   const isMac = process.platform === "darwin";
   const active = environments.find((e) => e.id === activeId) ?? null;
   const server = {
@@ -45,7 +46,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
   const template = [
     // app.name stays "openmausbot" (it names the userData folder, so changing
     // it would orphan existing data); the menu says ASTER explicitly instead.
-    ...(isMac ? [{ label: APP_DISPLAY_NAME, submenu: [{ role: "about", label: `About ${APP_DISPLAY_NAME}` }, { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, { type: "separator" }, { role: "hide", label: `Hide ${APP_DISPLAY_NAME}` }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit", label: `Quit ${APP_DISPLAY_NAME}` }] }] : []),
+    ...(isMac ? [{ label: APP_DISPLAY_NAME, submenu: [{ role: "about", label: `About ${APP_DISPLAY_NAME}` }, { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, ...(onCopyFromRelease ? [{ label: "Copy Data from ASTER…", click: () => onCopyFromRelease() }] : []), { type: "separator" }, { role: "hide", label: `Hide ${APP_DISPLAY_NAME}` }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit", label: `Quit ${APP_DISPLAY_NAME}` }] }] : []),
     { role: "fileMenu" },
     { role: "editMenu" },
     server,

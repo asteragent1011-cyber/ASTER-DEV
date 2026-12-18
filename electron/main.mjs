@@ -80,7 +80,8 @@ import { APP_DISPLAY_NAME, buildApplicationMenu } from "./menu.mjs";
 import { createComputerSharing, validateSharedFolders } from "./computer-sharing.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { CHANNEL, channelEnvironment } from "./app-channel.mjs";
-import { defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
+import { copyReleaseData, requestReleaseCopy, wantsReleaseCopy } from "./dev-data-copy.mjs";
+import { DATA_DIR_NAME, defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
 import { createProfileSwitcher } from "./profile-switch.mjs";
 import { withHostBinDirs } from "./host-path.mjs";
 import { createProfileEmailSignIn, profileSignInURL } from "./profile-email-signin.mjs";
@@ -1676,8 +1677,26 @@ function refreshApplicationMenu() {
       onOpenSettings: () => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings");
       },
+      ...(CHANNEL.id === "dev" && app.isPackaged ? { onCopyFromRelease: () => void copyFromReleaseAndRelaunch() } : {}),
     }),
   );
+}
+
+/** ASTER Dev: replace its data with a fresh copy of the installed app's,
+ * which happens on the next launch, before anything opens the folder. */
+async function copyFromReleaseAndRelaunch() {
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    buttons: ["Copy and Restart", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+    message: "Replace ASTER Dev's data with a copy of ASTER's?",
+    detail: "ASTER Dev restarts and starts from your current bots, rooms and chats in ASTER. Anything made only in ASTER Dev is removed. ASTER itself is not changed.",
+  });
+  if (response !== 0) return;
+  requestReleaseCopy(profilesRoot());
+  app.relaunch();
+  app.quit();
 }
 
 function persistEnvironments(next) {
@@ -1869,7 +1888,8 @@ function createWindow({ unlocked = false, ide = false } = {}) {
       // renderer's remote-only feature gates. Keep the two facts independent:
       // upstream's origin boundary must not erase the client-mode marker.
       additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
-        ...(accountServiceConfigured() ? ["--aster-account-service=1"] : [])],
+        ...(accountServiceConfigured() ? ["--aster-account-service=1"] : []),
+        ...(CHANNEL.id === "dev" ? ["--aster-channel=dev"] : [])],
     },
   });
   if (!ide) mainWindow = win;
@@ -1881,8 +1901,15 @@ function createWindow({ unlocked = false, ide = false } = {}) {
     }
   });
   win.setTitle(workspaceWindowTitle(environmentsState, desktopRemoteAccess));
-  win.webContents.on("page-title-updated", event => {
-    if (!desktopRemoteAccess && !activeEnvironment(environmentsState)) return;
+  win.webContents.on("page-title-updated", (event, title) => {
+    if (!desktopRemoteAccess && !activeEnvironment(environmentsState)) {
+      // Mission Control and the Window menu tell the two apps apart too.
+      if (CHANNEL.id === "dev" && !title.includes("Dev")) {
+        event.preventDefault();
+        win.setTitle(`${title} (Dev)`);
+      }
+      return;
+    }
     event.preventDefault();
     win.setTitle(workspaceWindowTitle(environmentsState, desktopRemoteAccess));
   });
@@ -3320,6 +3347,10 @@ app.whenReady().then(async () => {
         // folder blocks us here), then turn a flat ~/.aster into the default
         // profile before anything opens a file inside it.
         rootDataDirLease = acquireDataDirLease(profilesRoot(), { legacyDataDirs: legacyDataDirs(app.getPath("home")) });
+        if (CHANNEL.id === "dev" && wantsReleaseCopy(profilesRoot())) {
+          const release = path.join(app.getPath("home"), DATA_DIR_NAME);
+          slog(`dev data: ${copyReleaseData({ from: release, to: profilesRoot(), aliases: legacyDataDirs(app.getPath("home")) })} from ${release}`);
+        }
         const migrated = ensureProfiles(profilesRoot(), { aliases: legacyRootLinks() });
         if (migrated !== "none") slog(`profiles: ${migrated} ${profilesRoot()}`);
       }
