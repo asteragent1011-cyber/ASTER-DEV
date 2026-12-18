@@ -30,7 +30,8 @@ import { TerminalPanel, type TerminalHandle } from "./TerminalPanel";
 import { AssistantPane, type AssistantTarget } from "./AssistantPane";
 import { StatusBar } from "./StatusBar";
 import { AskPopover, type AskRequest } from "./AskPopover";
-import { IdeComposerProvider, type IdeComposerBridge } from "./IdeComposerContext";
+import { IdeComposerProvider, useComposerAttach, type IdeComposerBridge } from "./IdeComposerContext";
+import { PreviewPane } from "./PreviewPane";
 
 const LAST_WORKSPACE = "aster.ide.workspace";
 const LAYOUT = "aster.ide.layout";
@@ -197,6 +198,8 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
   const selectionRef = useRef<{ startLine: number; endLine: number; text: string } | null>(null);
   const explorer = useRef<ExplorerHandle>(null);
   const terminal = useRef<TerminalHandle>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const { provideAttach, attachFiles } = useComposerAttach();
   const root = workspace.root;
   const id = workspace.id;
 
@@ -302,7 +305,8 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
       const selection = selectionRef.current && contextPath ? { path: contextPath, ...selectionRef.current } : undefined;
       return snapshot(selection ? { selection } : {});
     },
-  }), [saveAllClean, snapshot, contextPath]);
+    provideAttach,
+  }), [saveAllClean, snapshot, contextPath, provideAttach]);
 
   const bind = useCallback(async (target: AssistantTarget) => {
     try {
@@ -346,6 +350,12 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
     if (!text.trim()) return showError("The terminal has no output to send yet.");
     const first = text.trim().split("\n").find((line) => line.trim()) ?? "terminal output";
     setAsk({ kind: "terminal", label: first.slice(0, 120), defaultText: "This failed in the terminal. Find the cause and fix it.", targetName, terminal: text });
+  };
+
+  const attachScreenshot = (file: File) => {
+    if (!targetName) return needAssistant();
+    attachFiles([file]);
+    setAiOpen(true);
   };
 
   const openCheckpointDiff = useCallback((path: string, entry: TimelineEntry) => {
@@ -527,31 +537,34 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
           )}
 
           <section className="flex min-h-0 min-w-0 flex-1 flex-col" onPointerDown={() => { if (peek) setPeek(false); }}>
-            <div className="relative min-h-0 flex-1">
-              <EditorArea
-                monaco={monaco}
-                theme={theme}
-                tabs={tabs}
-                activeKey={activeKey}
-                callbacks={callbacks}
-                reveal={documents.reveal}
-                askLabel={askLabel}
-                hasSelection={hasSelection && contextPath !== undefined}
-                displayPath={displayPath}
-                onActivate={documents.setActiveKey}
-                onClose={documents.closeTab}
-                onAsk={askAboutSelection}
-                onReload={(path) => void documents.reloadFromDisk(path)}
-                onOverwrite={(path) => void save(path, { overwrite: true })}
-                onCompareDisk={(path) => void openDiff(path, { kind: "disk" })}
-              />
-              {ask && <AskPopover request={ask} onSubmit={(text) => void submitAsk(text)} onClose={() => setAsk(null)} />}
+            <div className="flex min-h-0 flex-1">
+              <div className="relative min-h-0 min-w-0 flex-1">
+                <EditorArea
+                  monaco={monaco}
+                  theme={theme}
+                  tabs={tabs}
+                  activeKey={activeKey}
+                  callbacks={callbacks}
+                  reveal={documents.reveal}
+                  askLabel={askLabel}
+                  hasSelection={hasSelection && contextPath !== undefined}
+                  displayPath={displayPath}
+                  onActivate={documents.setActiveKey}
+                  onClose={documents.closeTab}
+                  onAsk={askAboutSelection}
+                  onReload={(path) => void documents.reloadFromDisk(path)}
+                  onOverwrite={(path) => void save(path, { overwrite: true })}
+                  onCompareDisk={(path) => void openDiff(path, { kind: "disk" })}
+                />
+                {ask && <AskPopover request={ask} onSubmit={(text) => void submitAsk(text)} onClose={() => setAsk(null)} />}
+              </div>
+              {previewUrl && <PreviewPane url={previewUrl} onClose={() => setPreviewUrl(null)} onScreenshot={attachScreenshot} onError={showError} />}
             </div>
             {terminalOpen && (
               <>
                 <div role="separator" aria-orientation="horizontal" onPointerDown={drag("terminal")} className="h-1 shrink-0 cursor-row-resize bg-hairline/30 hover:bg-accent/50" />
                 <div className="shrink-0 bg-card" style={{ height: layout.terminal }}>
-                  <TerminalPanel key={id} ref={terminal} workspaceId={id} onSendToAster={sendTerminal} onError={showError} />
+                  <TerminalPanel key={id} ref={terminal} workspaceId={id} onSendToAster={sendTerminal} onOpenPreview={window.ogb?.ide?.previewOpen ? setPreviewUrl : undefined} onError={showError} />
                 </div>
               </>
             )}

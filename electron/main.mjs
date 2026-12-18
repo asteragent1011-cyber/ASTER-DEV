@@ -110,6 +110,7 @@ const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource
 const { STAGE_PREFIX: APPIMAGE_CUA_STAGE_PREFIX } = require("./cua-linux-bundle.cjs");
 const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
 const { createDesktopWorkspaceManager } = require("./desktop-workspace.cjs");
+const { createIdePreviewHost } = require("./ide-preview.cjs");
 const { createTrustedApprovalModeCoordinator } = require("./approval-trusted-mode.cjs");
 const { DESKTOP_MUTATION_HEADER, desktopServerHeaders } = require("./desktop-server-auth.cjs");
 const { MIN_BOUNDS, normalizeUnreadCount, parseWindowState, resolveWindowState } = require("./window-state.cjs");
@@ -2295,6 +2296,29 @@ ipcMain.on("ide-pty:kill", localOnlySync("ide-pty:kill", (event, id) => { idePty
 app.on("will-quit", () => idePty.killAll());
 ipcMain.handle("ide:open-window", localOnly("ide:open-window", async () => openIdeWindow()));
 
+// The IDE's live preview of a dev server on this computer (ide-preview.cjs):
+// a native view inside the asking window, closed with that window, its
+// reload, or a profile switch.
+const idePreview = createIdePreviewHost({
+  createView: (options) => new WebContentsView(options),
+  openExternal: (url) => shell.openExternal(url),
+  notify: (owner, state) => {
+    if (!owner.isDestroyed() && !owner.webContents.isDestroyed()) owner.webContents.send("ide-preview:state", state);
+  },
+  partitionPrefix: `aster-ide-preview-${randomUUID()}`,
+});
+function idePreviewOwner(event) {
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  if (!owner || owner.isDestroyed() || owner.webContents !== event.sender) throw new Error("The preview belongs to an app window");
+  return owner;
+}
+ipcMain.handle("ide-preview:open", localOnly("ide-preview:open", async (event, url, bounds) => idePreview.open(idePreviewOwner(event), url, bounds)));
+ipcMain.handle("ide-preview:layout", localOnly("ide-preview:layout", async (event, bounds, visible) => idePreview.layout(idePreviewOwner(event), bounds, visible)));
+ipcMain.handle("ide-preview:reload", localOnly("ide-preview:reload", async (event) => idePreview.reload(idePreviewOwner(event))));
+ipcMain.handle("ide-preview:open-external", localOnly("ide-preview:open-external", async (event) => idePreview.openInBrowser(idePreviewOwner(event))));
+ipcMain.handle("ide-preview:capture", localOnly("ide-preview:capture", async (event) => idePreview.capture(idePreviewOwner(event))));
+ipcMain.handle("ide-preview:close", localOnly("ide-preview:close", async (event) => idePreview.close(idePreviewOwner(event))));
+
 // One-click bug-report bundle. Secrets are never read; the report is
 // redacted again on the way out (diagnostics.mjs). null means the user
 // cancelled the save dialog.
@@ -3056,6 +3080,7 @@ const profileSwitcher = createProfileSwitcher({
     await stopDesktopCompanion({ remember: false }).catch(() => {});
     // The outgoing profile's IDE terminals run in its project folders.
     idePty.killAll();
+    idePreview.closeAll();
     if (desktopViewerWindow && !desktopViewerWindow.isDestroyed()) desktopViewerWindow.destroy();
     await session.fromPartition("openmausbot-desktop-viewer").clearStorageData().catch(() => {});
     outgoingProfileWindows = BrowserWindow.getAllWindows()

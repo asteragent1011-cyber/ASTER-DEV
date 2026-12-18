@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EDITOR_CONTEXT_LIMITS, renderEditorContext, splitEditorContext, appendEditorContext } from "../../../shared/ide/editor-context";
-import { ACTIVITY_BAR_WIDTH, ASSISTANT_MIN_WIDTH, EDITOR_MIN_WIDTH, PANE_SEPARATOR_WIDTH, baseName, captureEditorContext, codingAffinity, fitPanes, formatFileSize, parentOf, shortcutLabel, fuzzyScore, splitCodingBlobs, gitBadge, gitDecorations, languageForPath, localServerUrls, rankFiles, terminalTail } from "./workbench";
+import { ACTIVITY_BAR_WIDTH, ASSISTANT_MIN_WIDTH, EDITOR_MIN_WIDTH, PANE_SEPARATOR_WIDTH, baseName, captureEditorContext, codingAffinity, fitPanes, formatFileSize, parentOf, shortcutLabel, fuzzyScore, splitCodingBlobs, gitBadge, gitDecorations, languageForPath, rankFiles, terminalTail } from "./workbench";
 import { busyElsewhere } from "@/components/ide/AssistantPane";
 import type { Bot, Group } from "@/state/store";
 
@@ -65,9 +65,6 @@ describe("git badges", () => {
 describe("terminal helpers", () => {
   it("keeps the last lines without trailing blanks", () => {
     expect(terminalTail("a\nb\nc\n\n", 2)).toBe("b\nc");
-  });
-  it("finds local server addresses only", () => {
-    expect(localServerUrls("  ➜ Local: http://localhost:5173/\n remote https://example.com:443 http://127.0.0.1:8080")).toEqual(["http://localhost:5173/", "http://127.0.0.1:8080"]);
   });
 });
 

@@ -89,6 +89,15 @@ const __APP_VERSION__: string;
     code?: "load-failed" | "renderer-gone";
   }
 
+  /** The IDE's live preview (electron/ide-preview.cjs); `open: false` once it closed. */
+  interface IdePreviewState {
+    open: boolean;
+    url?: string;
+    title?: string;
+    status?: "loading" | "ready" | "error";
+    error?: string;
+  }
+
   /** Whether the desktop is holding this computer awake for routines. */
   interface DesktopRoutineWake {
     /** the toggle */
@@ -346,6 +355,15 @@ const __APP_VERSION__: string;
         ptyKill(id: string): void;
         onPtyData(cb: (id: string, data: string) => void): () => void;
         onPtyExit(cb: (id: string, code: number | null) => void): () => void;
+        /** Live preview of a loopback dev server, in a native view of this window. Missing on older desktop builds. */
+        previewOpen?(url: string, bounds: DesktopWorkspaceBounds): Promise<IdePreviewState>;
+        previewLayout?(bounds: DesktopWorkspaceBounds, visible: boolean): Promise<boolean>;
+        previewReload?(): Promise<boolean>;
+        previewOpenExternal?(): Promise<boolean>;
+        /** PNG bytes of what the preview shows. */
+        previewCapture?(): Promise<Uint8Array>;
+        previewClose?(): Promise<boolean>;
+        onPreviewState?(cb: (state: IdePreviewState) => void): () => void;
       };
       /** Writes the redacted diagnostics report to a user-chosen file;
        * resolves the path, or null when cancelled. */

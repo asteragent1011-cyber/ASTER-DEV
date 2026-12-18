@@ -538,7 +538,7 @@ export function Composer({
       throw error;
     }
   }, [draftId]);
-  const pickFiles = async (picked: FileList | null) => {
+  const pickFiles = async (picked: ArrayLike<File> | null) => {
     if (!picked?.length) return;
     changeDraftAttachmentPending(draftId, true);
     try {
@@ -556,6 +556,11 @@ export function Composer({
     // continue in the draft without another click
     refocusInput();
   };
+  // In the IDE, the live preview's screenshot joins this draft like a picked file.
+  const pickFilesRef = useRef(pickFiles);
+  useEffect(() => { pickFilesRef.current = pickFiles; });
+  const provideAttach = ideComposer?.provideAttach;
+  useEffect(() => provideAttach?.((files) => pickFilesRef.current(files)), [provideAttach]);
   const hasContent = Boolean(effectiveText.trim()) || attachments.length > 0;
   const retryFailedSend = (failed: FailedComposerSend) => {
     const failedMode = failed.channelMode ?? "chat";

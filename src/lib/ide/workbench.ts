@@ -124,13 +124,6 @@ export function terminalTail(text: string, lines = 60): string {
   return all.slice(-lines).join("\n");
 }
 
-/** `http://localhost:5173` and friends printed by a dev server. */
-export function localServerUrls(text: string): string[] {
-  const found = new Set<string>();
-  for (const match of plainTerminalText(text).matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d{2,5}(?:\/[^\s'"]*)?/g)) found.add(match[0]);
-  return [...found];
-}
-
 /** Monaco language id for a path, from Monaco's own registry. */
 export function languageForPath(path: string, languages: ReadonlyArray<{ id: string; extensions?: string[]; filenames?: string[] }>): string {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();

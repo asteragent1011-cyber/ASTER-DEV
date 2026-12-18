@@ -222,6 +222,18 @@ const bridge = {
       ipcRenderer.on("ide-pty:exit", listener);
       return () => ipcRenderer.removeListener("ide-pty:exit", listener);
     },
+    // Live preview of a dev server on this computer (electron/ide-preview.cjs).
+    previewOpen: (url, bounds) => ipcRenderer.invoke("ide-preview:open", url, bounds),
+    previewLayout: (bounds, visible) => ipcRenderer.invoke("ide-preview:layout", bounds, visible),
+    previewReload: () => ipcRenderer.invoke("ide-preview:reload"),
+    previewOpenExternal: () => ipcRenderer.invoke("ide-preview:open-external"),
+    previewCapture: () => ipcRenderer.invoke("ide-preview:capture"),
+    previewClose: () => ipcRenderer.invoke("ide-preview:close"),
+    onPreviewState: (cb) => {
+      const listener = (_event, state) => cb(state);
+      ipcRenderer.on("ide-preview:state", listener);
+      return () => ipcRenderer.removeListener("ide-preview:state", listener);
+    },
   },
   /** Writes the redacted diagnostics report to a user-chosen file; resolves
    * the path, or null when the save dialog was cancelled. */
