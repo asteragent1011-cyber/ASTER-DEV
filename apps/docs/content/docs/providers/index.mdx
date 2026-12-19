@@ -36,6 +36,16 @@ The model list refreshes from Mistral's `/v1/models` endpoint, including version
 
 For a server deployment, set `MISTRAL_API_KEY` or save `mistral.key` in the server configuration. Advanced users can declare additional `mistral` instances with a `config.model` default and endpoint URL. A saved workspace key is shared by those instances. The connection supports streamed replies and structured tools through the shared chat-completions runtime; it does not launch a local agent CLI or grant filesystem access.
 
+## Gemini API
+
+Open **Settings → Connections**, save a **Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey), then choose **Gemini (API)** in a bot's model picker. No CLI installation is needed. ASTER talks to Google's OpenAI-compatible endpoint, and the model list refreshes from it (chat models only). Google bills requests to your AI Studio account.
+
+The same key reaches Gemini CLI bots as `GEMINI_API_KEY`. For a server deployment, set `GEMINI_API_KEY` or save `gemini.key` in the server configuration.
+
+## Groq API
+
+Open **Settings → Connections**, save a **Groq API key** from the [Groq console](https://console.groq.com/keys), then choose **Groq (API)** in a bot's model picker. No CLI installation is needed. The model list refreshes from Groq (active chat models only; speech and safety models are left out). Groq bills requests to your account. For a server deployment, set `GROQ_API_KEY` or save `groq.key` in the server configuration.
+
 ## Detection
 
 ASTER checks common installation directories and the login shell in the background. Restart the app after installing or authenticating a CLI.

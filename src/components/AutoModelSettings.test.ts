@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { moved, withStrength } from "./AutoModelSettings";
+import type { InstanceInfo } from "@/state/store";
+import { engineStatus, moved, notConnectedEngines, readyEngines, withStrength } from "./AutoModelSettings";
 
 const haiku = { instanceId: "claude", model: "claude-haiku-4-5", label: "Haiku" };
 const opus = { instanceId: "claude", model: "claude-opus-5-5" };
@@ -14,5 +15,30 @@ describe("editing the Auto pool", () => {
     expect(withStrength(haiku, "code")).toEqual({ ...haiku, strengths: ["code", "fast"] });
     expect(withStrength({ ...haiku, strengths: ["code", "fast"] }, "fast")).toEqual({ ...haiku, strengths: ["code"] });
     expect(withStrength({ ...haiku, strengths: ["code"] }, "code")).toEqual(haiku);
+  });
+});
+
+describe("which engines Auto can use", () => {
+  const engine = (instanceId: string, extra: Partial<InstanceInfo> = {}, snapshot: Partial<InstanceInfo["snapshot"]> = {}): InstanceInfo => ({
+    instanceId, driverKind: instanceId, displayName: instanceId,
+    models: { default: "m", options: [{ id: "m", label: "M" }] },
+    ...extra,
+    snapshot: { state: "available", authenticated: true, ...snapshot },
+  }) as InstanceInfo;
+
+  it("lists only engines that can run a model now, and names the rest", () => {
+    const claude = engine("claude");
+    const codex = engine("codex", {}, { authenticated: false });
+    const gemini = engine("geminiApi", {}, { state: "unavailable", authenticated: undefined });
+    const blocked = engine("cursor", { policy: { organizationName: "Org", reason: "off" } });
+    expect(readyEngines([claude, codex, gemini, blocked])).toEqual([claude]);
+    expect(notConnectedEngines([claude, codex, gemini, blocked])).toEqual([codex, gemini]);
+  });
+
+  it("says how each engine is connected, never more than the server knows", () => {
+    expect(engineStatus(engine("ollama"))).toBe("Local");
+    expect(engineStatus(engine("mistral", { access: "api" }))).toBe("API key");
+    expect(engineStatus(engine("claude", {}, { account: { email: "me@example.test", method: "login" } }))).toBe("Signed in as me@example.test");
+    expect(engineStatus(engine("kimi"))).toBe("Signed in");
   });
 });

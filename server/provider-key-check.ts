@@ -5,19 +5,21 @@
 // The answer is a verdict and, on success, a few model ids; never the key,
 // never the raw response. Keys travel only over TLS, except to a loopback
 // test double.
-export type ProviderKeyKind = "anthropic" | "openaiCompat" | "xai" | "mistral";
+export type ProviderKeyKind = "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini" | "groq";
 
 export type ProviderKeyVerdict =
   | { ok: true; check: "authentication" | "models"; models: string[] }
   | { ok: false; reason: "rejected" | "unreachable" | "unexpected"; status?: number };
 
-export const PROVIDER_KEY_KINDS: readonly ProviderKeyKind[] = ["anthropic", "openaiCompat", "xai", "mistral"];
+export const PROVIDER_KEY_KINDS: readonly ProviderKeyKind[] = ["anthropic", "openaiCompat", "xai", "mistral", "gemini", "groq"];
 
 const DEFAULT_URLS: Record<ProviderKeyKind, string> = {
   anthropic: "https://api.anthropic.com",
   openaiCompat: "https://openrouter.ai/api/v1",
   xai: "https://api.x.ai/v1",
   mistral: "https://api.mistral.ai/v1",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+  groq: "https://api.groq.com/openai/v1",
 };
 
 const MAX_MODELS = 5;
@@ -76,6 +78,8 @@ export async function checkProviderKey(
     // whichever host the provider's front door points at today.
     const response = await fetchImpl(url, { headers, signal: controller.signal, redirect: "manual" });
     if (response.status === 401 || response.status === 403) return { ok: false, reason: "rejected", status: response.status };
+    // Google answers an invalid API key with 400 (API_KEY_INVALID), not 401.
+    if (input.provider === "gemini" && response.status === 400) return { ok: false, reason: "rejected", status: 400 };
     if (!response.ok) return { ok: false, reason: "unexpected", status: response.status };
     const body: unknown = await response.json().catch(() => null);
     if (!body || typeof body !== "object") return { ok: false, reason: "unexpected", status: response.status };
@@ -88,7 +92,9 @@ export async function checkProviderKey(
       // /key also returns account and usage details; none belong in this verdict.
       return { ok: true, check: "authentication", models: [] };
     }
-    return { ok: true, check: "models", models: modelIds(body) };
+    const models = modelIds(body);
+    // Google lists "models/<id>"; show the id a bot would use.
+    return { ok: true, check: "models", models: input.provider === "gemini" ? models.map((id) => id.replace(/^models\//, "")) : models };
   } catch {
     return { ok: false, reason: "unreachable" };
   } finally {

@@ -20,6 +20,8 @@ import { OllamaDriver } from "./ollama.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 import { PiDriver } from "./pi.ts";
 import { MistralDriver } from "./mistral.ts";
+import { GeminiApiDriver } from "./gemini-api.ts";
+import { GroqApiDriver } from "./groq-api.ts";
 import { MinimaxDriver } from "./minimax.ts";
 
 export const BUILT_IN_DRIVERS: readonly AnyProviderDriver[] = [
@@ -43,4 +45,6 @@ export const BUILT_IN_DRIVERS: readonly AnyProviderDriver[] = [
   BoatAgentDriver,
   MinimaxDriver,
   MistralDriver,
+  GeminiApiDriver,
+  GroqApiDriver,
 ];

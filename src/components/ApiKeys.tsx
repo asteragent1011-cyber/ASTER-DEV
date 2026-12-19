@@ -5,13 +5,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, CircleHelp, ExternalLink, Loader2, TriangleAlert } from "lucide-react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { ipcErrorMessage } from "@/lib/ipc-error";
 import { useMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
-export type ConfigSection = "composio" | "box" | "opencodeGo" | "anthropic" | "openaiCompat" | "xai" | "mistral";
+export type ConfigSection = "composio" | "box" | "opencodeGo" | "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini" | "groq";
 /** Sections whose key can be tried against the provider from the server. */
-export type TestableProvider = "anthropic" | "openaiCompat" | "xai" | "mistral";
+export type TestableProvider = "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini" | "groq";
 
 const SECTIONS: Record<
   ConfigSection,
@@ -36,6 +37,8 @@ const SECTIONS: Record<
   anthropic: { body: (v) => ({ anthropic: { key: v } }), flag: (c) => c.anthropic?.configured ?? false },
   openaiCompat: { body: (v) => ({ openaiCompat: { key: v } }), flag: (c) => c.openaiCompat?.configured ?? false },
   mistral: { body: (v) => ({ mistral: { key: v } }), flag: (c) => c.mistral?.configured ?? false },
+  gemini: { body: (v) => ({ gemini: { key: v } }), flag: (c) => c.gemini?.configured ?? false },
+  groq: { body: (v) => ({ groq: { key: v } }), flag: (c) => c.groq?.configured ?? false },
   xai: { body: (v) => ({ xai: { key: v } }), flag: (c) => c.xai?.configured ?? false },
 };
 
@@ -108,6 +111,22 @@ const CREDENTIALS: Record<
     descriptionKey: "keys.mistral.desc",
     href: "https://console.mistral.ai/api-keys",
     linkLabelKey: "keys.mistral.link",
+    optional: true,
+  },
+  gemini: {
+    labelKey: "keys.gemini.label",
+    placeholder: "AIza…",
+    descriptionKey: "keys.gemini.desc",
+    href: "https://aistudio.google.com/apikey",
+    linkLabelKey: "keys.gemini.link",
+    optional: true,
+  },
+  groq: {
+    labelKey: "keys.groq.label",
+    placeholder: "gsk_…",
+    descriptionKey: "keys.groq.desc",
+    href: "https://console.groq.com/keys",
+    linkLabelKey: "keys.groq.link",
     optional: true,
   },
   xai: {
@@ -255,7 +274,7 @@ export function ApiKeyRow({
         setEdited(false);
         onSaved?.(SECTIONS[section].flag(status));
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(ipcErrorMessage(e)))
       .finally(() => setSaving(false));
   };
 
