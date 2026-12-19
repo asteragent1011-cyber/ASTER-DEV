@@ -1397,6 +1397,8 @@
   "keys.gemini.label": "Gemini API key",
   "keys.gemini.desc": "For Gemini models from Google AI Studio. Gemini CLI bots use it too.",
   "keys.gemini.link": "Google AI Studio",
+  "keys.getKey": "Get a key",
+  "keys.getKeyAria": "Get a {label} at {site} (opens in your browser)",
   "keys.groq.label": "Groq API key",
   "keys.groq.desc": "For fast open models served by Groq.",
   "keys.groq.link": "Groq console",

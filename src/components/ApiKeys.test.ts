@@ -29,6 +29,23 @@ describe("provider key rows", () => {
     expect(html).not.toContain("authenticated");
     expect(html).toContain(">Test<");
     expect(html).toContain('value=""');
+    // A saved key needs no "Get a key" link.
+    expect(html).not.toContain("Get a key");
+  });
+
+  it("links every key row without a key to the page that makes one", () => {
+    const pages = {
+      gemini: "https://aistudio.google.com/apikey",
+      groq: "https://console.groq.com/keys",
+      mistral: "https://console.mistral.ai/api-keys",
+      xai: "https://console.x.ai",
+      openaiCompat: "https://openrouter.ai/keys",
+    } as const;
+    for (const [section, href] of Object.entries(pages)) {
+      const html = render(createElement(ApiKeyRow, { section: section as keyof typeof pages }));
+      expect(html).toContain(`href="${href}"`);
+      expect(html).toContain('target="_blank"');
+    }
   });
 
   it("renders the provider rows write-only, with the provider's own console linked", () => {
@@ -36,7 +53,9 @@ describe("provider key rows", () => {
     expect(anthropic).toContain("Anthropic API key");
     expect(anthropic).toContain('type="password"');
     expect(anthropic).toContain("sk-ant-…");
-    // The console link and the description live in the help popover.
+    // No key yet: the console is one click away; the description lives in the help popover.
+    expect(anthropic).toContain('href="https://console.anthropic.com/settings/keys"');
+    expect(anthropic).toContain(">Get a key<");
     expect(anthropic).toContain('aria-label="About Anthropic API key"');
     expect(anthropic).not.toContain("Connected");
     // Nothing to test until a key is typed or saved.
