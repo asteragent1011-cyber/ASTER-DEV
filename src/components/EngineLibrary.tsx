@@ -16,6 +16,7 @@ const providers: Record<string, string> = {
   antigravityAgent: "Google", opencodeGo: "OpenCode", qwenAgent: "Qwen",
   hermesAgent: "Nous Research", piAgent: "pi.dev", mistral: "Mistral AI",
   "gemini-api": "Google",
+  "groq-api": "Groq",
 };
 
 /** One disclosure, not a second settings dialog. Keep its children mounted so

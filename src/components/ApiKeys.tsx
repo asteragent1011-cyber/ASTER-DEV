@@ -10,9 +10,9 @@ import { useMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
-export type ConfigSection = "composio" | "box" | "opencodeGo" | "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini";
+export type ConfigSection = "composio" | "box" | "opencodeGo" | "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini" | "groq";
 /** Sections whose key can be tried against the provider from the server. */
-export type TestableProvider = "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini";
+export type TestableProvider = "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini" | "groq";
 
 const SECTIONS: Record<
   ConfigSection,
@@ -38,6 +38,7 @@ const SECTIONS: Record<
   openaiCompat: { body: (v) => ({ openaiCompat: { key: v } }), flag: (c) => c.openaiCompat?.configured ?? false },
   mistral: { body: (v) => ({ mistral: { key: v } }), flag: (c) => c.mistral?.configured ?? false },
   gemini: { body: (v) => ({ gemini: { key: v } }), flag: (c) => c.gemini?.configured ?? false },
+  groq: { body: (v) => ({ groq: { key: v } }), flag: (c) => c.groq?.configured ?? false },
   xai: { body: (v) => ({ xai: { key: v } }), flag: (c) => c.xai?.configured ?? false },
 };
 
@@ -118,6 +119,14 @@ const CREDENTIALS: Record<
     descriptionKey: "keys.gemini.desc",
     href: "https://aistudio.google.com/apikey",
     linkLabelKey: "keys.gemini.link",
+    optional: true,
+  },
+  groq: {
+    labelKey: "keys.groq.label",
+    placeholder: "gsk_…",
+    descriptionKey: "keys.groq.desc",
+    href: "https://console.groq.com/keys",
+    linkLabelKey: "keys.groq.link",
     optional: true,
   },
   xai: {
