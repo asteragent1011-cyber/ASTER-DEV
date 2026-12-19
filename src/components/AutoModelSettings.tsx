@@ -1,8 +1,8 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Search, X } from "lucide-react";
 import { api, useStore, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import {
-  AUTO_STRATEGIES, EMPTY_AUTO_POOL, MAX_AUTO_POOL_MODELS, MODEL_STRENGTHS, inAutoPool, modelStrengths, sameModel,
+  AUTO_STRATEGIES, EMPTY_AUTO_POOL, FIRST_OUTPUT_BUDGET_MS, MAX_AUTO_POOL_MODELS, MODEL_STRENGTHS, inAutoPool, modelStrengths, sameModel,
   type AutoPool, type AutoPoolModel, type AutoStrategy, type ModelStrength,
 } from "../../shared/auto-pool";
 import { cn } from "@/lib/cn";
@@ -35,6 +35,17 @@ export function engineStatus(instance: InstanceInfo): string {
   return t("autoModel.status.signedIn");
 }
 
+/** What Auto has learned about one model's speed, for its row: how long it
+ * takes to start answering, and whether that keeps it from quick messages. */
+export function speedNote(firstOutputMs: number | undefined, local: boolean): { text: string; slow: boolean } | null {
+  if (firstOutputMs === undefined) return local ? { text: t("autoModel.speed.localUntimed"), slow: true } : null;
+  const seconds = Math.max(1, Math.round(firstOutputMs / 1000));
+  const slow = firstOutputMs > FIRST_OUTPUT_BUDGET_MS.fast;
+  return { text: t(slow ? "autoModel.speed.slow" : "autoModel.speed.quick", { seconds }), slow };
+}
+
+type ModelSpeed = { instanceId: string; model: string; firstOutputMs: number };
+
 /** Move one entry a place up or down. */
 export function moved(models: readonly AutoPoolModel[], index: number, by: -1 | 1): AutoPoolModel[] {
   const next = [...models];
@@ -63,6 +74,15 @@ export function AutoModelSettings() {
   const routerId = useId();
   const pool = draft ?? state.config?.autoPool ?? EMPTY_AUTO_POOL;
   const busy = draft !== null || !state.config;
+  const [speeds, setSpeeds] = useState<ModelSpeed[]>([]);
+  const poolKey = JSON.stringify(pool.enabledModels);
+  useEffect(() => {
+    let live = true;
+    api<{ speeds: ModelSpeed[] }>("/api/auto-model/speeds")
+      .then((answer) => { if (live) setSpeeds(answer.speeds); })
+      .catch(() => { /* speeds are a hint; the list works without them */ });
+    return () => { live = false; };
+  }, [poolKey]);
 
   const save = async (next: AutoPool) => {
     if (saving.current) return;
@@ -108,6 +128,10 @@ export function AutoModelSettings() {
               const name = poolModelLabel(state.instances, entry);
               const ready = engines.some((instance) => instance.instanceId === entry.instanceId && offeredModels(instance).some((option) => option.id === entry.model));
               const strengths = modelStrengths(entry);
+              const instance = state.instances.find((each) => each.instanceId === entry.instanceId);
+              const local = instance?.driverKind === "ollama"
+                || instance?.models.options.some((option) => option.id === entry.model && option.custom) === true;
+              const speed = speedNote(speeds.find((each) => each.instanceId === entry.instanceId && each.model === entry.model)?.firstOutputMs, local);
               return (
                 <li key={`${entry.instanceId}/${entry.model}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
                   <div className="min-w-0 flex-1 basis-40">
@@ -115,6 +139,7 @@ export function AutoModelSettings() {
                     <div className="truncate text-[11.5px] text-ink-secondary">
                       {engineName(entry.instanceId)}{!ready && ` · ${t("autoModel.notReady")}`}
                     </div>
+                    {speed && <div className={cn("truncate text-[11.5px]", speed.slow ? "text-warning" : "text-ink-secondary")} title={speed.text}>{speed.text}</div>}
                   </div>
                   <div role="group" aria-label={t("autoModel.goodAt", { name })} className="flex flex-wrap gap-1">
                     {MODEL_STRENGTHS.map((strength) => (
