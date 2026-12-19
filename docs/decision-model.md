@@ -35,6 +35,15 @@ New rooms start on Auto while the decider and its room job are on. Existing
 rooms keep their mode. With Jev off, an Auto room shows a one-line hint and
 answers like lead mode.
 
+**What kind of work a message is (Auto model).** Clef-Flash can also be
+Auto's sorting model (Settings → Engines → Auto model → Sorting model). It
+gets only the opening of the message and answers code, reasoning, fast or
+general; Auto then picks among the models you checked. It needs the same
+Cloudflare token and account as Clef rooms, and is listed but greyed out
+until they are saved. Not set up, unsure, slower than 3 s or down, the
+built-in rules decide. The token is kept per app: ASTER Dev does not copy it
+from ASTER.
+
 Browser clicks, tool selection and where work runs are listed as "Coming
 soon" and have no switch yet.
 
