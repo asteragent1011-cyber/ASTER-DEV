@@ -1858,6 +1858,26 @@ function resyncOpenCodeProviderKeys(): void {
   }
 }
 await registry.load(providerConfigs(), decorateHostedProvider);
+
+/** Engines whose models differ by account and that are not asked when they
+ * start (a model probe costs a process launch). A sign-in made in this app
+ * lists them, but one borrowed from another app or profile never did, so the
+ * picker kept the built-in guesses. Ask in the background, signed in only,
+ * and let open windows reload the list. */
+const ACCOUNT_MODEL_DRIVERS = new Set(["antigravityAgent"]);
+async function refreshAccountModels(): Promise<void> {
+  for (const instance of registry.instances()) {
+    if (!ACCOUNT_MODEL_DRIVERS.has(instance.driverKind) || !instance.refreshModels) continue;
+    try {
+      if (!(await instance.snapshot()).authenticated) continue;
+      await registry.refreshModels(instance.instanceId);
+      console.log(`[models] ${instance.instanceId}: ${registry.get(instance.instanceId)?.models.options.length ?? 0} model(s) listed`);
+      broadcast({ kind: "config", ...configStatus() });
+    } catch (error) {
+      console.warn(`[models] ${instance.instanceId}: could not list the account's models: ${(error as Error).message}`);
+    }
+  }
+}
 const bundledSkills = loadBundledSkills();
 const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DATA_DIR, "skills")));
 
@@ -14647,6 +14667,7 @@ async function reloadProviders() {
   try {
     await registry.disposeAll();
     await registry.load(providerConfigs(), decorateHostedProvider);
+    void refreshAccountModels();
     // Personal providers are usable independently of the optional Company
     // overlay. Subscribe them before restoring that overlay so a broken or
     // expired Company runtime cannot leave the rebuilt personal fleet mute.
@@ -23997,6 +24018,7 @@ server.listen(PORT, "127.0.0.1", () => {
   // endpoint is listening; earlier dispatch can hit uninitialized bindings.
   routines!.start();
   memoryUpkeep.start();
+  void refreshAccountModels();
   const leftover = pendingThreads();
   if (leftover.length) console.log(`delegations: ${leftover.length} thread(s) with queued handoffs from a previous run — draining`);
   for (const threadId of leftover) {
