@@ -7,7 +7,7 @@
 #
 # HOME is the /data volume, so Claude Code and Codex sign-ins (~/.claude,
 # ~/.codex) and ASTER's own state (~/.openmausbot) persist.
-ARG BASE_IMAGE=ghcr.io/kenshincommits/asteratest
+ARG BASE_IMAGE=ghcr.io/kenshincommits/aster:latest
 FROM caddy:2.10.2 AS edge
 
 FROM ${BASE_IMAGE}
