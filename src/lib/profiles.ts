@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ipcErrorMessage } from "./ipc-error";
 
 // Renderer side of local profiles (electron/profiles.mjs). The desktop owns
 // every profile operation; this module only talks to its bridge and turns
@@ -16,8 +17,7 @@ export function profilesBridge(): DesktopProfilesBridge | null {
 
 /** Electron prefixes errors thrown in the main process with the channel. */
 export function profileErrorMessage(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error ?? "");
-  return text.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "").trim() || "Something went wrong";
+  return ipcErrorMessage(error ?? "").trim() || "Something went wrong";
 }
 
 /** The open profile first, then the rest by creation. */

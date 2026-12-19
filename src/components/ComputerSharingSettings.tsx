@@ -4,6 +4,7 @@ import { Card } from "./SettingsPrimitives";
 import { useStore } from "@/state/store";
 import { sharedComputersEnabled } from "@/lib/feature-flags";
 import { LendingActivityList } from "./LendingActivity";
+import { ipcErrorMessage } from "@/lib/ipc-error";
 
 /** Grants are edited locally and confirmed by a native dialog, never by the hosted page. */
 export function ComputerSharingSettings({ workspace, onClose }: { workspace: { id: string; name: string; origin: string }; onClose: () => void }) {
@@ -44,7 +45,7 @@ export function ComputerSharingSettings({ workspace, onClose }: { workspace: { i
     if (pending.current) return;
     pending.current = true; setBusy(true); setError("");
     try { await action(); }
-    catch (failure) { if (mounted.current) setError(String((failure as Error)?.message ?? failure).replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, "")); }
+    catch (failure) { if (mounted.current) setError(ipcErrorMessage(failure)); }
     finally { pending.current = false; if (mounted.current) setBusy(false); }
   };
   if (!bridge) return null;

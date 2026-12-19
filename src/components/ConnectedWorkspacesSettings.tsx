@@ -5,6 +5,7 @@ import { ComputerSharingSettings } from "./ComputerSharingSettings";
 import { useStore } from "@/state/store";
 import { sharedComputersEnabled } from "@/lib/feature-flags";
 import { devMode } from "@/lib/dev-mode";
+import { ipcErrorMessage } from "@/lib/ipc-error";
 
 type SavedWorkspaces = Awaited<ReturnType<NonNullable<NonNullable<Window["ogb"]>["environments"]>["state"]>>;
 
@@ -50,8 +51,7 @@ export function ConnectedWorkspacesSettings() {
       const state = await bridge.state();
       if (generation.current === current) setSaved(state);
     } catch (nextError) {
-      if (generation.current === current) setError(String((nextError as Error)?.message ?? nextError)
-        .replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, ""));
+      if (generation.current === current) setError(ipcErrorMessage(nextError));
     } finally {
       pending.current = false;
       if (generation.current === current) setBusy(false);
