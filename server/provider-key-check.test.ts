@@ -51,6 +51,7 @@ describe("provider key check", () => {
     expect(providerModelsUrl("xai", "")).toBe("https://api.x.ai/v1/models");
     expect(providerModelsUrl("mistral")).toBe("https://api.mistral.ai/v1/models");
     expect(providerModelsUrl("gemini")).toBe("https://generativelanguage.googleapis.com/v1beta/openai/models");
+    expect(providerModelsUrl("groq")).toBe("https://api.groq.com/openai/v1/models");
   });
 
   it("sends the provider's own header shape and returns a few model ids on success", async () => {

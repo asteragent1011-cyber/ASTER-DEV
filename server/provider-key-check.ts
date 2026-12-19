@@ -5,13 +5,13 @@
 // The answer is a verdict and, on success, a few model ids; never the key,
 // never the raw response. Keys travel only over TLS, except to a loopback
 // test double.
-export type ProviderKeyKind = "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini";
+export type ProviderKeyKind = "anthropic" | "openaiCompat" | "xai" | "mistral" | "gemini" | "groq";
 
 export type ProviderKeyVerdict =
   | { ok: true; check: "authentication" | "models"; models: string[] }
   | { ok: false; reason: "rejected" | "unreachable" | "unexpected"; status?: number };
 
-export const PROVIDER_KEY_KINDS: readonly ProviderKeyKind[] = ["anthropic", "openaiCompat", "xai", "mistral", "gemini"];
+export const PROVIDER_KEY_KINDS: readonly ProviderKeyKind[] = ["anthropic", "openaiCompat", "xai", "mistral", "gemini", "groq"];
 
 const DEFAULT_URLS: Record<ProviderKeyKind, string> = {
   anthropic: "https://api.anthropic.com",
@@ -19,6 +19,7 @@ const DEFAULT_URLS: Record<ProviderKeyKind, string> = {
   xai: "https://api.x.ai/v1",
   mistral: "https://api.mistral.ai/v1",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+  groq: "https://api.groq.com/openai/v1",
 };
 
 const MAX_MODELS = 5;
