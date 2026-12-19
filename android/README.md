@@ -44,9 +44,11 @@ Open Preview and pair using its QR scanner or manual address form. Preview does
 not register the release's `openmausbot://` pairing links or system share targets.
 Its file-sharing provider uses the preview application ID too.
 
-Pull-request CI runs the core and debug UI unit tests, builds both APK variants,
-and uploads `android-threads-preview-<tested-commit>-<attempt>` for 14 days. Download
-and extract that run's artifact to get the same installable preview APK. Debug
+Pull requests no longer build Android. The **Full checks** workflow
+(`ci-full.yml`, started by hand from Actions) runs the core and debug UI unit
+tests, builds both APK variants, and uploads
+`android-threads-preview-<tested-commit>-<attempt>` for 14 days. Download and
+extract that run's artifact to get the same installable preview APK. Debug
 keys can differ between local builds and CI runners; Android requires the same
 key to update an existing preview installation. A fresh installation after
 removing a differently signed preview loses only that preview's local data.
