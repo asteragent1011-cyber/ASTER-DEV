@@ -461,7 +461,6 @@ Found while writing this document. None of them are fixed here.
 | `DECIDER_PROVIDER` written to env by `syncCredentialEnv` overrides later config changes, because env wins over config. | `server/config.ts:~1099`, `server/decider/index.ts:49` |
 | `isIdle` in `MessagesList` hides threads that contain bot messages but no user message. This causes 6 test failures in `ChatView.controls` and `ChatView.voice`. | `src/components/ChatView.tsx:709` |
 | The Clef-Flash model id is unverified against Cloudflare's catalog. | `server/decider/clef.ts:28-29` |
-| A leftover "OpenMausBot" string remains in the locale. | `src/locales/en.json:~1553` |
 
 ---
 
