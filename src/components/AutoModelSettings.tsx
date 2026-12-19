@@ -115,8 +115,10 @@ export function AutoModelSettings() {
   const engineName = (instanceId: string) => state.instances.find((instance) => instance.instanceId === instanceId)?.displayName ?? instanceId;
   const routers = engines.filter((instance) => instance.capabilities?.promptRouter);
   // Clef-Flash runs on the person's Cloudflare account: no engine, no local memory.
-  const routerOptions = [
-    ...(state.config?.decider?.clefConfigured ? [{ ...CLEF_ROUTER, name: t("autoModel.router.clef") }] : []),
+  const clefReady = state.config?.decider?.clefConfigured === true;
+  const routerOptions: Array<{ instanceId: string; model: string; name: string; disabled?: boolean }> = [
+    // Listed even before it is set up, so people know it exists and where to set it up.
+    { ...CLEF_ROUTER, name: t(clefReady ? "autoModel.router.clef" : "autoModel.router.clefSetUp"), disabled: !clefReady },
     ...routers.flatMap((instance) => offeredModels(instance).map((option) =>
       ({ instanceId: instance.instanceId, model: option.id, name: `${instance.displayName} · ${option.label}` }))),
   ];
@@ -250,7 +252,7 @@ export function AutoModelSettings() {
                 }}>
                 <option value="none">{t("autoModel.router.none")}</option>
                 {router && routerIndex < 0 && <option value={-1} disabled>{`${isClefRouter(router) ? t("autoModel.router.clef") : `${engineName(router.instanceId)} · ${router.model}`} (${t("autoModel.notReady")})`}</option>}
-                {routerOptions.map((option, index) => <option key={option.name} value={index}>{option.name}</option>)}
+                {routerOptions.map((option, index) => <option key={option.name} value={index} disabled={option.disabled}>{option.name}</option>)}
               </select>
               <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">{t("autoModel.router.hint")}</p>
             </div>
