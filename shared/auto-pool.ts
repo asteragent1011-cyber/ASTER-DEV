@@ -26,6 +26,12 @@ export interface AutoPool {
   routerModel?: { instanceId: string; model: string } | null;
 }
 
+/** The sorting model "Clef-Flash": ASTER's decision model on the person's
+ * Cloudflare account, the same one rooms set to Clef ask. Not an engine. */
+export const CLEF_ROUTER = { instanceId: "clef", model: "clef-flash" } as const;
+export const isClefRouter = (router: { instanceId: string; model: string } | null | undefined): boolean =>
+  router?.instanceId === CLEF_ROUTER.instanceId && router.model === CLEF_ROUTER.model;
+
 export const EMPTY_AUTO_POOL: AutoPool = { enabledModels: [], strategy: "smart", routerModel: null };
 
 /** How long each kind of work may wait for a model's first words. A model

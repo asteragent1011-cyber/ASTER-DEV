@@ -928,6 +928,7 @@
   "autoModel.strategy.round-robin.hint": "The next model in your list for each message.",
   "autoModel.router": "Sorting model (optional)",
   "autoModel.router.none": "None: built-in rules",
+  "autoModel.router.clef": "Clef-Flash (Cloudflare, quick)",
   "autoModel.router.hint": "A small model that reads the start of each message and says what kind of work it is. It never answers. If it takes over 3 seconds, the built-in rules decide. An online model may charge for this.",
   "autoModel.permissions": "Auto never changes permissions. A chat with Full access stays on the engine you gave that access to.",
   "autoModel.error": "Could not save the Auto models. Please try again.",

@@ -327,10 +327,11 @@ import * as tts from "./tts/index.ts";
 import { mergeStagedBotsAtBoot, receiveSyncMessage, startProfileSync } from "./sync/profile-sync.ts";
 import { decodeOllamaConfig, DEFAULT_OLLAMA_URL, normalizeOllamaUrl } from "./drivers/ollama.ts";
 import { createAutoModelRouter, FIRST_OUTPUT_BUDGET_MS, type ModelSpeed } from "./auto-model.ts";
-import { EMPTY_AUTO_POOL } from "../shared/auto-pool.ts";
-import { clefEngine, clefReady, createDecider, deciderIncludedHere, deciderReady, deciderSavePatch, describeDecider } from "./decider/index.ts";
+import { EMPTY_AUTO_POOL, isClefRouter } from "../shared/auto-pool.ts";
+import { clefEngine, clefReady, createDecider, deciderAccount, deciderIncludedHere, deciderReady, deciderSavePatch, describeDecider } from "./decider/index.ts";
 import { decideRoomResponder, type RoomRoutingInput } from "./decider/room-routing.ts";
 import { warmOllamaModel } from "./decider/ollama.ts";
+import { clefBackend } from "./decider/clef.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
 import { buildRecoveryText, buildTurnContext, engineIsFresh, NATIVELY_REPLAYING_DRIVER_KINDS, peerMessageText } from "./turn-context.ts";
 import { Handoffs, handedStateUsable, recordHanded, renderUnseen, sessionStart, unseenMessages, withUnseenMessages, type ContextMessage } from "./delta-context.ts";
@@ -820,6 +821,12 @@ const autoModel = createAutoModelRouter({
   },
   instance: (instanceId) => registry.get(instanceId),
   ollamaUrl: (instanceId) => registry.get(instanceId)?.driverKind === "ollama" ? ollamaEndpoint(providerConfigs()[instanceId]) : undefined,
+  // Clef-Flash as the sorting model: the Cloudflare account rooms use for Clef.
+  clef: async ({ state, questions, signal }) => {
+    const account = deciderAccount(cfg, undefined, undefined, "clef-flash");
+    if (!account) return null;
+    return clefBackend.decide({ key: account.token, baseUrl: account.api, accountId: account.accountId, state, questions, signal });
+  },
 });
 function ollamaEndpoint(entry: { config?: unknown } | undefined): string {
   try { return decodeOllamaConfig(entry?.config).url; } catch { return DEFAULT_OLLAMA_URL; /* a malformed address shows the default */ }
@@ -22894,7 +22901,11 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         patch.automaticRecovery.backup = checked.selection;
       }
       const router = patch.autoPool?.routerModel;
-      if (router && !registry.get(router.instanceId)?.generateTextModels) {
+      if (router && isClefRouter(router)) {
+        if (!deciderAccount(cfg, undefined, undefined, "clef-flash")) {
+          return json(res, 400, { error: "Clef-Flash is not set up. Add its Cloudflare token and account under Settings → Decision model first." });
+        }
+      } else if (router && !registry.get(router.instanceId)?.generateTextModels) {
         return json(res, 400, { error: "The sorting model must run on Ollama or an API-key engine. Command-line engines are too slow to ask before every message." });
       }
       if (!Object.keys(patch).length) return json(res, 400, { error: "nothing to save" });

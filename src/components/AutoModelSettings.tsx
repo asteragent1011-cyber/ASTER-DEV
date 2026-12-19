@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Search, X } from "lucide-react";
 import { api, useStore, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import {
-  AUTO_STRATEGIES, EMPTY_AUTO_POOL, FIRST_OUTPUT_BUDGET_MS, MAX_AUTO_POOL_MODELS, MODEL_STRENGTHS, inAutoPool, modelStrengths, sameModel,
+  AUTO_STRATEGIES, CLEF_ROUTER, EMPTY_AUTO_POOL, FIRST_OUTPUT_BUDGET_MS, MAX_AUTO_POOL_MODELS, isClefRouter, MODEL_STRENGTHS, inAutoPool, modelStrengths, sameModel,
   type AutoPool, type AutoPoolModel, type AutoStrategy, type ModelStrength,
 } from "../../shared/auto-pool";
 import { cn } from "@/lib/cn";
@@ -114,8 +114,12 @@ export function AutoModelSettings() {
   const full = pool.enabledModels.length >= MAX_AUTO_POOL_MODELS;
   const engineName = (instanceId: string) => state.instances.find((instance) => instance.instanceId === instanceId)?.displayName ?? instanceId;
   const routers = engines.filter((instance) => instance.capabilities?.promptRouter);
-  const routerOptions = routers.flatMap((instance) => offeredModels(instance).map((option) =>
-    ({ instanceId: instance.instanceId, model: option.id, name: `${instance.displayName} · ${option.label}` })));
+  // Clef-Flash runs on the person's Cloudflare account: no engine, no local memory.
+  const routerOptions = [
+    ...(state.config?.decider?.clefConfigured ? [{ ...CLEF_ROUTER, name: t("autoModel.router.clef") }] : []),
+    ...routers.flatMap((instance) => offeredModels(instance).map((option) =>
+      ({ instanceId: instance.instanceId, model: option.id, name: `${instance.displayName} · ${option.label}` }))),
+  ];
   const router = pool.routerModel;
   const routerIndex = router ? routerOptions.findIndex((option) => sameModel(option, router)) : -1;
 
@@ -245,7 +249,7 @@ export function AutoModelSettings() {
                   void save({ ...pool, routerModel: choice ? { instanceId: choice.instanceId, model: choice.model } : null });
                 }}>
                 <option value="none">{t("autoModel.router.none")}</option>
-                {router && routerIndex < 0 && <option value={-1} disabled>{`${engineName(router.instanceId)} · ${router.model} (${t("autoModel.notReady")})`}</option>}
+                {router && routerIndex < 0 && <option value={-1} disabled>{`${isClefRouter(router) ? t("autoModel.router.clef") : `${engineName(router.instanceId)} · ${router.model}`} (${t("autoModel.notReady")})`}</option>}
                 {routerOptions.map((option, index) => <option key={option.name} value={index}>{option.name}</option>)}
               </select>
               <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">{t("autoModel.router.hint")}</p>

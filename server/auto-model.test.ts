@@ -57,6 +57,34 @@ describe("reading a prompt", () => {
   });
 });
 
+describe("Clef-Flash as the sorting model", () => {
+  const CLEF = { instanceId: "clef", model: "clef-flash" };
+  const make = (clef: Parameters<typeof createAutoModelRouter>[0]["clef"]) => {
+    const instances = new Map([
+      ["claude", fakeInstance("claude", [CODER.model, THINKER.model])],
+      ["gemini", fakeInstance("gemini", [QUICK.model])],
+    ]);
+    return createAutoModelRouter({
+      pool: () => ({ enabledModels: [CODER, THINKER, QUICK], strategy: "smart", routerModel: CLEF }),
+      instance: (id) => instances.get(id) ?? null, ollamaUrl: () => undefined, clef,
+    });
+  };
+  const choice = (kind: string, pTop = 0.9) => ({ ok: true as const, answers: { kind: { type: "choice" as const, choice: kind, pTop, margin: 0.5, probabilities: {} } } });
+
+  it("sorts with Clef's answer, sending only the message", async () => {
+    const asked: unknown[] = [];
+    const router = make(async (request) => { asked.push(request.state); return choice("reasoning"); });
+    expect(await router.route({ text: "write me a poem", current: UNCHECKED })).toMatchObject({ selection: THINKER, kind: "reasoning", by: "router" });
+    expect(asked).toEqual([{ message: "write me a poem" }]);
+  });
+
+  it("falls back to the rules when Clef is not set up, unsure or down", async () => {
+    for (const clef of [async () => null, async () => choice("reasoning", 0.3), async () => ({ ok: false as const, reason: "unreachable" as const }), async () => { throw new Error("boom"); }]) {
+      expect(await make(clef).route({ text: "hello", current: UNCHECKED })).toMatchObject({ selection: QUICK, kind: "fast", by: "rules" });
+    }
+  });
+});
+
 describe("measured speed", () => {
   const SLOW_LOCAL = { instanceId: "gemini", model: "gemini-3.8-flash" };
   const FAST_CLOUD = { instanceId: "claude", model: "claude-haiku-5-5" };

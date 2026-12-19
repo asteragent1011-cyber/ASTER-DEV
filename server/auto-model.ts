@@ -9,11 +9,12 @@
 //    reason; it never falls back to a model outside the pool.
 //  - Sorting never fails a turn. A slow, missing or confused router model
 //    means the built-in rules decide.
-import { FIRST_OUTPUT_BUDGET_MS, inAutoPool, modelStrengths, sameModel, type AutoPool, type AutoPoolModel, type ModelStrength } from "../shared/auto-pool.ts";
+import { FIRST_OUTPUT_BUDGET_MS, inAutoPool, isClefRouter, modelStrengths, sameModel, type AutoPool, type AutoPoolModel, type ModelStrength } from "../shared/auto-pool.ts";
 import type { ModelSelection, ProviderInstance, ProviderSnapshot } from "./contracts.ts";
 
 export { FIRST_OUTPUT_BUDGET_MS };
 import { ollamaBackend, warmOllamaModel } from "./decider/ollama.ts";
+import type { BackendResult, DeciderQuestion } from "./decider/types.ts";
 
 /** How long a router model may take. A person is waiting for their turn. */
 export const ROUTER_TIMEOUT_MS = 3_000;
@@ -95,6 +96,9 @@ export interface AutoModelDeps {
   ollamaUrl: (instanceId: string) => string | undefined;
   now?: () => number;
   routerTimeoutMs?: number;
+  /** Asks Clef-Flash, when the person picked it as the sorting model; null
+   * when it is not set up. */
+  clef?: (request: { state: unknown; questions: Record<string, DeciderQuestion>; signal: AbortSignal }) => Promise<BackendResult | null>;
   /** Where measured speeds outlive a restart. */
   speeds?: { load: () => ModelSpeed[]; save: (speeds: ModelSpeed[]) => void };
 }
@@ -163,11 +167,19 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
   /** The router model's reading of the prompt, or null for "use the rules". */
   async function classify(text: string): Promise<ModelStrength | null> {
     const router = deps.pool().routerModel;
-    const instance = router ? deps.instance(router.instanceId) : null;
-    if (!router || !instance) return null;
+    const clef = isClefRouter(router);
+    const instance = router && !clef ? deps.instance(router.instanceId) : null;
+    if (!router || (!clef && !instance)) return null;
     const expiry = new AbortController();
+    const question = { kind: { type: "choice" as const, instructions: "What kind of work does this message ask for?", options: KINDS } };
     const ask = async (): Promise<ModelStrength | null> => {
       const prompt = text.slice(0, ROUTER_TEXT_CHARS);
+      if (clef) {
+        const result = await deps.clef?.({ state: { message: prompt }, questions: question, signal: expiry.signal });
+        const answer = result?.ok ? result.answers.kind : undefined;
+        return answer?.type === "choice" && answer.pTop >= ROUTER_MIN_CONFIDENCE ? answer.choice as ModelStrength : null;
+      }
+      if (!instance) return null;
       const url = deps.ollamaUrl(router.instanceId);
       if (url) {
         const result = await ollamaBackend.decide({
