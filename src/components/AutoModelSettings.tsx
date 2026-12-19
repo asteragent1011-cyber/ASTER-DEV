@@ -143,7 +143,7 @@ export function AutoModelSettings() {
                     <div className="truncate text-[11.5px] text-ink-secondary">
                       {engineName(entry.instanceId)}{!ready && ` · ${t("autoModel.notReady")}`}
                     </div>
-                    {speed && <div className={cn("truncate text-[11.5px]", speed.slow ? "text-warning" : "text-ink-secondary")} title={speed.text}>{speed.text}</div>}
+                    {speed && <div className={cn("text-[11.5px] leading-snug", speed.slow ? "text-warning" : "text-ink-secondary")}>{speed.text}</div>}
                   </div>
                   <div role="group" aria-label={t("autoModel.goodAt", { name })} className="flex flex-wrap gap-1">
                     {MODEL_STRENGTHS.map((strength) => (
