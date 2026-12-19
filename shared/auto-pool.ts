@@ -28,6 +28,13 @@ export interface AutoPool {
 
 export const EMPTY_AUTO_POOL: AutoPool = { enabledModels: [], strategy: "smart", routerModel: null };
 
+/** How long each kind of work may wait for a model's first words. A model
+ * measured slower than this is passed over while a quicker one can do it: a
+ * local model reading a long prompt can need a minute before it says "hi". */
+export const FIRST_OUTPUT_BUDGET_MS: Record<ModelStrength, number> = {
+  fast: 8_000, general: 25_000, code: 60_000, reasoning: 60_000,
+};
+
 type ModelRef = { instanceId: string; model: string };
 
 export const sameModel = (a: ModelRef, b: ModelRef): boolean => a.instanceId === b.instanceId && a.model === b.model;

@@ -326,7 +326,7 @@ import {
 import * as tts from "./tts/index.ts";
 import { mergeStagedBotsAtBoot, receiveSyncMessage, startProfileSync } from "./sync/profile-sync.ts";
 import { decodeOllamaConfig, DEFAULT_OLLAMA_URL, normalizeOllamaUrl } from "./drivers/ollama.ts";
-import { createAutoModelRouter, FIRST_OUTPUT_BUDGET_MS } from "./auto-model.ts";
+import { createAutoModelRouter, FIRST_OUTPUT_BUDGET_MS, type ModelSpeed } from "./auto-model.ts";
 import { EMPTY_AUTO_POOL } from "../shared/auto-pool.ts";
 import { clefEngine, clefReady, createDecider, deciderIncludedHere, deciderReady, deciderSavePatch, describeDecider } from "./decider/index.ts";
 import { decideRoomResponder, type RoomRoutingInput } from "./decider/room-routing.ts";
@@ -803,8 +803,21 @@ function customDomainStatus() {
 const registry = new ProviderRegistry(BUILT_IN_DRIVERS);
 // Auto model (server/auto-model.ts): what a bot on Auto answers with, picked
 // per turn from the checked pool. Separate from the decider's room routing.
+const AUTO_MODEL_SPEED_FILE = join(DATA_DIR, "auto-model-speed.json");
 const autoModel = createAutoModelRouter({
   pool: () => cfg.autoPool ?? EMPTY_AUTO_POOL,
+  // Measured times survive a restart, so a slow model is not tried again.
+  speeds: {
+    load: () => {
+      try {
+        const saved: unknown = JSON.parse(readFileSync(AUTO_MODEL_SPEED_FILE, "utf8"));
+        return Array.isArray(saved) ? saved.filter((entry): entry is ModelSpeed =>
+          typeof entry?.instanceId === "string" && typeof entry?.model === "string"
+          && Number.isFinite(entry?.firstOutputMs) && entry.firstOutputMs >= 0) : [];
+      } catch { return []; }
+    },
+    save: (speeds) => writeFileAtomic(AUTO_MODEL_SPEED_FILE, JSON.stringify(speeds)),
+  },
   instance: (instanceId) => registry.get(instanceId),
   ollamaUrl: (instanceId) => registry.get(instanceId)?.driverKind === "ollama" ? ollamaEndpoint(providerConfigs()[instanceId]) : undefined,
 });
@@ -22837,6 +22850,11 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       } finally {
         mcpConfigBusy = false;
       }
+    }
+
+    // Settings → Engines → Auto model: each model's measured time to first output.
+    if (method === "GET" && path === "/api/auto-model/speeds") {
+      return json(res, 200, { speeds: autoModel.speeds() });
     }
 
     // ── app config (API keys — never echoed back, booleans only) ──
