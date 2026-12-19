@@ -31,6 +31,15 @@ const KINDS: Record<ModelStrength, string> = {
   general: "everything else: writing, research, everyday questions",
 };
 
+/** How long each kind of work may wait for a model's first words. A model
+ * measured slower than this is passed over while a quicker one can do it: a
+ * local model reading a long prompt can need a minute before it says "hi". */
+export const FIRST_OUTPUT_BUDGET_MS: Record<ModelStrength, number> = {
+  fast: 8_000, general: 25_000, code: 60_000, reasoning: 60_000,
+};
+/** Weight of the newest measurement in a model's running time. */
+const SPEED_WEIGHT = 0.5;
+
 /** For each kind of work, the next best strengths in order. */
 const PREFERENCE: Record<ModelStrength, readonly ModelStrength[]> = {
   code: ["code", "reasoning", "general", "fast"],
@@ -100,6 +109,18 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
   const now = deps.now ?? Date.now;
   const healthyUntil = new WeakMap<ProviderInstance, number>();
   let lastRoundRobin: AutoPoolModel | undefined;
+  /** Running time to first output per model, from real turns on this server. */
+  const firstOutputMs = new Map<string, number>();
+  const speedKey = (entry: ModelSelection | AutoPoolModel) => `${entry.instanceId}\u0000${entry.model}`;
+
+  /** A turn's time to first output: on its first words, or when it ended
+   * without any after a long wait (stopped or failed), as a lower bound. */
+  function recordFirstOutput(selection: ModelSelection, ms: number): void {
+    if (!Number.isFinite(ms) || ms < 0) return;
+    const key = speedKey(selection);
+    const before = firstOutputMs.get(key);
+    firstOutputMs.set(key, before === undefined ? ms : before + (ms - before) * SPEED_WEIGHT);
+  }
 
   async function engineProblem(instance: ProviderInstance, ownLogin: boolean): Promise<string | undefined> {
     if ((healthyUntil.get(instance) ?? 0) > now()) return undefined;
@@ -193,14 +214,24 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
     // A pool of one needs no reading of the prompt.
     const sorted = usable.length > 1 ? await classify(request.text) : null;
     const kind = sorted ?? promptKind(request.text);
+    // A model measured too slow for this kind of work waits while a quicker
+    // one (or one not measured yet) can take it.
+    const measured = (entry: AutoPoolModel) => firstOutputMs.get(speedKey(entry));
+    const quick = usable.filter((entry) => (measured(entry) ?? 0) <= FIRST_OUTPUT_BUDGET_MS[kind]);
+    const candidates = quick.length ? quick : usable;
     const rank = (entry: AutoPoolModel) => Math.min(...modelStrengths(entry).map((strength) => PREFERENCE[kind].indexOf(strength)));
-    const best = Math.min(...usable.map(rank));
-    const equals = usable.filter((entry) => rank(entry) === best);
-    // Between equals, staying put keeps the session and its cache.
-    return { ok: true, selection: pick(current && equals.includes(current) ? current : equals[0]!), kind, by: sorted ? "router" : "rules" };
+    const best = Math.min(...candidates.map(rank));
+    const equals = candidates.filter((entry) => rank(entry) === best);
+    // Between equals, staying put keeps the session and its cache; else the
+    // quickest, an unmeasured model counting as right at the budget. The sort
+    // is stable, so pool order settles the rest.
+    const budget = FIRST_OUTPUT_BUDGET_MS[kind];
+    const choice = current && equals.includes(current) ? current
+      : [...equals].sort((a, b) => (measured(a) ?? budget) - (measured(b) ?? budget))[0]!;
+    return { ok: true, selection: pick(choice), kind, by: sorted ? "router" : "rules" };
   }
 
-  return { route, allows: (selection: ModelSelection) => inAutoPool(deps.pool(), selection) };
+  return { route, recordFirstOutput, allows: (selection: ModelSelection) => inAutoPool(deps.pool(), selection) };
 }
 
 export type AutoModelRouter = ReturnType<typeof createAutoModelRouter>;

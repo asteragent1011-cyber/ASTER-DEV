@@ -326,7 +326,7 @@ import {
 import * as tts from "./tts/index.ts";
 import { mergeStagedBotsAtBoot, receiveSyncMessage, startProfileSync } from "./sync/profile-sync.ts";
 import { decodeOllamaConfig, DEFAULT_OLLAMA_URL, normalizeOllamaUrl } from "./drivers/ollama.ts";
-import { createAutoModelRouter } from "./auto-model.ts";
+import { createAutoModelRouter, FIRST_OUTPUT_BUDGET_MS } from "./auto-model.ts";
 import { EMPTY_AUTO_POOL } from "../shared/auto-pool.ts";
 import { clefEngine, clefReady, createDecider, deciderIncludedHere, deciderReady, deciderSavePatch, describeDecider } from "./decider/index.ts";
 import { decideRoomResponder, type RoomRoutingInput } from "./decider/room-routing.ts";
@@ -6786,7 +6786,7 @@ function continueComputerSelection(threadId: string, generation: string | undefi
 const runningTurnEngines = new Map<string, NonNullable<ReturnType<typeof registry.get>>>();
 /** What each thread's current turn was sent to, for the `engine` label on its
  * replies (Dev Mode): set at dispatch, read when a reply completes. */
-const turnEngineByThread = new Map<string, { instanceId: string; driver: string; model?: string; effort?: string; auto?: true; dispatchedAt: number }>();
+const turnEngineByThread = new Map<string, { instanceId: string; driver: string; model?: string; effort?: string; auto?: true; dispatchedAt: number; timed?: true }>();
 function recordTurnEngine(threadId: string, instance: { instanceId: string; driverKind: string; models: { default: string } }, model?: string, effort?: string, auto?: true): void {
   turnEngineByThread.set(threadId, {
     instanceId: instance.instanceId,
@@ -6796,6 +6796,20 @@ function recordTurnEngine(threadId: string, instance: { instanceId: string; driv
     ...(auto ? { auto } : {}),
     dispatchedAt: Date.now(),
   });
+}
+/** Auto learns how long each model really takes to start answering, from
+ * this turn's first output (words, thinking or a tool), or from a turn that
+ * ended after a long wait with none: stopped by a person, or failed. */
+function timeAutoFirstOutput(event: RuntimeEvent): void {
+  const turn = turnEngineByThread.get(event.threadId);
+  if (!turn?.auto || !turn.model || turn.timed) return;
+  const output = event.type === "content.delta" || event.type === "item.started";
+  const endedSilent = event.type === "turn.completed" && Date.now() - turn.dispatchedAt >= FIRST_OUTPUT_BUDGET_MS.fast;
+  if (!output && !endedSilent) return;
+  turn.timed = true;
+  const ms = Date.now() - turn.dispatchedAt;
+  autoModel.recordFirstOutput({ instanceId: turn.instanceId, model: turn.model }, ms);
+  console.log(`[auto-model] first output ${turn.instanceId}/${turn.model}: ${ms} ms${output ? "" : " (none: ended)"}`);
 }
 /** The engine label for a reply completing now on this thread, if known. */
 function replyEngine(threadId: string): Message["engine"] | undefined {
@@ -7150,6 +7164,7 @@ bus.subscribe((event: RuntimeEvent) => {
   if (requestOwner && event.turnId && !requestOwner.turnId && event.type === "turn.started" &&
       directTurnDispatchClaims.get(event.threadId)?.id === requestOwner.generation) requestOwner.turnId = event.turnId;
   const liveTurnId = event.turnId ?? liveTurnByThread.get(event.threadId);
+  timeAutoFirstOutput(event);
   switch (event.type) {
     case "turn.started":
       turnStartedAt.set(event.threadId, Date.now());
