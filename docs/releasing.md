@@ -69,6 +69,33 @@ the files to the ASTER-Main release. It waits for the commit's `CI` check,
 refuses an already published version, and rejects a draft whose files, sizes or
 hashes disagree. `ship_without_ci` skips the wait, for emergencies only.
 
+## Docker image
+
+Self-hosting (`deploy/docker-compose.yml`, `compose.yaml`) pulls the public
+image `ghcr.io/kenshincommits/aster`. GHCR only lets an account publish under
+its own name, so it is pushed from a Mac signed in to that account
+(`gh auth refresh -s write:packages,read:packages` once), for both platforms:
+
+```sh
+gh auth token | docker login ghcr.io -u KenshinCommits --password-stdin
+R=ghcr.io/kenshincommits/aster
+V=$(node -p "require('./package.json').version")
+for a in amd64 arm64; do
+  docker buildx build --platform linux/$a --provenance=false -t $R:v$V-$a --push .
+done
+docker buildx imagetools create -t $R:v$V $R:v$V-amd64 $R:v$V-arm64
+docker buildx imagetools create -t $R:latest $R:v$V
+```
+
+One platform at a time: building both together runs Docker Desktop's 8 GB VM
+out of memory in the UI build. Check `latest` afterwards
+(`docker buildx imagetools inspect $R:latest`); a single `create` with two
+`-t` once left `latest` unwritten.
+
+Push from a clean `main` that matches the published release. The
+`docker.yml` publish job writes to `ghcr.io/<repository>` instead and only
+runs when Actions has minutes.
+
 ## Artifact names and the updater feed
 
 `electron-builder.yml` sets `productName: ASTER`, so the packaged app is
