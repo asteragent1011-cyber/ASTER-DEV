@@ -1206,7 +1206,9 @@ export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "ne
     [patch.anthropic?.url, "OMB_ANTHROPIC_API_URL"],
     [patch.openaiCompat?.model, "OPENAI_COMPAT_MODEL"],
     [patch.openaiCompat?.provider, "OPENAI_COMPAT_PROVIDER"],
-    [patch.decider?.accountId, "CLOUDFLARE_ACCOUNT_ID"],
+    // Settings saves the Clef-Flash account as cloudflareAccountId; the older
+    // accountId name still works.
+    [patch.decider?.cloudflareAccountId ?? patch.decider?.accountId, "CLOUDFLARE_ACCOUNT_ID"],
     [patch.decider?.provider, "DECIDER_PROVIDER"],
     [patch.retell?.agentId, "RETELL_AGENT_ID"],
   ];

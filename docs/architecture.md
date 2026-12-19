@@ -451,15 +451,13 @@ The rebrand is deliberately surface-level so existing installs keep working.
 
 ## 8. Known gaps in the working tree
 
-Found while writing this document. None of them are fixed here.
+Found while writing this document. Re-checked 2026-12-19: the rest were
+fixed or turned out to be handled (the server serves both well-known paths,
+`jevConfigured` follows Jev alone, every decider save syncs the env it reads,
+and the ChatView tests pass).
 
 | Issue | Where |
 |---|---|
-| Vite proxies `/.well-known/aster/environment`, but the server only serves `/.well-known/openmausbot/environment`. | `vite.config.ts:63`, `server/index.ts:14575` |
-| `jevConfigured` is set only when **both** Clef and Jev are configured. | `server/decider/index.ts:137` |
-| `syncCredentialEnv` syncs `decider.accountId` to `CLOUDFLARE_ACCOUNT_ID`, but the UI saves `cloudflareAccountId`. | `server/config.ts:~1098` |
-| `DECIDER_PROVIDER` written to env by `syncCredentialEnv` overrides later config changes, because env wins over config. | `server/config.ts:~1099`, `server/decider/index.ts:49` |
-| `isIdle` in `MessagesList` hides threads that contain bot messages but no user message. This causes 6 test failures in `ChatView.controls` and `ChatView.voice`. | `src/components/ChatView.tsx:709` |
 | The Clef-Flash model id is unverified against Cloudflare's catalog. | `server/decider/clef.ts:28-29` |
 
 ---

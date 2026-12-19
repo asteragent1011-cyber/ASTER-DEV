@@ -61,6 +61,22 @@ describe("decider config", () => {
     expect(process.env.OMB_JEV_API_KEY).toBeUndefined();
   });
 
+  it("a Cloudflare account saved or cleared in Settings replaces the one from boot", () => {
+    const before = process.env.CLOUDFLARE_ACCOUNT_ID;
+    try {
+      process.env.CLOUDFLARE_ACCOUNT_ID = "boot-account";
+      syncCredentialEnv({ decider: { cloudflareAccountId: "saved-account" } });
+      expect(process.env.CLOUDFLARE_ACCOUNT_ID).toBe("saved-account");
+      syncCredentialEnv({ decider: { cloudflareAccountId: "" } });
+      expect(process.env.CLOUDFLARE_ACCOUNT_ID).toBeUndefined();
+      syncCredentialEnv({ decider: { accountId: "legacy-account" } });
+      expect(process.env.CLOUDFLARE_ACCOUNT_ID).toBe("legacy-account");
+    } finally {
+      if (before === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+      else process.env.CLOUDFLARE_ACCOUNT_ID = before;
+    }
+  });
+
   it("saving a key persists the switch and the room job on, merged into the section", () => {
     saveConfig({ decider: { jobs: { roomRouting: false } } });
     const planned = deciderSavePatch({ key: KEY }, loadConfig().decider);
