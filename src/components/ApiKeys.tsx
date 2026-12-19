@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, CircleHelp, ExternalLink, Loader2, TriangleAlert } from "lucide-react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { ipcErrorMessage } from "@/lib/ipc-error";
 import { useMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -255,7 +256,7 @@ export function ApiKeyRow({
         setEdited(false);
         onSaved?.(SECTIONS[section].flag(status));
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(ipcErrorMessage(e)))
       .finally(() => setSaving(false));
   };
 
