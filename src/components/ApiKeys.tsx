@@ -181,7 +181,7 @@ function CredentialHelp({ section }: { section: ConfigSection }) {
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative ml-auto">
+    <div ref={rootRef} className="relative">
       <button
         ref={buttonRef}
         type="button"
@@ -316,7 +316,22 @@ export function ApiKeyRow({
         )}
         {configured && <span className="text-[11px] text-ink-secondary">{t("keys.configured")}</span>}
         {included && <span className="text-[11px] text-ink-secondary">{t("keys.includedWithCloudPro")}</span>}
-        <CredentialHelp section={section} />
+        <div className="ml-auto flex items-center gap-2">
+          {/* No key yet: the page that makes one, one click away. */}
+          {!configured && !included && (
+            <a
+              href={credential.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t("keys.getKeyAria", { label: credential.label, site: credential.linkLabel })}
+              className="flex items-center gap-1 text-[12px] font-medium text-accent hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+            >
+              {t("keys.getKey")}
+              <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          )}
+          <CredentialHelp section={section} />
+        </div>
       </div>
       <div className="flex gap-2">
         <input
