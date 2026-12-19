@@ -36,7 +36,11 @@ export const sameModel = (a: ModelRef, b: ModelRef): boolean => a.instanceId ===
 export const inAutoPool = (pool: AutoPool, selection: ModelRef): boolean =>
   pool.enabledModels.some((entry) => sameModel(entry, selection));
 
-const SMALL = /(?:^|[^a-z])(?:haiku|flash|mini|nano|lite|small|fast|instant|spark|[1-9]b)(?:[^a-z]|$)/i;
+const SMALL_NAME = /(?:^|[^a-z])(?:haiku|flash|mini|nano|lite|small|fast|instant|spark)(?:[^a-z]|$)/i;
+// Up to 4B parameters is quick on a laptop. An 8B or 9B local model (often
+// one that thinks first) takes far longer, so its size says nothing about speed.
+const SMALL_SIZE = /(?<![\w.])(?:0?\.\d+|[1-4](?:\.\d+)?)b(?![a-z])/i;
+const SMALL = { test: (name: string) => SMALL_NAME.test(name) || SMALL_SIZE.test(name) };
 const CODER = /code|coder|codex|devstral/i;
 const ALL_ROUND = /sonnet/i;
 const DEEP = /opus|fable|think|reason|[-_ ]pro(?:[^a-z]|$)|(?:^|[^a-z])(?:o[1-9]|r1|max|high)(?:[^a-z]|$)/i;
