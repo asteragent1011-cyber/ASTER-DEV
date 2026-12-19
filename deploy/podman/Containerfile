@@ -9,7 +9,7 @@ COPY apps/docs/package.json ./apps/docs/package.json
 COPY cloudflare/control-plane/package.json ./cloudflare/control-plane/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build:server && pnpm exec vite build
+RUN pnpm build:server && pnpm build:ui
 
 FROM node:24.15.0-bookworm-slim
 RUN test "$(uname -m)" = x86_64 \
