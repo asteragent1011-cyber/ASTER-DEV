@@ -82,6 +82,28 @@ describe("measured speed", () => {
     expect((await route("hi", { current: CODER })).ok).toBe(true);
   });
 
+  it("keeps a local model not timed yet off quick and everyday work while a cloud model can do it", async () => {
+    const LOCAL = { instanceId: "gemini", model: "gemini-3.8-flash" };
+    const { route, instances } = setup({ enabledModels: [LOCAL, FAST_CLOUD] });
+    (instances.get("gemini") as { driverKind: string }).driverKind = "ollama";
+    expect(await route("hi", { current: CODER })).toMatchObject({ selection: FAST_CLOUD, kind: "fast" });
+    // alone in the pool it still runs: slow beats nothing
+    const alone = setup({ enabledModels: [LOCAL] });
+    (alone.instances.get("gemini") as { driverKind: string }).driverKind = "ollama";
+    expect(await alone.route("hi", { current: CODER })).toMatchObject({ selection: LOCAL });
+  });
+
+  it("saves every measurement and starts from what was saved", async () => {
+    let saved: Array<{ instanceId: string; model: string; firstOutputMs: number }> = [];
+    const speeds = { load: () => saved, save: (all: typeof saved) => { saved = all; } };
+    const first = createAutoModelRouter({ pool: () => ({ enabledModels: [], strategy: "smart" }), instance: () => null, ollamaUrl: () => undefined, speeds });
+    first.recordFirstOutput(QUICK, 40_000);
+    first.recordFirstOutput(QUICK, 20_000);
+    expect(saved).toEqual([{ ...QUICK, firstOutputMs: 30_000 }]);
+    const restarted = createAutoModelRouter({ pool: () => ({ enabledModels: [], strategy: "smart" }), instance: () => null, ollamaUrl: () => undefined, speeds });
+    expect(restarted.speeds()).toEqual([{ ...QUICK, firstOutputMs: 30_000 }]);
+  });
+
   it("smooths one slow turn instead of judging a model on it alone", async () => {
     const { router, route } = setup({ enabledModels: [QUICK, FAST_CLOUD] });
     router.recordFirstOutput(QUICK, 2_000);

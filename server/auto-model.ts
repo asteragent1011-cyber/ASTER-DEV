@@ -9,8 +9,10 @@
 //    reason; it never falls back to a model outside the pool.
 //  - Sorting never fails a turn. A slow, missing or confused router model
 //    means the built-in rules decide.
-import { inAutoPool, modelStrengths, sameModel, type AutoPool, type AutoPoolModel, type ModelStrength } from "../shared/auto-pool.ts";
+import { FIRST_OUTPUT_BUDGET_MS, inAutoPool, modelStrengths, sameModel, type AutoPool, type AutoPoolModel, type ModelStrength } from "../shared/auto-pool.ts";
 import type { ModelSelection, ProviderInstance, ProviderSnapshot } from "./contracts.ts";
+
+export { FIRST_OUTPUT_BUDGET_MS };
 import { ollamaBackend, warmOllamaModel } from "./decider/ollama.ts";
 
 /** How long a router model may take. A person is waiting for their turn. */
@@ -31,14 +33,15 @@ const KINDS: Record<ModelStrength, string> = {
   general: "everything else: writing, research, everyday questions",
 };
 
-/** How long each kind of work may wait for a model's first words. A model
- * measured slower than this is passed over while a quicker one can do it: a
- * local model reading a long prompt can need a minute before it says "hi". */
-export const FIRST_OUTPUT_BUDGET_MS: Record<ModelStrength, number> = {
-  fast: 8_000, general: 25_000, code: 60_000, reasoning: 60_000,
-};
 /** Weight of the newest measurement in a model's running time. */
 const SPEED_WEIGHT = 0.5;
+/** A local model not timed yet counts as this slow. On a laptop it reads
+ * ASTER's long prompt for most of a minute before its first word (measured:
+ * 40-60 s for 3B-9B models on an M-series Mac), so it must earn quick work. */
+export const LOCAL_UNMEASURED_MS = 60_000;
+
+/** One model's measured time to first output, as saved and shown. */
+export interface ModelSpeed { instanceId: string; model: string; firstOutputMs: number }
 
 /** For each kind of work, the next best strengths in order. */
 const PREFERENCE: Record<ModelStrength, readonly ModelStrength[]> = {
@@ -92,6 +95,8 @@ export interface AutoModelDeps {
   ollamaUrl: (instanceId: string) => string | undefined;
   now?: () => number;
   routerTimeoutMs?: number;
+  /** Where measured speeds outlive a restart. */
+  speeds?: { load: () => ModelSpeed[]; save: (speeds: ModelSpeed[]) => void };
 }
 
 function withTimeout<T>(work: Promise<T>, ms: number, onTimeout: T): Promise<T> {
@@ -110,16 +115,19 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
   const healthyUntil = new WeakMap<ProviderInstance, number>();
   let lastRoundRobin: AutoPoolModel | undefined;
   /** Running time to first output per model, from real turns on this server. */
-  const firstOutputMs = new Map<string, number>();
+  const firstOutputMs = new Map<string, ModelSpeed>();
   const speedKey = (entry: ModelSelection | AutoPoolModel) => `${entry.instanceId}\u0000${entry.model}`;
+  for (const saved of deps.speeds?.load() ?? []) firstOutputMs.set(speedKey(saved), saved);
 
   /** A turn's time to first output: on its first words, or when it ended
    * without any after a long wait (stopped or failed), as a lower bound. */
   function recordFirstOutput(selection: ModelSelection, ms: number): void {
     if (!Number.isFinite(ms) || ms < 0) return;
     const key = speedKey(selection);
-    const before = firstOutputMs.get(key);
-    firstOutputMs.set(key, before === undefined ? ms : before + (ms - before) * SPEED_WEIGHT);
+    const before = firstOutputMs.get(key)?.firstOutputMs;
+    firstOutputMs.set(key, { instanceId: selection.instanceId, model: selection.model,
+      firstOutputMs: Math.round(before === undefined ? ms : before + (ms - before) * SPEED_WEIGHT) });
+    try { deps.speeds?.save([...firstOutputMs.values()]); } catch { /* a speed is a hint, never worth failing a turn */ }
   }
 
   async function engineProblem(instance: ProviderInstance, ownLogin: boolean): Promise<string | undefined> {
@@ -143,6 +151,13 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
     return request.refusal?.({ instanceId: entry.instanceId, model: entry.model }, instance)
       // a local model injected into a CLI runs without that CLI's login
       ?? engineProblem(instance, !option?.custom);
+  }
+
+  /** Runs on this computer: an Ollama engine, or a local model inside a CLI. */
+  function isLocal(entry: AutoPoolModel): boolean {
+    const instance = deps.instance(entry.instanceId);
+    return instance?.driverKind === "ollama"
+      || instance?.models.options.some((option) => option.id === entry.model && option.custom) === true;
   }
 
   /** The router model's reading of the prompt, or null for "use the rules". */
@@ -216,7 +231,9 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
     const kind = sorted ?? promptKind(request.text);
     // A model measured too slow for this kind of work waits while a quicker
     // one (or one not measured yet) can take it.
-    const measured = (entry: AutoPoolModel) => firstOutputMs.get(speedKey(entry));
+    // A local model not timed yet is assumed slow until it shows otherwise.
+    const measured = (entry: AutoPoolModel) => firstOutputMs.get(speedKey(entry))?.firstOutputMs
+      ?? (isLocal(entry) ? LOCAL_UNMEASURED_MS : undefined);
     const quick = usable.filter((entry) => (measured(entry) ?? 0) <= FIRST_OUTPUT_BUDGET_MS[kind]);
     const candidates = quick.length ? quick : usable;
     const rank = (entry: AutoPoolModel) => Math.min(...modelStrengths(entry).map((strength) => PREFERENCE[kind].indexOf(strength)));
@@ -231,7 +248,7 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
     return { ok: true, selection: pick(choice), kind, by: sorted ? "router" : "rules" };
   }
 
-  return { route, recordFirstOutput, allows: (selection: ModelSelection) => inAutoPool(deps.pool(), selection) };
+  return { route, recordFirstOutput, speeds: () => [...firstOutputMs.values()], allows: (selection: ModelSelection) => inAutoPool(deps.pool(), selection) };
 }
 
 export type AutoModelRouter = ReturnType<typeof createAutoModelRouter>;
