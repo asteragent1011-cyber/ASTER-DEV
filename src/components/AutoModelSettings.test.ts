@@ -47,7 +47,7 @@ describe("a model's speed on its row", () => {
   it("says how quick it was, flags slow ones, and warns about untimed local models", () => {
     expect(speedNote(undefined, false)).toBeNull();
     expect(speedNote(undefined, true)).toMatchObject({ slow: true });
-    expect(speedNote(2_400, false)).toEqual({ text: "Starts answering in about 2 s", slow: false });
-    expect(speedNote(59_550, true)).toEqual({ text: "Slow: about 60 s before it starts. Auto keeps it off quick messages.", slow: true });
+    expect(speedNote(2_400, false)).toEqual({ text: "Starts in ~2 s", slow: false });
+    expect(speedNote(59_550, true)).toEqual({ text: "Slow: ~60 s to start. Kept off quick messages.", slow: true });
   });
 });
