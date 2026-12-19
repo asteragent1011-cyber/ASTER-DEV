@@ -17,6 +17,24 @@ const selectClass = "w-full min-w-0 rounded-lg border border-hairline/40 bg-inse
 const offeredModels = (instance: InstanceInfo) =>
   instance.models.options.filter((option) => instance.snapshot.authenticated !== false || option.custom);
 
+/** Engines Auto can use right now: running, allowed, with a model to offer. */
+export const readyEngines = (instances: readonly InstanceInfo[]) =>
+  instances.filter((instance) => instance.snapshot.state === "available" && !instance.policy && offeredModels(instance).length > 0);
+
+/** Engines left out of the list, so people know why they are missing. */
+export const notConnectedEngines = (instances: readonly InstanceInfo[]) =>
+  instances.filter((instance) => !instance.policy && !readyEngines([instance]).length);
+
+/** How this engine is connected, from what the server knows. A sign-in says
+ * nothing about the plan behind it, so it is never called more than that. */
+export function engineStatus(instance: InstanceInfo): string {
+  const account = instance.snapshot.account;
+  if (instance.driverKind === "ollama") return t("autoModel.status.local");
+  if (account?.method === "api-key" || instance.access === "api") return t("autoModel.status.apiKey");
+  if (account?.email) return t("autoModel.status.signedInAs", { email: account.email });
+  return t("autoModel.status.signedIn");
+}
+
 /** Move one entry a place up or down. */
 export function moved(models: readonly AutoPoolModel[], index: number, by: -1 | 1): AutoPoolModel[] {
   const next = [...models];
@@ -67,8 +85,8 @@ export function AutoModelSettings() {
       : [...pool.enabledModels, { ...entry, label: option.label.slice(0, 200) }]);
   };
 
-  const engines = state.instances
-    .filter((instance) => instance.snapshot.state === "available" && !instance.policy && offeredModels(instance).length > 0);
+  const engines = readyEngines(state.instances);
+  const missing = notConnectedEngines(state.instances);
   const search = query.trim().toLowerCase();
   const shown = engines
     .map((instance) => ({ instance, options: offeredModels(instance).filter((option) => !search || `${option.label} ${option.id}`.toLowerCase().includes(search)) }))
@@ -129,7 +147,12 @@ export function AutoModelSettings() {
         ) : <p className="text-[13px] text-ink-secondary">{t("autoModel.empty")}</p>}
 
         <div>
-          <div className="mb-2 text-[13px] font-medium text-ink">{t("autoModel.choose")}</div>
+          <div className="mb-1 text-[13px] font-medium text-ink">{t("autoModel.choose")}</div>
+          {engines.length > 0 && (
+            <p className="mb-2 text-[12px] leading-relaxed text-ink-secondary">
+              {t("autoModel.readyNow", { names: engines.map((instance) => instance.displayName).join(", ") })}
+            </p>
+          )}
           {engines.reduce((count, instance) => count + offeredModels(instance).length, 0) > SEARCH_FROM && (
             <div className="mb-2 flex items-center gap-2 rounded-lg border border-hairline/40 bg-inset px-2.5 py-1.5 focus-within:border-focus">
               <Search size={13} className="shrink-0 text-ink-secondary" aria-hidden="true" />
@@ -145,7 +168,12 @@ export function AutoModelSettings() {
                 <details key={`${instance.instanceId}${search ? "-search" : ""}`} open={search ? true : undefined} className="group">
                   <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-[13px] text-ink [&::-webkit-details-marker]:hidden">
                     <ChevronRight size={13} aria-hidden="true" className="shrink-0 text-ink-secondary transition-transform group-open:rotate-90 motion-reduce:transition-none" />
-                    <span className="min-w-0 flex-1 truncate">{instance.displayName}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {instance.displayName}
+                      <span className="ml-2 text-[11.5px] text-ink-secondary">
+                        {engineStatus(instance)}
+                      </span>
+                    </span>
                     {checked > 0 && <span className="shrink-0 text-[11.5px] text-ink-secondary">{t("autoModel.checked", { count: checked })}</span>}
                   </summary>
                   <div className="max-h-64 overflow-y-auto px-3 pb-2">
@@ -166,6 +194,11 @@ export function AutoModelSettings() {
               <p className="px-3 py-3 text-[12.5px] text-ink-secondary">{search ? t("model.noMatch", { query: query.trim() }) : t("autoModel.noEngines")}</p>
             )}
           </div>
+          {missing.length > 0 && (
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">
+              {t("autoModel.notConnected", { names: missing.map((instance) => instance.displayName).join(", ") })}
+            </p>
+          )}
           {full && <p className="mt-2 text-[12px] text-ink-secondary">{t("autoModel.full", { count: MAX_AUTO_POOL_MODELS })}</p>}
         </div>
 
