@@ -259,20 +259,16 @@ out of its commits and screenshots.
 
 ## CI, in one glance
 
-Every PR runs the same checks, each as its own job so a failure names itself.
-The quick static job runs first; only after it passes do the expensive test and
-build jobs enter the runner queue. This saves capacity on submissions with type,
-lint or build errors, without skipping any checks on mergeable PRs. The required
-gates still fail if preflight fails or a required test job is skipped. It adds
-the preflight duration to an otherwise idle runner pool; it does not cure a
-GitHub-wide scheduling backlog.
+Every PR and main push runs `ci.yml` on Linux runners only, each check as its
+own job so a failure names itself. The quick static job runs first; the tests
+start only after it passes. macOS and Windows runners cost a multiple of Linux
+ones, so they run only when started by hand. Details: [docs/ci.md](docs/ci.md).
 
-- **typecheck + lint** — typecheck, lint, locale catalogs (`pnpm i18n:check`), Electron syntax check, production UI build. Once, on Ubuntu; none of it is platform-specific.
-- **vitest (os, shard n/4)** — the suite split into four shards per platform: Ubuntu and Windows on a PR; macOS as well on main, in the merge queue and on manual runs (macOS runners are scarce and only a couple of tests are macOS-only). The suite runs its files serially on purpose (fake CLIs and a real harness server), so one runner takes ~19 minutes; a shard takes 4–10. To reproduce a shard's failure locally, run the same `pnpm exec vitest run --shard=n/4`. Failures also appear as annotations on the PR.
-- **packaged server smoke (os)** — the server bundle copied out of the repo and started with no `node_modules` in reach.
-- **Windows CUA host smoke**, **macOS smokes (packaged server + Electron)** — real Electron utility processes against disposable homes; never the live app.
-- **Swift tests + iOS build**, **Kotlin tests + Android build** — only when `ios/` or `android/` (or the CI setup) changes. The iPhone/iPad simulator UI suite runs in `ios-thread-ui.yml`, after main pushes that touch `ios/` or by hand.
+- **typecheck + lint** — locale catalogs (`pnpm i18n:check`), typecheck, lint, Electron syntax check, the production UI build, the CI contract tests and the verification-documentation checks.
+- **vitest (shard n/4)** — the suite in four Linux shards, plus the broker and Electron unit tests. The suite runs its files serially on purpose (fake CLIs and a real harness server); a shard takes 4–10 minutes. To reproduce a shard's failure locally, run the same `pnpm exec vitest run --shard=n/4`. PRs that only touch Markdown docs skip it.
 - **CI** — the one check the branch rules require. It only aggregates the jobs above; if it is red, the failing job is named in its log.
+
+**Full checks** (`ci-full.yml`, by hand) covers what a push no longer proves: vitest on macOS and Windows, behavior evals, the packaged-server and Electron smokes, Windows computer use, the renderer smoke, the Linux package, and the iOS and Android builds. Run it on the commit you are about to release. The iPhone/iPad simulator UI suite (`ios-thread-ui.yml`) runs only after pushes that touch `ios/` or by hand.
 
 A `pre-push` hook installed by `pnpm install` runs lint, typecheck and the locale check before a push (about a minute). `git push --no-verify` skips it once; `OMB_SKIP_HOOKS=1` skips it for a session.
 
