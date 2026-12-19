@@ -42,6 +42,8 @@ it("runs every turn of a bot on Auto with a checked model, and none once nothing
     await api("PUT", "/api/config", { autoPool: { enabledModels: [CODER, CODER], strategy: "smart" } }, 400);
     await api("PUT", "/api/config", { autoPool: { enabledModels: [CODER], strategy: "cheapest" } }, 400);
     expect((await api("PUT", "/api/config", { autoPool: { enabledModels: [CODER], strategy: "smart", routerModel: CODER } }, 400)).error).toContain("sorting model");
+    // Clef-Flash needs its Cloudflare account first.
+    expect((await api("PUT", "/api/config", { autoPool: { enabledModels: [CODER], strategy: "smart", routerModel: { instanceId: "clef", model: "clef-flash" } } }, 400)).error).toContain("Clef-Flash is not set up");
     await pool([CODER, THINKER]);
     await api("PATCH", route, { modelSelection: { ...UNCHECKED, auto: true } });
 
