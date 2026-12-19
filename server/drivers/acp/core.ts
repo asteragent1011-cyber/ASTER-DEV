@@ -617,8 +617,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             models = resolved;
             accountModels = new Set(resolved.options.map((option) => option.id));
           }
-        } catch {
+        } catch (error) {
           // Keep the last usable catalog when an optional discovery source is down.
+          console.warn(`[models] ${instanceId}: model discovery failed: ${(error as Error).message}`);
         }
       };
       if (support.resolveModelsOnCreate !== false) await refreshModels();

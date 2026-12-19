@@ -132,6 +132,32 @@ describe("ACP decodeConfig", () => {
     });
     await instance.dispose();
   });
+  it("keeps the last catalog and says why when listing the account's models fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const support: AcpSupport = {
+      driverKind: "failing-test",
+      displayName: "Failing Test",
+      models: { default: "guess", options: [{ id: "guess", label: "Guess" }] },
+      defaultCli: FAKE_CLI,
+      nativeSource: "failing-test.acp",
+      loginNote: "not authenticated",
+      spawnArgs: () => [],
+      pickAuthMethod: () => null,
+      authFailure: "continue",
+      isAuthenticated: () => true,
+      resolveModelsOnCreate: false,
+      resolveModels: async () => { throw new Error("Google said no"); },
+    };
+    const driver = createAcpDriver(support);
+    const instance = await driver.create({
+      instanceId: "failing-test", displayName: "Failing Test", environment: {}, enabled: true, config: driver.defaultConfig(),
+    });
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe("guess");
+    expect(warn).toHaveBeenCalledWith("[models] failing-test: model discovery failed: Google said no");
+    warn.mockRestore();
+    await instance.dispose();
+  });
   it("grok defaults to the grok binary", () => {
     expect(GrokAgentDriver.decodeConfig({})).toEqual({ cli: "grok", fullAuto: false, workspace: undefined });
   });
