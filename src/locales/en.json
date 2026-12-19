@@ -929,6 +929,8 @@
   "autoModel.router": "Sorting model (optional)",
   "autoModel.router.none": "None: built-in rules",
   "autoModel.router.clef": "Clef-Flash (Cloudflare, quick)",
+  "autoModel.router.last.router": "Last message: the sorting model called it {kind}.",
+  "autoModel.router.last.rules": "Last message: the sorting model did not answer in time, so the built-in rules called it {kind}.",
   "autoModel.router.clefSetUp": "Clef-Flash: add its Cloudflare token under Decision model first",
   "autoModel.router.hint": "A small model that reads the start of each message and says what kind of work it is. It never answers. If it takes over 3 seconds, the built-in rules decide. An online model may charge for this.",
   "autoModel.permissions": "Auto never changes permissions. A chat with Full access stays on the engine you gave that access to.",

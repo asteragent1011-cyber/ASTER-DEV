@@ -45,6 +45,7 @@ export function speedNote(firstOutputMs: number | undefined, local: boolean): { 
 }
 
 type ModelSpeed = { instanceId: string; model: string; firstOutputMs: number };
+type LastSort = { by: "router" | "rules"; kind: ModelStrength; at: number };
 
 /** Move one entry a place up or down. */
 export function moved(models: readonly AutoPoolModel[], index: number, by: -1 | 1): AutoPoolModel[] {
@@ -55,6 +56,11 @@ export function moved(models: readonly AutoPoolModel[], index: number, by: -1 | 
 
 /** Turn one strength on or off. Starting from what the name says makes the
  * first click edit what is shown; none left hands it back to the name. */
+/** Whether the sorting model answered for the last message, or the rules did. */
+export function lastSortNote(last: LastSort): string {
+  return t(`autoModel.router.last.${last.by}`, { kind: t(`autoModel.strength.${last.kind}`) });
+}
+
 export function withStrength(entry: AutoPoolModel, strength: ModelStrength): AutoPoolModel {
   const shown = modelStrengths(entry);
   const next = MODEL_STRENGTHS.filter((each) => (each === strength) !== shown.includes(each));
@@ -75,11 +81,12 @@ export function AutoModelSettings() {
   const pool = draft ?? state.config?.autoPool ?? EMPTY_AUTO_POOL;
   const busy = draft !== null || !state.config;
   const [speeds, setSpeeds] = useState<ModelSpeed[]>([]);
+  const [lastSort, setLastSort] = useState<LastSort | null>(null);
   const poolKey = JSON.stringify(pool.enabledModels);
   useEffect(() => {
     let live = true;
-    api<{ speeds: ModelSpeed[] }>("/api/auto-model/speeds")
-      .then((answer) => { if (live) setSpeeds(answer.speeds); })
+    api<{ speeds: ModelSpeed[]; lastSort?: LastSort | null }>("/api/auto-model/speeds")
+      .then((answer) => { if (live) { setSpeeds(answer.speeds); setLastSort(answer.lastSort ?? null); } })
       .catch(() => { /* speeds are a hint; the list works without them */ });
     return () => { live = false; };
   }, [poolKey]);
@@ -255,6 +262,7 @@ export function AutoModelSettings() {
                 {routerOptions.map((option, index) => <option key={option.name} value={index} disabled={option.disabled}>{option.name}</option>)}
               </select>
               <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">{t("autoModel.router.hint")}</p>
+              {router && lastSort && <p className="mt-1 text-[12px] leading-relaxed text-ink-secondary">{lastSortNote(lastSort)}</p>}
             </div>
           )}
         </div>

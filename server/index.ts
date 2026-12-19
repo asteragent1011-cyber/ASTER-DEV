@@ -22861,7 +22861,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
 
     // Settings → Engines → Auto model: each model's measured time to first output.
     if (method === "GET" && path === "/api/auto-model/speeds") {
-      return json(res, 200, { speeds: autoModel.speeds() });
+      return json(res, 200, { speeds: autoModel.speeds(), lastSort: autoModel.lastSort() });
     }
 
     // ── app config (API keys — never echoed back, booleans only) ──

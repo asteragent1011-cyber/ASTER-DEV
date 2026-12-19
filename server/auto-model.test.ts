@@ -78,6 +78,16 @@ describe("Clef-Flash as the sorting model", () => {
     expect(asked).toEqual([{ message: "write me a poem" }]);
   });
 
+  it("remembers whether the sorting model or the rules sorted the last message", async () => {
+    const answered = make(async () => choice("reasoning"));
+    expect(answered.lastSort()).toBeNull();
+    await answered.route({ text: "write me a poem", current: UNCHECKED });
+    expect(answered.lastSort()).toMatchObject({ by: "router", kind: "reasoning" });
+    const down = make(async () => null);
+    await down.route({ text: "hello", current: UNCHECKED });
+    expect(down.lastSort()).toMatchObject({ by: "rules", kind: "fast" });
+  });
+
   it("falls back to the rules when Clef is not set up, unsure or down", async () => {
     for (const clef of [async () => null, async () => choice("reasoning", 0.3), async () => ({ ok: false as const, reason: "unreachable" as const }), async () => { throw new Error("boom"); }]) {
       expect(await make(clef).route({ text: "hello", current: UNCHECKED })).toMatchObject({ selection: QUICK, kind: "fast", by: "rules" });

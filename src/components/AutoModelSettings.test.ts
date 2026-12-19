@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstanceInfo } from "@/state/store";
-import { engineStatus, moved, notConnectedEngines, readyEngines, speedNote, withStrength } from "./AutoModelSettings";
+import { engineStatus, lastSortNote, moved, notConnectedEngines, readyEngines, speedNote, withStrength } from "./AutoModelSettings";
 
 const haiku = { instanceId: "claude", model: "claude-haiku-4-5", label: "Haiku" };
 const opus = { instanceId: "claude", model: "claude-opus-5-5" };
@@ -49,5 +49,12 @@ describe("a model's speed on its row", () => {
     expect(speedNote(undefined, true)).toMatchObject({ slow: true });
     expect(speedNote(2_400, false)).toEqual({ text: "Starts in ~2 s", slow: false });
     expect(speedNote(59_550, true)).toEqual({ text: "Slow: ~60 s to start. Kept off quick messages.", slow: true });
+  });
+});
+
+describe("the last sorted message", () => {
+  it("says whether the sorting model or the rules decided, and what it was called", () => {
+    expect(lastSortNote({ by: "router", kind: "code", at: 0 })).toBe("Last message: the sorting model called it Code.");
+    expect(lastSortNote({ by: "rules", kind: "fast", at: 0 })).toBe("Last message: the sorting model did not answer in time, so the built-in rules called it Fast.");
   });
 });

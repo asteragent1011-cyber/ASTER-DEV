@@ -56,6 +56,7 @@ it("runs every turn of a bot on Auto with a checked model, and none once nothing
     expect(readFileSync(fixture.info.logPath, "utf8")).toMatch(/\[auto-model\] first output claude\/claude-sonnet-5-5: \d+ ms\n/);
     // Settings reads it, and it is saved for the next start.
     expect((await api("GET", "/api/auto-model/speeds")).speeds).toEqual([{ ...CODER, firstOutputMs: expect.any(Number) }]);
+    expect((await api("GET", "/api/auto-model/speeds"))).toHaveProperty("lastSort");
     expect(JSON.parse(readFileSync(`${fixture.info.dataDir}/auto-model-speed.json`, "utf8"))).toEqual([{ ...CODER, firstOutputMs: expect.any(Number) }]);
     await api("POST", messages, { text: "Compare renting with buying a flat", threadId: bot.threadId });
     await wait(bot.id, bot.threadId);

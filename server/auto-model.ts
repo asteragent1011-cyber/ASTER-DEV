@@ -44,6 +44,10 @@ export const LOCAL_UNMEASURED_MS = 60_000;
 /** One model's measured time to first output, as saved and shown. */
 export interface ModelSpeed { instanceId: string; model: string; firstOutputMs: number }
 
+/** How the last message that needed sorting was sorted, for Settings:
+ * `router` = the sorting model answered, `rules` = the built-in rules did. */
+export interface LastSort { by: "router" | "rules"; kind: ModelStrength; at: number }
+
 /** For each kind of work, the next best strengths in order. */
 const PREFERENCE: Record<ModelStrength, readonly ModelStrength[]> = {
   code: ["code", "reasoning", "general", "fast"],
@@ -165,6 +169,8 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
   }
 
   /** The router model's reading of the prompt, or null for "use the rules". */
+  let lastSort: LastSort | null = null;
+
   async function classify(text: string): Promise<ModelStrength | null> {
     const router = deps.pool().routerModel;
     const clef = isClefRouter(router);
@@ -241,6 +247,7 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
     // A pool of one needs no reading of the prompt.
     const sorted = usable.length > 1 ? await classify(request.text) : null;
     const kind = sorted ?? promptKind(request.text);
+    if (usable.length > 1) lastSort = { by: sorted ? "router" : "rules", kind, at: Date.now() };
     // A model measured too slow for this kind of work waits while a quicker
     // one (or one not measured yet) can take it.
     // A local model not timed yet is assumed slow until it shows otherwise.
@@ -260,7 +267,7 @@ export function createAutoModelRouter(deps: AutoModelDeps) {
     return { ok: true, selection: pick(choice), kind, by: sorted ? "router" : "rules" };
   }
 
-  return { route, recordFirstOutput, speeds: () => [...firstOutputMs.values()], allows: (selection: ModelSelection) => inAutoPool(deps.pool(), selection) };
+  return { route, recordFirstOutput, speeds: () => [...firstOutputMs.values()], lastSort: () => lastSort, allows: (selection: ModelSelection) => inAutoPool(deps.pool(), selection) };
 }
 
 export type AutoModelRouter = ReturnType<typeof createAutoModelRouter>;
