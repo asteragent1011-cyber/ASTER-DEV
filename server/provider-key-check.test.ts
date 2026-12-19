@@ -50,6 +50,7 @@ describe("provider key check", () => {
     expect(providerModelsUrl("openaiCompat", "https://api.openai.com/v1")).toBe("https://api.openai.com/v1/models");
     expect(providerModelsUrl("xai", "")).toBe("https://api.x.ai/v1/models");
     expect(providerModelsUrl("mistral")).toBe("https://api.mistral.ai/v1/models");
+    expect(providerModelsUrl("gemini")).toBe("https://generativelanguage.googleapis.com/v1beta/openai/models");
   });
 
   it("sends the provider's own header shape and returns a few model ids on success", async () => {
@@ -70,6 +71,14 @@ describe("provider key check", () => {
     const provider: typeof fetch = async () => Response.json(shape === "array" ? models : { [shape]: models });
     expect(await checkProviderKey({ provider: "mistral", key: "fixture" }, provider))
       .toEqual({ ok: true, check: "models", models: ["large", "small", "three", "four", "five"] });
+  });
+
+  it("reads Google's 400 for a bad Gemini key as rejected and drops the models/ prefix", async () => {
+    const bad: typeof fetch = async () => Response.json({ error: { status: "INVALID_ARGUMENT" } }, { status: 400 });
+    expect(await checkProviderKey({ provider: "gemini", key: "bad" }, bad)).toEqual({ ok: false, reason: "rejected", status: 400 });
+    expect(await checkProviderKey({ provider: "xai", key: "bad" }, bad)).toEqual({ ok: false, reason: "unexpected", status: 400 });
+    const good: typeof fetch = async () => Response.json({ data: [{ id: "models/gemini-2.5-pro" }] });
+    expect(await checkProviderKey({ provider: "gemini", key: "good" }, good)).toEqual({ ok: true, check: "models", models: ["gemini-2.5-pro"] });
   });
 
   it("tells a rejected key from a broken provider and from an unreachable one", async () => {
