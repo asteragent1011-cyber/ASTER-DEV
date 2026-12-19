@@ -10,7 +10,8 @@ import type { LocaleKey } from "@/locales";
 import { Card, SettingRow, Switch } from "./SettingsPrimitives";
 
 const JEV_KEY_URL = "https://typesafe.ai";
-const CLOUDFLARE_URL = "https://dash.cloudflare.com/";
+// The page that creates an API token (the "Workers AI" template fits Clef-Flash).
+const CLOUDFLARE_URL = "https://dash.cloudflare.com/profile/api-tokens";
 
 type TestResult = { ok: true; latencyMs: number } | { ok: false; reason: string; status?: number };
 

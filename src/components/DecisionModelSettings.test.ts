@@ -84,7 +84,7 @@ describe("DecisionModelSettings", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(view.html).toContain("Not connected");
     expect(view.html).toContain('href="https://typesafe.ai"');
-    expect(view.html).toContain('href="https://dash.cloudflare.com/"');
+    expect(view.html).toContain('href="https://dash.cloudflare.com/profile/api-tokens"');
     // the switches stay off, and cannot be turned on, while no key is saved
     expect(view.master.props.checked).toBe(false);
     expect(view.master.props.disabled).toBe(true);
