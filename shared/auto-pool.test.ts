@@ -9,12 +9,21 @@ describe("modelStrengths", () => {
     ["gemini-3.8-flash", ["fast"]],
     ["gemini-3.1-pro", ["reasoning", "code"]],
     ["gpt-5.2-codex-mini", ["code", "fast"]],
-    ["qwen3:8b", ["fast"]],
+    // only up to 4B counts as small: an 8B or 9B local model is not quick
+    ["qwen3:8b", ["general"]],
+    ["qwen2.5:3b", ["fast"]],
+    ["qwen2.5:0.5b", ["fast"]],
+    ["llama3.2:1b", ["fast"]],
     // "mini" inside a longer word says nothing about size
     ["gemini-4-neon", ["general"]],
     ["minimax-m3", ["general"]],
   ])("reads %s as %j", (model, strengths) => {
     expect(modelStrengths({ model })).toEqual(strengths);
+  });
+
+  it("reads sizes from Ollama labels without catching a decimal of a big model", () => {
+    expect(modelStrengths({ model: "qwen3.5:9b", label: "qwen3.5:9b · 9.7B" })).toEqual(["general"]);
+    expect(modelStrengths({ model: "qwen2.5:3b", label: "qwen2.5:3b · 3.1B" })).toEqual(["fast"]);
   });
 
   it("takes the person's own choice over the name", () => {
