@@ -50,6 +50,8 @@ it("runs every turn of a bot on Auto with a checked model, and none once nothing
     await wait(bot.id, bot.threadId);
     expect(ranWith()).toBe(CODER.model);
     expect((await taskOf(bot.id, bot.threadId)).modelSelection).toEqual({ ...CODER, auto: true });
+    // Auto timed the model's first output on this real turn, for later picks.
+    expect(readFileSync(fixture.info.logPath, "utf8")).toMatch(/\[auto-model\] first output claude\/claude-sonnet-5-5: \d+ ms\n/);
     await api("POST", messages, { text: "Compare renting with buying a flat", threadId: bot.threadId });
     await wait(bot.id, bot.threadId);
     expect(ranWith()).toBe(THINKER.model);

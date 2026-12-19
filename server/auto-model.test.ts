@@ -57,6 +57,39 @@ describe("reading a prompt", () => {
   });
 });
 
+describe("measured speed", () => {
+  const SLOW_LOCAL = { instanceId: "gemini", model: "gemini-3.8-flash" };
+  const FAST_CLOUD = { instanceId: "claude", model: "claude-haiku-5-5" };
+
+  it("passes over a model measured too slow for the kind of work, while a quicker one can do it", async () => {
+    const { router, route } = setup({ enabledModels: [SLOW_LOCAL, FAST_CLOUD] });
+    expect(await route("hi", { current: CODER })).toMatchObject({ selection: SLOW_LOCAL, kind: "fast" });
+    router.recordFirstOutput(SLOW_LOCAL, 55_000); // a person stopped it after 55 s
+    expect(await route("hi", { current: SLOW_LOCAL })).toMatchObject({ selection: FAST_CLOUD, kind: "fast" });
+    // still good enough for slow, careful work
+    router.recordFirstOutput(FAST_CLOUD, 2_000);
+    expect(await route("Write a poem about rain", { current: CODER })).toMatchObject({ kind: "general" });
+  });
+
+  it("prefers the quicker of two equal models, and keeps a model when every one is slow", async () => {
+    const OTHER_FAST = { instanceId: "claude", model: "claude-sonnet-5-5", strengths: ["fast" as const] };
+    const { router, route } = setup({ enabledModels: [QUICK, OTHER_FAST] });
+    router.recordFirstOutput(QUICK, 6_000);
+    router.recordFirstOutput(OTHER_FAST, 1_500);
+    expect(await route("hi", { current: CODER })).toMatchObject({ selection: { instanceId: "claude", model: "claude-sonnet-5-5" } });
+    router.recordFirstOutput(QUICK, 90_000);
+    router.recordFirstOutput(OTHER_FAST, 90_000);
+    expect((await route("hi", { current: CODER })).ok).toBe(true);
+  });
+
+  it("smooths one slow turn instead of judging a model on it alone", async () => {
+    const { router, route } = setup({ enabledModels: [QUICK, FAST_CLOUD] });
+    router.recordFirstOutput(QUICK, 2_000);
+    router.recordFirstOutput(QUICK, 12_000); // running time 7 s: still within the fast budget
+    expect(await route("hi", { current: CODER })).toMatchObject({ selection: QUICK });
+  });
+});
+
 describe("smart", () => {
   it("picks the model whose strength matches the prompt", async () => {
     const { route } = setup({});
