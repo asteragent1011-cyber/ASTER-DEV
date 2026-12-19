@@ -239,6 +239,22 @@ pool's types and name rules in `shared/auto-pool.ts`.
   With nothing usable the turn is refused with the reason per model.
 - **Strategies**: `smart` (built-in word rules, or an optional sorting model with
   a 3 s limit that falls back to the rules), `priority`, `round-robin`.
+- **Sorting model**: an Ollama model, an API-key engine model, or Clef-Flash
+  (`CLEF_ROUTER`, `{ instanceId: "clef", model: "clef-flash" }`). Clef-Flash
+  uses the Cloudflare account Clef rooms use (`deciderAccount(cfg, …,
+  "clef-flash")`) and gets only the opening of the message; saving it without
+  that account is refused (400). Command-line engines are refused as too slow.
+- **Name rules**: only models named small, or 4B and under by size, count as
+  Fast. A 7B–9B model (or the "7B" inside "9.7B") is not Fast.
+- **Speed**: the first output of each Auto turn is timed (`[auto-model] first
+  output <instance>/<model>: N ms` in the server log), smoothed (EWMA 0.5) and
+  saved in `DATA_DIR/auto-model-speed.json`, served at `GET
+  /api/auto-model/speeds`. A model over its kind's budget
+  (`FIRST_OUTPUT_BUDGET_MS`: fast 8 s, general 25 s, code and reasoning 60 s) is
+  skipped while a quicker checked model can take the turn; between equals the
+  quickest wins. A local model (Ollama, or a local model inside a CLI) not timed
+  yet counts as 60 s, so quick messages go to a cloud model first. Settings
+  shows each model's speed and flags slow ones.
 - **Where it runs**: `applyAutoModel` before a direct turn, and
   `runGroupMemberTurn` for rooms. Full and Custom access are never carried to
   another engine.
