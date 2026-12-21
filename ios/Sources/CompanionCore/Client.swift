@@ -754,7 +754,7 @@ public struct CompanionClient: Sendable {
     /// The server's public descriptor: reachable before pairing, and the way
     /// to notice that the address now belongs to a different server.
     public func environment() async throws -> ServerEnvironment {
-        try await send(makeRequest("GET", "/.well-known/openmausbot/environment"), as: ServerEnvironment.self)
+        try await send(makeRequest("GET", "/.well-known/aster/environment"), as: ServerEnvironment.self)
     }
 
     /// End this session on the server (server-paired connections only).

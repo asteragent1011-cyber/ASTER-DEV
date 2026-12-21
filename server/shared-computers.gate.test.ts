@@ -59,7 +59,7 @@ const internal = async (method: string, path: string, body?: unknown): Promise<A
 };
 
 const descriptorCapabilities = async (): Promise<Record<string, unknown>> =>
-  ((await api("GET", "/.well-known/openmausbot/environment")).body.capabilities ?? {}) as Record<string, unknown>;
+  ((await api("GET", "/.well-known/aster/environment")).body.capabilities ?? {}) as Record<string, unknown>;
 
 /** Every public route of the family, plus a path this build genuinely has no
  * handler for — the control the disabled routes must be identical to. */

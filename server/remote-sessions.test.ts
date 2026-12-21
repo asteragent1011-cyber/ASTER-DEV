@@ -187,7 +187,7 @@ describe("before pairing", () => {
   });
 
   it("describes itself to anyone, but serves nothing else off-machine", async () => {
-    const descriptor = await call("/.well-known/openmausbot/environment", { headers: remote("10.0.0.1") });
+    const descriptor = await call("/.well-known/aster/environment", { headers: remote("10.0.0.1") });
     expect(descriptor.status).toBe(200);
     expect(descriptor.body.environmentId).toMatch(/^[0-9a-f-]{36}$/);
     expect(descriptor.body.label).toBe("cab mini");
@@ -208,7 +208,7 @@ describe("before pairing", () => {
   });
 
   it("serves the same descriptor at the ASTER path the dev proxy forwards", async () => {
-    const legacy = await call("/.well-known/openmausbot/environment", { headers: remote("10.0.0.1") });
+    const legacy = await call("/.well-known/aster/environment", { headers: remote("10.0.0.1") });
     const aster = await call("/.well-known/aster/environment", { headers: remote("10.0.0.1") });
     expect(aster.status).toBe(200);
     expect(aster.body).toEqual(legacy.body);

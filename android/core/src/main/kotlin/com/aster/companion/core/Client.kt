@@ -193,7 +193,7 @@ class CompanionClient(
         connection.requireServerTransport()
         val publicClient = CompanionClient(connection, null, actionClient)
         return publicClient.send(
-            publicClient.makeRequest("GET", "/.well-known/openmausbot/environment"),
+            publicClient.makeRequest("GET", "/.well-known/aster/environment"),
             publicClient.actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build(),
         )
     }
