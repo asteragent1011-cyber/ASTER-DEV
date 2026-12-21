@@ -45,7 +45,7 @@ const api = async (method: string, path: string, body?: unknown): Promise<ApiRes
 const internal = async (method: string, path: string, body?: unknown): Promise<ApiResult> => {
   const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-openmausbot-test-capability": TEST_CAPABILITY_KEY },
+    headers: { "content-type": "application/json", "x-aster-test-capability": TEST_CAPABILITY_KEY },
     body: JSON.stringify({ botId, threadId: botId, kind: "agents" }),
   });
   const { token } = await minted.json() as { token: string };

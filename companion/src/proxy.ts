@@ -220,14 +220,14 @@ const forwardHeaders = (req: IncomingMessage, authenticatedDeviceId?: string, mu
     // Lets a response whose URL is intentionally loopback-only (the VPS SSH
     // viewer) fail before opening a tunnel a phone cannot reach. This header
     // carries no authority; it only narrows behavior at the harness.
-    "x-openmausbot-companion": "1",
+    "x-aster-companion": "1",
   };
   // Never forward a caller-supplied device header. This value comes only
   // from the registry entry which authenticated the bearer above, allowing
   // the harness to bind an encrypted credential to the same paired phone.
   if (authenticatedDeviceId && /^[\w-]{1,128}$/.test(authenticatedDeviceId)) {
-    out["x-openmausbot-companion-device"] = authenticatedDeviceId;
-    if (mutationToken) out["x-openmausbot-companion-auth"] = mutationToken;
+    out["x-aster-companion-device"] = authenticatedDeviceId;
+    if (mutationToken) out["x-aster-companion-auth"] = mutationToken;
   }
   const contentType = req.headers["content-type"];
   if (contentType) out["content-type"] = String(contentType);

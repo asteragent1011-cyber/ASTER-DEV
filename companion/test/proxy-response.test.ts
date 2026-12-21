@@ -57,8 +57,8 @@ const device = async (
 
 beforeAll(async () => {
   harness = createServer((req, res) => {
-    companionMarker = String(req.headers["x-openmausbot-companion"] ?? "");
-    companionDevice = String(req.headers["x-openmausbot-companion-device"] ?? "");
+    companionMarker = String(req.headers["x-aster-companion"] ?? "");
+    companionDevice = String(req.headers["x-aster-companion-device"] ?? "");
     companionRange = String(req.headers.range ?? "");
     respond(res);
   });
@@ -135,7 +135,7 @@ describe("preparing a harness response for a device", () => {
     const response = await fetch(`http://127.0.0.1:${sidecarPort}/api/bots`, {
       headers: {
         authorization: `Bearer ${TOKEN}`,
-        "x-openmausbot-companion-device": "another-phone",
+        "x-aster-companion-device": "another-phone",
       },
     });
     expect(response.status).toBe(200);
