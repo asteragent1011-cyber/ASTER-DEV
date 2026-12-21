@@ -254,56 +254,51 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+    env:
+      # Self-hosting pulls this public image (compose.yaml, deploy/). GHCR only
+      # lets an account publish under its own name, and the repository token
+      # cannot write there, so the push uses that account's token.
+      IMAGE: ghcr.io/kenshincommits/aster
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+      - id: token
+        name: Skip without a publish token
+        run: |
+          if [ -z "$GHCR_TOKEN" ]; then
+            echo "::notice::GHCR_TOKEN is not set: the image was built and smoke-tested but not published (docs/releasing.md → Docker image)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # arm64 too: Macs and ARM servers pull the same tag.
+      - if: steps.token.outputs.ok == 'true'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - if: steps.token.outputs.ok == 'true'
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+      - if: steps.token.outputs.ok == 'true'
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: KenshinCommits
+          password: ${{ secrets.GHCR_TOKEN }}
       - id: meta
+        if: steps.token.outputs.ok == 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=long
             type=ref,event=tag
-      - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+      - if: steps.token.outputs.ok == 'true'
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # The Cloud Pro home machine (deploy/fly/Dockerfile) on top of the server image just
-      # pushed, with Claude Code and Codex baked in. The Admin pins it by digest
-      # (OMB_CLOUD_HOME_IMAGE=ghcr.io/milind-soni/openmausbot-cloud-home@sha256:...).
-      - id: repo
-        # Image references must be lowercase; the repository name is not.
-        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - id: home-meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ steps.repo.outputs.name }}-cloud-home
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=long
-            type=ref,event=tag
-      - id: home
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
-        with:
-          context: .
-          file: deploy/fly/Dockerfile
-          build-args: BASE_IMAGE=ghcr.io/${{ steps.repo.outputs.name }}:sha-${{ github.sha }}
-          push: true
-          tags: ${{ steps.home-meta.outputs.tags }}
-          labels: ${{ steps.home-meta.outputs.labels }}
-      - name: Cloud home image digest
-        env:
-          DIGEST: ${{ steps.home.outputs.digest }}
-          IMAGE: ghcr.io/${{ steps.repo.outputs.name }}-cloud-home
-        run: echo "OMB_CLOUD_HOME_IMAGE=${IMAGE}@${DIGEST}" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -93,8 +93,10 @@ out of memory in the UI build. Check `latest` afterwards
 `-t` once left `latest` unwritten.
 
 Push from a clean `main` that matches the published release. The
-`docker.yml` publish job writes to `ghcr.io/<repository>` instead and only
-runs when Actions has minutes.
+`docker.yml` publish job pushes the same image for both platforms on `main`
+and release tags, once Actions has minutes and the repository secret
+`GHCR_TOKEN` holds a KenshinCommits token with `write:packages`; without it
+the job builds and smoke-tests, then says it skipped publishing.
 
 ## Artifact names and the updater feed
 
