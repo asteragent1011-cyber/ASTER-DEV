@@ -151,7 +151,8 @@ export function workspaceResource(cwd: string): string {
   return `workspace:${process.platform === "win32" ? canonical.toLowerCase() : canonical}`;
 }
 
-function overlaps(a: string, b: string): boolean {
+/** Two resources collide: the same one, or one folder inside the other. */
+export function overlaps(a: string, b: string): boolean {
   if (a === b) return true;
   if (!a.startsWith("workspace:") || !b.startsWith("workspace:")) return false;
   const left = a.slice("workspace:".length);

@@ -337,7 +337,7 @@ import { buildRecoveryText, buildTurnContext, engineIsFresh, NATIVELY_REPLAYING_
 import { Handoffs, handedStateUsable, recordHanded, renderUnseen, sessionStart, unseenMessages, withUnseenMessages, type ContextMessage } from "./delta-context.ts";
 import { extractTurnImages } from "./turn-images.ts";
 import { TurnWatchdog } from "./turn-watchdog.ts";
-import { TurnResources, workspaceResource, type TurnOwner } from "./turn-resources.ts";
+import { overlaps as resourcesOverlap, TurnResources, workspaceResource, type TurnOwner } from "./turn-resources.ts";
 import { IdleReleasePolicy } from "./claim-idle.ts";
 import {
   ensureWorkspace,
@@ -2510,14 +2510,25 @@ function claimTurnResource(owner: TurnOwner, resource: string): boolean {
   return true;
 }
 
-/** Whether a room member is working in this folder. Room turns share the
- * room's desk without claiming it, so the claims above cannot tell. */
+/** The folder a room task works in: its pin once it has run, otherwise the
+ * room's chosen folder. None means each member uses its own workspace. */
+function roomTaskFolder(group: GroupRecord, threadId: string): string | undefined {
+  const task = group.dm ? undefined : store.groupTaskByThread(group.id, threadId);
+  const pinned = task ? task.pinnedCwd : group.pinnedCwd;
+  return (pinned === undefined ? group.cwd : pinned) ?? undefined;
+}
+
+/** Whether a room member is working in (or around) this folder. Room turns
+ * share the room's desk without claiming it, so the claims above cannot
+ * tell. */
 function roomWorkingIn(folder: string): boolean {
   return store.groups.some((group) => {
-    const cwd = group.pinnedCwd ?? group.cwd;
-    if (!group.busyBotId || !cwd) return false;
+    if (!group.busyBotId) return false;
+    const threadId = activeGroupTurnForBot(group.busyBotId)?.threadId ?? group.threadId;
+    const cwd = roomTaskFolder(group, threadId);
+    if (!cwd) return false;
     try {
-      return workspaceResource(cwd) === folder;
+      return resourcesOverlap(workspaceResource(cwd), folder);
     } catch {
       return false; // the room's folder is gone
     }
@@ -2834,7 +2845,8 @@ function unattendedDispatchState(botId: string): "ready" | "busy" | "missing" {
   if (decision.action === "refuse") return decision.code === "missing" ? "missing" : "busy";
   if (bot?.cwd) {
     try {
-      if (turnResources.blocker(workspaceResource(bot.cwd), { threadId: "", generation: "" })) return "busy";
+      const folder = workspaceResource(bot.cwd);
+      if (roomWorkingIn(folder) || turnResources.blocker(folder, { threadId: "", generation: "" })) return "busy";
     } catch {
       // An unresolvable folder is startTurn's own admission check to
       // report; this prediction only ever adds a defer, never a refusal.
@@ -9431,8 +9443,12 @@ async function startTurn(
           ? store.pinTaskCwd(bot.id, threadId, privateWorkspace, { privateOnly: cloudGuestOpened(threadId) })
           : null;
       const cwd = pinnedCwd ?? undefined;
-      if (cwd && !claimTurnResource(resourceOwner, workspaceResource(cwd))) {
-        throw Object.assign(new Error("another thread is working in this project folder — wait for it to finish or choose a separate folder"), { status: 409, code: "workspace_busy" });
+      if (cwd) {
+        // A room working in the same folder holds no claim, so ask it too.
+        const folder = workspaceResource(cwd);
+        if (roomWorkingIn(folder) || !claimTurnResource(resourceOwner, folder)) {
+          throw Object.assign(new Error("another thread is working in this project folder — wait for it to finish or choose a separate folder"), { status: 409, code: "workspace_busy" });
+        }
       }
       // Checkpoint explicit project folders, where a bot can overwrite the
       // user's work. Its private OpenMaus workspace is app-owned and changes
@@ -13010,6 +13026,20 @@ function startGroupTurn(
     : undefined;
   if (options.goalCoordinatorBotId && (channelMode !== "goal" || !requestedGoalCoordinator)) {
     throw Object.assign(new Error("the selected goal coordinator is not an active room member"), { status: 409 });
+  }
+  // Room turns never claim their folder (members share it), but a 1:1 task
+  // working there does: refuse instead of letting two writers in at once.
+  const roomFolder = roomTaskFolder(group, threadId);
+  if (roomFolder) {
+    let folder: string | undefined;
+    try {
+      folder = workspaceResource(roomFolder);
+    } catch {
+      folder = undefined; // a missing folder is the member turn's own error to report
+    }
+    if (folder && turnResources.blocker(folder, { threadId: "", generation: "" })) {
+      throw Object.assign(new Error("another thread is working in this room's folder — wait for it to finish or choose a separate folder"), { status: 409, code: "workspace_busy" });
+    }
   }
   // An Auto room may ask the decision model who answers; a room set to Clef
   // asks its Clef engine (a local Ollama model or Clef-Flash) instead. It
