@@ -936,8 +936,12 @@ private fun LoadedChat(
                 }
 
                 if (transcript.isEmpty() && liveCount == 0 && !hasMore) {
+                    val bot = (chat as? Chat.BotChat)?.bot
                     AsterHero(
                         name = chat.name,
+                        body = bot?.let { AsterCompanions.bodyFor(it.id, it.name, it.mascotBody) } ?: AsterCompanions.DEFAULT_ID,
+                        color = chat.color,
+                        identity = chat.id,
                         mood = asterMood(busy = chat.busy, typing = draft.isNotEmpty(), streaming = liveText != null),
                         hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) },
                         modifier = Modifier

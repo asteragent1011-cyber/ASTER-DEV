@@ -68,15 +68,20 @@ class AsterHomeRenderTest {
             .resolve("hero-midnight.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
         // Paint inside the mascot's box must differ clearly from the backdrop
-        // just above it: the body, orbit and moons are drawn.
+        // just above it: the body, ring and moons are drawn.
         val density = image.width / 411f
         val top = (bounds.top.value * density).toInt()
         val bottom = (bounds.bottom.value * density).toInt()
         val left = (bounds.left.value * density).toInt()
         val right = (bounds.right.value * density).toInt()
-        val center = image.getPixel((left + right) / 2, (top + bottom) / 2)
+        // The box's centre is the companion's dark visor, so look for the body
+        // around it: its brightest paint must stand clearly off the ground.
         val ground = image.getPixel((left + right) / 2, (top - 4).coerceAtLeast(0))
-        assertTrue(luminance(center) - luminance(ground) > 0.15f, "mascot body is not visible against the ground")
+        var brightest = 0f
+        for (x in left until right step 4) for (y in top until bottom step 4) {
+            brightest = maxOf(brightest, luminance(image.getPixel(x, y)))
+        }
+        assertTrue(brightest - luminance(ground) > 0.15f, "mascot body is not visible against the ground")
     }
 
     private fun luminance(argb: Int): Float {

@@ -111,7 +111,8 @@ class AsterLookTest {
         val mascot = compose.onNodeWithContentDescription("ASTER companion, idle").getUnclippedBoundsInRoot()
         // half the width (150dp) is the tighter limit than 40 % of the height (224dp)
         assertEquals(150.dp, mascot.bottom - mascot.top)
-        assertEquals(195.dp, mascot.right - mascot.left)
+        // square: the companion keeps its ring and moons inside its own padding
+        assertEquals(150.dp, mascot.right - mascot.left)
         // centred, not pinned under the header as when the box measured an infinite height
         assertTrue(mascot.top > 40.dp, "mascot top ${mascot.top}")
     }

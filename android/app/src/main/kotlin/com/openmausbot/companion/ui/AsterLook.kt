@@ -1,15 +1,5 @@
 package com.openmausbot.companion.ui
 
-import android.provider.Settings
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,31 +21,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -67,9 +43,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * The ASTER look, ported from the desktop's `--aster-*` tokens and `.aster-*`
@@ -246,262 +219,29 @@ fun AsterMark(size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
-private data class MoodTiming(val floatMs: Int, val morphMs: Int, val halo: Float)
-
-private fun AsterMood.timing() = when (this) {
-    AsterMood.IDLE -> MoodTiming(6000, 9000, 0.55f)
-    AsterMood.LISTENING -> MoodTiming(3600, 6000, 0.8f)
-    AsterMood.THINKING -> MoodTiming(4500, 3200, 0.7f)
-    AsterMood.RESPONDING -> MoodTiming(2800, 4000, 0.95f)
+/** The hero companion's mood for the conversation's (`companionMood`). */
+internal fun AsterMood.companionMood(): AsterCompanions.Mood = when (this) {
+    AsterMood.THINKING -> AsterCompanions.Mood.THINKING
+    AsterMood.RESPONDING -> AsterCompanions.Mood.SPEAKING
+    AsterMood.IDLE, AsterMood.LISTENING -> AsterCompanions.Mood.IDLE
 }
 
 /**
- * The ASTER companion — `AsterMascot.tsx`: a soft glass body that floats,
- * breathes and deforms, ringed by an orbit with two small moons. [size] is
- * the desktop's `--mascot-size`; the drawing is 1.3 × as wide as it is tall.
- * With animations switched off in the system, it holds still.
+ * The conversation's companion, living: the bot's own (`MascotCentrepiece`'s
+ * living `AsterBlobAvatar` on the desktop). With animations switched off in
+ * the system, it holds still.
  */
 @Composable
-fun AsterMascot(mood: AsterMood, size: Dp, modifier: Modifier = Modifier) {
-    val look = LocalAsterLook.current ?: AsterLook.Midnight
-    val context = LocalContext.current
-    val still = remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
-    val timing = mood.timing()
-    val floatPhase: Float
-    val morphPhase: Float
-    val haloScale: Float
-    val blink: Float
-    if (still) {
-        floatPhase = 0.5f
-        morphPhase = 0f
-        haloScale = 1f
-        blink = 1f
-    } else {
-        val transition = rememberInfiniteTransition(label = "aster-mascot")
-        val f by transition.animateFloat(
-            0f, 1f,
-            infiniteRepeatable(tween(timing.floatMs, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "float",
-        )
-        val m by transition.animateFloat(
-            0f, 1f,
-            infiniteRepeatable(tween(timing.morphMs, easing = LinearEasing)),
-            label = "morph",
-        )
-        val h by transition.animateFloat(
-            0.94f, 1.06f,
-            infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "halo",
-        )
-        val b by transition.animateFloat(
-            1f, 1f,
-            infiniteRepeatable(
-                keyframes {
-                    durationMillis = 6000
-                    1f at 5520
-                    0.1f at 5700
-                    1f at 5880
-                },
-            ),
-            label = "blink",
-        )
-        floatPhase = f
-        morphPhase = m
-        haloScale = h
-        blink = b
-    }
-
-    Canvas(
-        modifier = modifier
-            .size(width = size * 1.3f, height = size)
-            .semantics { contentDescription = "ASTER companion, ${mood.name.lowercase()}" },
-    ) {
-        drawAsterMascot(look, this.size.height, timing.halo, floatPhase, morphPhase, haloScale, blink)
-    }
-}
-
-private fun DrawScope.drawAsterMascot(
-    look: AsterLook,
-    s: Float,
-    halo: Float,
-    floatPhase: Float,
-    morphPhase: Float,
-    haloScale: Float,
-    blink: Float,
-) {
-    val c = center
-    val unit = s / 300f
-
-    // The halo.
-    scale(haloScale, c) {
-        drawOval(
-            Brush.radialGradient(
-                listOf(Color(0xFF968CFF).copy(alpha = 0.55f * halo), Color.Transparent),
-                center = c,
-                radius = s * 0.46f,
-            ),
-            topLeft = Offset(c.x - s * 0.6f, c.y - s * 0.42f),
-            size = Size(s * 1.2f, s * 0.84f),
-        )
-    }
-
-    // The orbit, drawn in two halves so the body passes through it.
-    val orbitSize = Size(s * 1.18f, s * 0.42f)
-    val orbitCenter = Offset(c.x, c.y + s * 0.02f)
-    fun orbitHalf(front: Boolean, alpha: Float) = rotate(-16f, orbitCenter) {
-        val top = orbitCenter.y - orbitSize.height / 2
-        val clip = if (front) {
-            Rect(0f, orbitCenter.y - orbitSize.height * 0.02f, size.width * 2, size.height * 2)
-        } else {
-            Rect(-size.width, top - s, size.width * 2, orbitCenter.y + orbitSize.height * 0.02f)
-        }
-        clipRect(clip.left, clip.top, clip.right, clip.bottom) {
-            drawOval(
-                Color(0xFFB4AAFF).copy(alpha = 0.35f * alpha),
-                topLeft = Offset(orbitCenter.x - orbitSize.width / 2, top),
-                size = orbitSize,
-                style = Stroke(width = 5f * unit),
-            )
-            drawOval(
-                Color.White.copy(alpha = 0.7f * alpha),
-                topLeft = Offset(orbitCenter.x - orbitSize.width / 2, top),
-                size = orbitSize,
-                style = Stroke(width = 1.5f * unit.coerceAtLeast(0.6f)),
-            )
-        }
-    }
-    orbitHalf(front = false, alpha = 0.6f)
-
-    // The body: floats, tilts, and deforms.
-    val lift = (6f - 16f * floatPhase) * unit
-    val tilt = -2f + 4f * floatPhase
-    val bodyW = s * 0.74f
-    val bodyH = s * 0.5f
-    translate(top = lift) {
-        rotate(tilt, c) {
-            val blob = blobPath(c, bodyW / 2, bodyH / 2, morphPhase)
-            val left = c.x - bodyW / 2
-            val top = c.y - bodyH / 2
-            drawPath(
-                blob,
-                Color(if (look.isDark) 0xFF4646BE else 0xFF6E6EC8).copy(alpha = 0.35f),
-            )
-            clipPath(blob) {
-                val core = if (look.isDark) {
-                    listOf(Color(0xA6C4C4FF), Color(0xBF8084EC), Color(0xD95C60D2))
-                } else {
-                    listOf(Color(0x8CE8E8FF), Color(0x99B0B4F4), Color(0xB38086E2))
-                }
-                drawRect(
-                    Brush.radialGradient(
-                        0f to core[0], 0.55f to core[1], 0.85f to core[2], 1f to core[2],
-                        center = Offset(left + bodyW * 0.5f, top + bodyH * 0.45f),
-                        radius = bodyW * 0.6f,
-                    ),
-                )
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(Color(0x8CFFBEE6), Color.Transparent),
-                        center = Offset(left + bodyW * 0.7f, top + bodyH * 0.85f),
-                        radius = bodyW * 0.32f,
-                    ),
-                )
-                // The inset shade along the bottom and light along the top.
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = if (look.isDark) 0.45f else 0.6f),
-                        0.25f to Color.Transparent,
-                        0.75f to Color.Transparent,
-                        1f to Color(0xFF463CB4).copy(alpha = if (look.isDark) 0.45f else 0.3f),
-                        startY = top,
-                        endY = top + bodyH,
-                    ),
-                )
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.95f), Color.Transparent),
-                        center = Offset(left + bodyW * 0.3f, top + bodyH * 0.24f),
-                        radius = bodyW * 0.18f,
-                    ),
-                )
-                // The sheen.
-                drawOval(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
-                        startY = top + bodyH * 0.08f,
-                        endY = top + bodyH * 0.38f,
-                    ),
-                    topLeft = Offset(left + bodyW * 0.12f, top + bodyH * 0.08f),
-                    size = Size(bodyW * 0.46f, bodyH * 0.3f),
-                )
-                // The face and its eyes.
-                val faceTopLeft = Offset(left + bodyW * 0.24f, top + bodyH * 0.22f)
-                val faceSize = Size(bodyW * 0.52f, bodyH * 0.4f)
-                drawOval(
-                    Brush.radialGradient(
-                        0f to Color(0xD9282C82), 0.7f to Color(0x663C40AA), 1f to Color.Transparent,
-                        center = Offset(faceTopLeft.x + faceSize.width * 0.5f, faceTopLeft.y + faceSize.height * 0.45f),
-                        radius = faceSize.width * 0.55f,
-                    ),
-                    topLeft = faceTopLeft,
-                    size = faceSize,
-                )
-                val eyeW = faceSize.width * 0.12f
-                val eyeH = faceSize.height * 0.22f
-                val eyeTop = faceTopLeft.y + faceSize.height * 0.36f
-                listOf(0.30f, 0.58f).forEach { at ->
-                    val eye = Offset(faceTopLeft.x + faceSize.width * at, eyeTop)
-                    val eyeCenter = Offset(eye.x + eyeW / 2, eye.y + eyeH / 2)
-                    drawCircle(
-                        Brush.radialGradient(listOf(Color(0xE6C8D2FF), Color.Transparent), eyeCenter, eyeW * 1.6f),
-                        radius = eyeW * 1.6f,
-                        center = eyeCenter,
-                    )
-                    scale(1f, blink, eyeCenter) {
-                        drawOval(Color.White, topLeft = eye, size = Size(eyeW, eyeH))
-                    }
-                }
-            }
-        }
-    }
-
-    orbitHalf(front = true, alpha = 1f)
-
-    // Two moons, drifting against the body.
-    val drift = (-10f + 16f * floatPhase) * unit
-    fun moon(center: Offset, d: Float) {
-        drawCircle(
-            Brush.radialGradient(
-                0f to Color(0xFFF4F6FF), 0.45f to Color(0xFFA9B4F4), 1f to Color(0xFF6670D4),
-                center = Offset(center.x - d * 0.15f, center.y - d * 0.2f),
-                radius = d * 0.6f,
-            ),
-            radius = d / 2,
-            center = center,
-        )
-    }
-    val width = size.width
-    val height = size.height
-    moon(Offset(width * 0.04f + s * 0.075f, height * 0.18f + s * 0.075f + drift), s * 0.15f)
-    moon(Offset(width * 0.94f - s * 0.04f, height * 0.90f - s * 0.04f + drift), s * 0.08f)
-}
-
-/** A soft, slowly deforming blob — the desktop's border-radius morph. */
-private fun blobPath(c: Offset, rx: Float, ry: Float, phase: Float): Path {
-    val turn = phase * 2f * PI.toFloat()
-    val path = Path()
-    val steps = 64
-    for (i in 0..steps) {
-        val a = i / steps.toFloat() * 2f * PI.toFloat()
-        val wobble = 1f + 0.07f * sin(2f * a + turn) + 0.04f * sin(3f * a - turn) + 0.03f * cos(a + 2f * turn)
-        val x = c.x + cos(a) * rx * wobble
-        val y = c.y + sin(a) * ry * wobble
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
+private fun AsterHeroCompanion(body: String, color: String?, identity: String, mood: AsterMood, size: Dp) {
+    AsterBlobAvatar(
+        body = body,
+        size = size,
+        color = color,
+        mood = mood.companionMood(),
+        living = true,
+        identity = identity,
+        contentDescription = "ASTER companion, ${mood.name.lowercase()}",
+    )
 }
 
 /**
@@ -521,6 +261,10 @@ fun AsterHero(
     mood: AsterMood,
     hour: Int,
     modifier: Modifier = Modifier,
+    /** The companion the bot wears (`AsterCompanions.bodyFor`) and its colour. */
+    body: String = AsterCompanions.DEFAULT_ID,
+    color: String? = null,
+    identity: String = name,
 ) {
     val look = LocalAsterLook.current ?: asterLookFor(MaterialTheme.colorScheme.surface)
     BoxWithConstraints(modifier = modifier.testTag("aster-hero")) {
@@ -536,7 +280,7 @@ fun AsterHero(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = content,
             ) {
-                AsterMascot(mood = mood, size = layout.mascot)
+                AsterHeroCompanion(body, color, identity, mood, layout.mascot)
                 AsterHeroWords(look, name, mood, hour, centered = false)
             }
         } else {
@@ -545,7 +289,7 @@ fun AsterHero(
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 modifier = content,
             ) {
-                AsterMascot(mood = mood, size = layout.mascot)
+                AsterHeroCompanion(body, color, identity, mood, layout.mascot)
                 AsterHeroWords(look, name, mood, hour, centered = true)
             }
         }

@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -9,9 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.InfiniteAnimationPolicy
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -50,7 +53,8 @@ import kotlinx.coroutines.flow.collectLatest
  *
  * Every animation reads a frame clock inside the canvas, so a tick repaints the
  * avatar without recomposing the row, and the clock stops while the avatar is off
- * screen or Android's animator scale is zero (Remove animations).
+ * screen or Android's animator scale is zero (Remove animations). It is an
+ * infinite animation, so UI tests see it settle instead of waiting forever.
  */
 @Composable
 internal fun AsterBlobAvatar(
@@ -70,14 +74,24 @@ internal fun AsterBlobAvatar(
     val clock = remember { MausFrameClock() }
     var moving by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(true) }
+    // Remove animations sets the animator scale to 0. Compose's own
+    // MotionDurationScale follows it on a device; the setting is read too, so a
+    // still companion never asks for a frame wherever that signal is missing.
+    val context = LocalContext.current
+    val systemStill = remember(context) {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
 
-    LaunchedEffect(animated) {
+    LaunchedEffect(animated, systemStill) {
         val durationScale = coroutineContext[MotionDurationScale]
-        snapshotFlow { animated && shown && (durationScale?.scaleFactor ?: 1f) > 0f }
+        snapshotFlow { animated && !systemStill && shown && (durationScale?.scaleFactor ?: 1f) > 0f }
             .collectLatest { live ->
                 moving = live
                 if (!live) return@collectLatest
-                while (true) withFrameNanos(clock.onFrame)
+                val loop: suspend () -> Unit = { while (true) withFrameNanos(clock.onFrame) }
+                // tests run with a policy that ends infinite animations
+                val policy = coroutineContext[InfiniteAnimationPolicy]
+                if (policy == null) loop() else policy.onInfiniteOperation(loop)
             }
     }
 
