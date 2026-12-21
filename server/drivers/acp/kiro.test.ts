@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BUILT_IN_DRIVERS } from "../builtIn.ts";
-import { KiroAgentDriver, kiroHome, kiroSignInCommand, kiroWhoamiSignedIn } from "./kiro.ts";
+import { configureKiroModel, KiroAgentDriver, kiroHome, kiroModelsFromSession, kiroSignInCommand, kiroWhoamiSignedIn, probeKiroModels } from "./kiro.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -92,5 +92,111 @@ describe("Kiro over ACP", () => {
     } finally {
       await instance.dispose();
     }
+  });
+});
+
+// Kiro CLI 3.13.0's session/new, trimmed to the model option.
+const KIRO_CONFIG = [
+  { type: "select", id: "mode", currentValue: "vibe", options: [{ value: "vibe", name: "Default" }] },
+  {
+    type: "select", id: "model", category: "model", currentValue: "auto",
+    options: [
+      { value: "claude-sonnet-4.5", name: "claude-sonnet-4.5" },
+      { value: "auto", name: "auto" },
+      { value: "claude-haiku-4.5", name: "claude-haiku-4.5" },
+    ],
+  },
+];
+
+describe("Kiro models", () => {
+  const expected = {
+    default: "auto",
+    options: [
+      { id: "auto", label: "Auto (Kiro picks)" },
+      { id: "claude-sonnet-4.5", label: "claude-sonnet-4.5" },
+      { id: "claude-haiku-4.5", label: "claude-haiku-4.5" },
+    ],
+  };
+
+  it("lists the plan's models from the model list Kiro gives ASTER, Auto first", () => {
+    // Kiro CLI 3.13.0's session/new for clientInfo "openmausbot".
+    expect(kiroModelsFromSession({
+      models: {
+        currentModelId: "auto",
+        availableModels: [
+          { modelId: "claude-sonnet-4.5", name: "claude-sonnet-4.5" },
+          { modelId: "auto", name: "auto" },
+          { modelId: "claude-haiku-4.5", name: "claude-haiku-4.5" },
+        ],
+      },
+    })).toEqual(expected);
+  });
+
+  it("also reads the model config option Kiro gives other clients", () => {
+    expect(kiroModelsFromSession({ configOptions: KIRO_CONFIG })).toEqual(expected);
+  });
+
+  it("has no catalog when an older CLI lists no models", () => {
+    expect(kiroModelsFromSession({ configOptions: [KIRO_CONFIG[0]] })).toBeNull();
+    expect(kiroModelsFromSession(undefined)).toBeNull();
+  });
+
+  it("switches models with session/set_model and refuses one the plan does not offer", async () => {
+    const calls: unknown[] = [];
+    const request = async (method: string, params: unknown) => { calls.push([method, params]); return {}; };
+    const sessionModels = [{ modelId: "auto" }, { modelId: "claude-haiku-4.5" }];
+    await configureKiroModel({ request, sessionId: "s1", turn: { model: "claude-haiku-4.5" }, sessionModels });
+    expect(calls).toEqual([["session/set_model", { sessionId: "s1", modelId: "claude-haiku-4.5" }]]);
+    await expect(configureKiroModel({ request, sessionId: "s1", turn: { model: "gone-1" }, sessionModels }))
+      .rejects.toThrow("Kiro does not offer gone-1 on this plan");
+    // a resumed session lists nothing: ask Kiro and let it answer
+    await configureKiroModel({ request, sessionId: "s2", turn: { model: "glm-5" }, sessionModels: [] });
+    expect(calls).toHaveLength(2);
+  });
+
+  const fakeAcpKiro = (late: boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), "aster-kiro-acp-"));
+    dirs.push(dir);
+    const log = join(dir, "calls.log");
+    const cli = join(dir, "kiro-cli");
+    writeFileSync(cli, `#!/usr/bin/env node
+const { appendFileSync } = require("node:fs");
+let buffer = "";
+process.stdin.on("data", (chunk) => {
+  buffer += chunk;
+  let i;
+  while ((i = buffer.indexOf("\\n")) >= 0) {
+    const message = JSON.parse(buffer.slice(0, i));
+    buffer = buffer.slice(i + 1);
+    appendFileSync(${JSON.stringify(log)}, message.method + "\\n");
+    const config = ${JSON.stringify(KIRO_CONFIG)};
+    const late = ${late};
+    const result = message.method === "session/new"
+      ? { sessionId: "sess_1", configOptions: late ? [config[0]] : config }
+      : {};
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
+    if (late && message.method === "session/new") {
+      setTimeout(() => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", method: "session/update",
+        params: { sessionId: "sess_1", update: { sessionUpdate: "config_option_update", configOptions: config } } }) + "\\n"), 50);
+    }
+  }
+});
+`);
+    chmodSync(cli, 0o755);
+    return { cli, log };
+  };
+
+  it.skipIf(process.platform === "win32")("asks kiro-cli acp for the models, then deletes the session it opened", async () => {
+    const { cli, log } = fakeAcpKiro(false);
+    const catalog = await probeKiroModels(cli, { ...process.env });
+    expect(catalog.options.map((option) => option.id)).toEqual(["auto", "claude-sonnet-4.5", "claude-haiku-4.5"]);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["initialize", "session/new", "session/delete"]);
+  });
+
+  it.skipIf(process.platform === "win32")("waits for models Kiro sends just after answering session/new", async () => {
+    const { cli, log } = fakeAcpKiro(true);
+    const catalog = await probeKiroModels(cli, { ...process.env });
+    expect(catalog.options.map((option) => option.id)).toEqual(["auto", "claude-sonnet-4.5", "claude-haiku-4.5"]);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["initialize", "session/new", "session/delete"]);
   });
 });

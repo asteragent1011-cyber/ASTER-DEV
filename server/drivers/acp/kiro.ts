@@ -11,9 +11,13 @@
 // Kiro CLI keeps its sign-in outside KIRO_HOME (Application Support on
 // macOS; verified with kiro-cli 3.3.0: `KIRO_HOME=<empty dir> kiro-cli
 // whoami` is still signed in), so every profile uses the Mac's one Kiro login.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DATA_DIR, PROFILE_ID } from "../../config.ts";
+import type { ModelCatalog } from "../../contracts.ts";
 import { engineHome } from "../../engine-homes.ts";
-import { execCli } from "../../procs.ts";
+import { execCli, killCliTree, spawnCli } from "../../procs.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 
 const CLI = "kiro-cli";
@@ -56,12 +60,150 @@ function whoami(cli: string, env: Record<string, string | undefined>): Promise<b
   });
 }
 
-// Kiro chooses among the models the signed-in plan allows; ASTER does not
-// pin a model id it cannot verify, so turns run Kiro's own selection.
-const MODELS = {
-  default: "auto",
-  options: [{ id: "auto", label: "Auto (Kiro picks)" }],
+// Kiro's own selection until the account answers. Kiro CLI 3.x lists the
+// plan's models per session (3.13.0: auto, claude-sonnet-4.5,
+// claude-haiku-4.5, deepseek-3.2, minimax-m2.5, …). Which API it offers
+// depends on the client: to ACP's clientInfo "openmausbot" (what core.ts
+// sends) it answers with `models.availableModels` and session/set_model;
+// to any other client with a "model" config option and
+// session/set_config_option. Both shapes are read; turns use set_model.
+const AUTO = "auto";
+const MODELS: ModelCatalog = {
+  default: AUTO,
+  options: [{ id: AUTO, label: "Auto (Kiro picks)" }],
 };
+
+/** The catalog a session offers (`models.availableModels`, or a "model"
+ * config option), or null when it lists none (an older CLI). Auto keeps
+ * its plain label and stays first. */
+export function kiroModelsFromSession(result: unknown): ModelCatalog | null {
+  const session = result as { models?: { availableModels?: unknown }; configOptions?: unknown } | null;
+  const entries: Array<{ id: unknown; name: unknown }> = [];
+  if (Array.isArray(session?.models?.availableModels)) {
+    for (const model of session.models.availableModels as any[]) entries.push({ id: model?.modelId, name: model?.name });
+  } else if (Array.isArray(session?.configOptions)) {
+    const option = (session.configOptions as any[]).find((entry) => entry?.id === "model" && entry?.type === "select");
+    const visit = (entry: any) => {
+      if (Array.isArray(entry?.options)) entry.options.forEach(visit);
+      else entries.push({ id: entry?.value, name: entry?.name });
+    };
+    if (Array.isArray(option?.options)) option.options.forEach(visit);
+  }
+  const options: ModelCatalog["options"] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const id = typeof entry.id === "string" ? entry.id.trim() : "";
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const name = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : id;
+    options.push({ id, label: id === AUTO ? MODELS.options[0]!.label : name });
+  }
+  if (!options.length) return null;
+  options.sort((a, b) => Number(b.id === AUTO) - Number(a.id === AUTO));
+  return { default: options.some((option) => option.id === AUTO) ? AUTO : options[0]!.id, options };
+}
+
+const PROBE_TIMEOUT_MS = 20_000;
+/** How long to wait for models sent after session/new's answer. */
+const LATE_MODELS_MS = 5_000;
+
+/** Ask `kiro-cli acp` which models this account offers: one new session in
+ * an empty folder, read, then deleted, so nothing lands in Kiro's list. */
+export async function probeKiroModels(cli: string, env: Record<string, string | undefined>): Promise<ModelCatalog> {
+  const cwd = mkdtempSync(join(tmpdir(), "aster-kiro-models-"));
+  const child = spawnCli(cli, ["acp"], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
+  const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
+  let nextId = 0;
+  let buffer = "";
+  // Kiro can answer session/new before its plan's models are loaded and send
+  // them a moment later as a config_option_update (seen with 3.13.0).
+  let lateCatalog!: { resolve: (catalog: ModelCatalog) => void; reject: (error: Error) => void; promise: Promise<ModelCatalog> };
+  {
+    let resolve!: (catalog: ModelCatalog) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<ModelCatalog>((done, fail) => { resolve = done; reject = fail; });
+    promise.catch(() => undefined);
+    lateCatalog = { resolve, reject, promise };
+  }
+  const failAll = (error: Error) => {
+    for (const waiter of pending.values()) waiter.reject(error);
+    pending.clear();
+    lateCatalog.reject(error);
+  };
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    buffer += chunk;
+    let newline: number;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (!line) continue;
+      let message: any;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (message?.method === "session/update" && message.params?.update?.sessionUpdate === "config_option_update") {
+        const late = kiroModelsFromSession({ configOptions: message.params.update.configOptions });
+        if (late) lateCatalog.resolve(late);
+        continue;
+      }
+      const waiter = typeof message?.id === "number" ? pending.get(message.id) : undefined;
+      if (!waiter || ("method" in message)) continue;
+      pending.delete(message.id);
+      if (message.error) waiter.reject(new Error(String(message.error.message ?? "Kiro refused the request")));
+      else waiter.resolve(message.result);
+    }
+  });
+  child.stderr.resume();
+  child.on("error", (error) => failAll(error));
+  child.on("close", () => failAll(new Error("Kiro CLI exited before listing models")));
+  const request = (method: string, params: unknown) => new Promise<any>((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+  });
+  const timer = setTimeout(() => failAll(new Error("Kiro CLI took too long to list models")), PROBE_TIMEOUT_MS);
+  try {
+    // No clientInfo: to that client Kiro lists the same models as a config
+    // option and supports session/delete, so the probe leaves no session in
+    // Kiro's list. (To clientInfo "openmausbot" it refuses the delete.)
+    await request("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } });
+    const session = await request("session/new", { cwd, mcpServers: [] });
+    const catalog = kiroModelsFromSession(session)
+      ?? await Promise.race([lateCatalog.promise, new Promise<null>((done) => setTimeout(done, LATE_MODELS_MS, null))]);
+    if (typeof session?.sessionId === "string") {
+      await request("session/delete", { sessionId: session.sessionId }).catch(() => undefined);
+    }
+    if (!catalog) throw new Error("Kiro CLI listed no models (update Kiro CLI for model choice)");
+    return catalog;
+  } finally {
+    clearTimeout(timer);
+    await killCliTree(child).catch(() => false);
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+/** Pins a turn's model on Kiro's session (session/set_model). A model the
+ * session's list leaves out is refused in plain words before Kiro is asked. */
+export async function configureKiroModel({ request, sessionId, turn, sessionModels }: {
+  request: (method: string, params: unknown) => Promise<unknown>;
+  sessionId: string;
+  turn: { model?: string };
+  sessionModels: Array<{ modelId?: string }>;
+}): Promise<void> {
+  if (!turn.model) return;
+  const offered = sessionModels.map((model) => model?.modelId).filter((id): id is string => typeof id === "string");
+  if (offered.length && !offered.includes(turn.model)) {
+    throw new Error(`Kiro does not offer ${turn.model} on this plan — choose another Kiro model for this bot`);
+  }
+  try {
+    await request("session/set_model", { sessionId, modelId: turn.model });
+  } catch (error) {
+    throw new Error(`Kiro did not switch to ${turn.model}: ${(error as Error).message}. Update Kiro CLI if this keeps happening.`);
+  }
+}
 
 const support: AcpSupport = {
   driverKind: "kiroAgent",
@@ -79,6 +221,8 @@ const support: AcpSupport = {
     signInCommand: kiroSignInCommand(),
   },
   spawnArgs: () => ["acp"],
+  resolveModels: (env, config) => probeKiroModels(config.cli || CLI, env),
+  configureSession: configureKiroModel,
   // Kiro's own login, inside its home; no provider keys ride along.
   credentialEnv: [],
   transformEnv: (env) => {
