@@ -128,7 +128,7 @@ internal fun MascotStack(colors: List<String>, size: Dp = 28.dp, overlap: Dp = 1
                     .background(MaterialTheme.colorScheme.surface, CircleShape)
                     .padding(2.dp),
             ) {
-                MausAvatar(color = color, size = size, state = MausState.IDLE, animated = false)
+                AsterBlobAvatar(body = AsterCompanions.DEFAULT_ID, size = size, color = color, animated = false)
             }
         }
     }

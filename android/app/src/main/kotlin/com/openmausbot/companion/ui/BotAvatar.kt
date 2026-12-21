@@ -93,18 +93,19 @@ internal fun BotAvatar(
             modifier = named.size(size).clip(BotAvatarRules.shape(crop, size)),
         )
     } else {
-        MausAvatar(
-            color = bot.color,
-            bodyId = bot.mascotBody,
+        AsterBlobAvatar(
+            body = AsterCompanions.bodyFor(bot.id, bot.name, bot.mascotBody),
             size = size,
-            state = state,
+            color = bot.color,
+            mood = AsterCompanions.moodFor(state),
             animated = animated,
+            identity = bot.id,
             modifier = named,
         )
     }
 }
 
-/** `ChatAvatarView`: a room has no identity image, only the blue mascot. */
+/** `ChatAvatarView`: a room has no identity image, only the blue companion. */
 @Composable
 internal fun ChatAvatar(
     chat: Chat,
@@ -123,11 +124,13 @@ internal fun ChatAvatar(
             contentDescription = contentDescription,
             modifier = modifier,
         )
-        is Chat.RoomChat -> MausAvatar(
-            color = "blue",
+        is Chat.RoomChat -> AsterBlobAvatar(
+            body = AsterCompanions.DEFAULT_ID,
             size = size,
-            state = state,
+            color = "blue",
+            mood = AsterCompanions.moodFor(state),
             animated = animated,
+            identity = chat.id,
             modifier = modifier,
         )
     }

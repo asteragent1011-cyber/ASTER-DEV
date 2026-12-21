@@ -789,7 +789,7 @@ private fun RoomFaces(members: List<Bot>, size: Dp) {
     Box(modifier = Modifier.size(size)) {
         val first = members.getOrNull(0)
         if (first == null) {
-            MausAvatar(color = ROOM_COLOR, size = size, state = MausState.HAPPY, animated = false)
+            AsterBlobAvatar(body = AsterCompanions.DEFAULT_ID, size = size, color = ROOM_COLOR, mood = AsterCompanions.Mood.HAPPY, animated = false)
         } else {
             BotAvatar(
                 bot = first,
