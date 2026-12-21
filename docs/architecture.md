@@ -451,14 +451,12 @@ The rebrand is deliberately surface-level so existing installs keep working.
 
 ## 8. Known gaps in the working tree
 
-Found while writing this document. Re-checked 2026-12-19: the rest were
-fixed or turned out to be handled (the server serves both well-known paths,
-`jevConfigured` follows Jev alone, every decider save syncs the env it reads,
-and the ChatView tests pass).
-
-| Issue | Where |
-|---|---|
-| The Clef-Flash model id is unverified against Cloudflare's catalog. | `server/decider/clef.ts:28-29` |
+Found while writing this document. Re-checked 2026-12-19 and 2026-12-21:
+all were fixed or turned out to be handled (the server serves both
+well-known paths, `jevConfigured` follows Jev alone, every decider save
+syncs the env it reads, the ChatView tests pass, and the Clef-Flash model id
+`@cf/cloudflare/clef-flash` with body model `clef-flash` matches Cloudflare's
+Workers AI model page). None are open.
 
 ---
 
