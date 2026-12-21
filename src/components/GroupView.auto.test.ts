@@ -102,3 +102,31 @@ describe("routed-by line", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("Dev Mode engine label", () => {
+  const reply = (id: string, extra: Partial<Message> = {}): Message =>
+    ({ id, role: "bot", kind: "text", text: `reply ${id}`, at: 1_000, from: { botId: "theo", name: "Theo", color: "green" }, ...extra });
+  const render = (devMode: boolean) => {
+    const messages = [reply("one", { engine: { instanceId: "claude", driver: "claudeAgent", model: "haiku", latencyMs: 1_500 } }), reply("two", { at: 2_000 })];
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (devMode && key === "aster.devMode" ? "1" : null) });
+    try {
+      return renderToStaticMarkup(createElement(Transcript, {
+        group: { ...room({ kind: "auto" }), threadId: "thread", messages } as Group, members, locale: "en",
+        messages, transcript: messages, onReply: () => undefined,
+      }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it("shows which engine answered a room reply while Dev Mode is on", () => {
+    const markup = render(true);
+    expect(markup.match(/data-dev-engine/g)).toHaveLength(1);
+    expect(markup).toContain("claude • haiku • 1.5s");
+  });
+
+  it("stays hidden while Dev Mode is off", () => {
+    expect(render(false)).not.toContain("data-dev-engine");
+  });
+});

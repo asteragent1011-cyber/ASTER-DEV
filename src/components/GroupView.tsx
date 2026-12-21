@@ -52,6 +52,7 @@ import { groupActivityRuns, isStatusActivity } from "@/lib/activity-runs";
 import { ActivityRun } from "./ActivityRun";
 import { useDesktopCapabilities, useCaptionChrome } from "./DesktopCapabilities";
 import { cn } from "@/lib/cn";
+import { engineLabel, useDevMode } from "@/lib/dev-overlay";
 import { useMenuMotion } from "./MenuMotion";
 import { useFocusMessage } from "@/lib/focus-message";
 import { shortPath } from "@/lib/short-path";
@@ -198,6 +199,7 @@ export const Transcript = memo(function Transcript({
   onReply: (message: Message) => void;
 }) {
   const { state, dispatch } = useStore();
+  const devMode = useDevMode();
   const showToolCalls = showToolCallsEnabled(state.config);
   const memberOf = (id?: string) => members.find((b) => b.id === id);
   // Several bots working at once turn a room into a wall of chips; fold the
@@ -387,6 +389,11 @@ export const Transcript = memo(function Transcript({
                 <span className="self-end pb-1 text-[11px] tabular-nums text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100">
                   {formatTime(m.at)}
                 </span>
+                {devMode && !user && engineLabel(m.engine) && (
+                  <span data-dev-engine className="min-w-0 self-end truncate pb-1 font-mono text-[10.5px] text-ink-tertiary" title={engineLabel(m.engine) ?? undefined}>
+                    {engineLabel(m.engine)}
+                  </span>
+                )}
               </div>
               {!user && m.routedBy && <RoutedByLine routedBy={m.routedBy} />}
             </div>
