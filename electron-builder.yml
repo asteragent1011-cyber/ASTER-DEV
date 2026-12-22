@@ -4,7 +4,7 @@ artifactName: ASTER-${version}-${arch}.${ext}
 
 protocols:
   - name: ASTER package install
-    schemes: [openmausbot]
+    schemes: [aster]
 
 # In-app auto-update reads latest-mac.yml + the .zip (macOS) or latest.yml +
 # the NSIS .exe (Windows) from the releases of ASTER-Main, the PUBLIC repo that

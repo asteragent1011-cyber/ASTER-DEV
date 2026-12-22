@@ -1,4 +1,4 @@
-// The openmausbot:// scheme's vocabulary. Pairing was its only word;
+// The aster:// scheme's vocabulary. Pairing was its only word;
 // these tests pin it exactly as ConnectionTests shaped it, beside the
 // chat route home-screen widgets will emit.
 import XCTest
@@ -7,7 +7,7 @@ import XCTest
 final class DeepLinkTests: XCTestCase {
     func testParsesADesktopPairingInvite() throws {
         let token = "omb_pair_" + String(repeating: "a", count: 43)
-        let url = try XCTUnwrap(URL(string: "openmausbot://pair?address=macbook.tail1234.ts.net%3A8810&token=\(token)&code=004209&name=Milind%27s%20Mac"))
+        let url = try XCTUnwrap(URL(string: "aster://pair?address=macbook.tail1234.ts.net%3A8810&token=\(token)&code=004209&name=Milind%27s%20Mac"))
         guard case let .pairing(invite) = CompanionDeepLink.parse(url) else {
             return XCTFail("expected a pairing link")
         }
@@ -27,23 +27,23 @@ final class DeepLinkTests: XCTestCase {
     }
 
     func testParsesAChatLink() throws {
-        let url = try XCTUnwrap(URL(string: "openmausbot://chat/t-9f2c"))
+        let url = try XCTUnwrap(URL(string: "aster://chat/t-9f2c"))
         XCTAssertEqual(CompanionDeepLink.parse(url), .chat(threadId: "t-9f2c"))
     }
 
     func testDecodesAPercentEncodedChatId() throws {
-        let url = try XCTUnwrap(URL(string: "openmausbot://chat/task%20one"))
+        let url = try XCTUnwrap(URL(string: "aster://chat/task%20one"))
         XCTAssertEqual(CompanionDeepLink.parse(url), .chat(threadId: "task one"))
     }
 
     func testJunkAndIncompleteLinksAreIgnored() throws {
         let junk = [
-            URL(string: "openmausbot://chat"), // no id
-            URL(string: "openmausbot://chat/"), // empty id
-            URL(string: "openmausbot://chat/a/b"), // more than the id
-            URL(string: "openmausbot://chat/abc%2Fdef"), // an id smuggling a path separator
-            URL(string: "openmausbot://other/t-1"), // a host we never emit
-            URL(string: "openmausbot://pair"), // a pair link with nothing in it
+            URL(string: "aster://chat"), // no id
+            URL(string: "aster://chat/"), // empty id
+            URL(string: "aster://chat/a/b"), // more than the id
+            URL(string: "aster://chat/abc%2Fdef"), // an id smuggling a path separator
+            URL(string: "aster://other/t-1"), // a host we never emit
+            URL(string: "aster://pair"), // a pair link with nothing in it
             URL(string: "https://example.com/about"), // a web page, not a link
             URL(string: "mausbot://chat/t-1"), // wrong scheme
         ].compactMap { $0 }

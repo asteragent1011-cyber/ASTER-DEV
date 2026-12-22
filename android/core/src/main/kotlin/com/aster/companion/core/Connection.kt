@@ -358,7 +358,7 @@ data class PairingInvite(val connection: Connection, val credential: String) {
             if (url.scheme.equals("https", true) || url.scheme.equals("http", true)) {
                 return parseServerLink(url)
             }
-            if (!url.scheme.equals("openmausbot", ignoreCase = true) ||
+            if (!url.scheme.equals("aster", ignoreCase = true) ||
                 !url.host.equals("pair", ignoreCase = true)
             ) {
                 return null

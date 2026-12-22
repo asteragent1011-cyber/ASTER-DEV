@@ -124,7 +124,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:host="pair"
-                    android:scheme="openmausbot" />
+                    android:scheme="aster" />
             </intent-filter>
         </activity>
         <!--

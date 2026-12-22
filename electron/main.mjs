@@ -3392,7 +3392,7 @@ app.whenReady().then(async () => {
   }
   if (app.isPackaged) {
     // Install links belong to the installed app.
-    if (CHANNEL.id === "release") app.setAsDefaultProtocolClient("openmausbot");
+    if (CHANNEL.id === "release") app.setAsDefaultProtocolClient("aster");
     // The desktop capability header is installed per app session in
     // configureAppSession(), below, once the profile is known.
   }
