@@ -331,7 +331,7 @@ describe("Cloud Pro's included decisions", () => {
   // What the Admin sets on a Cloud home (docs/cloud-pro.md): a Jev base URL,
   // whose one relay route is <OMB_CLOUD_DECIDER_URL>/v1/systemone.
   const RELAY = "https://cloud.example.test/api/cloud/services/decider";
-  const INCLUDED = "omb_decide_unit_included_token_0123456789";
+  const INCLUDED = "aster_decide_unit_included_token_0123456789";
   const cloudPro = () => {
     vi.stubEnv("OMB_CLOUD_DECIDER_URL", RELAY);
     vi.stubEnv("OMB_CLOUD_DECIDER_TOKEN", INCLUDED);

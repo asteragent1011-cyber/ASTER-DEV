@@ -30,8 +30,8 @@ import kotlinx.coroutines.yield
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionInviteLifecycleTest {
-    private val first = "omb_pair_" + "1".repeat(43)
-    private val second = "omb_pair_" + "2".repeat(43)
+    private val first = "aster_pair_" + "1".repeat(43)
+    private val second = "aster_pair_" + "2".repeat(43)
 
     private fun link(credential: String, host: String) =
         "aster://pair?address=$host:8810&token=$credential"

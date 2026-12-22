@@ -67,7 +67,7 @@ class PairingStateTest {
         hosts = listOf("192.168.1.42", "kes.tail1234.ts.net"),
     )
 
-    private val credential = "omb_pair_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg"
+    private val credential = "aster_pair_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg"
 
     /** `Saver.save` is a member extension: both receivers have to be implicit. */
     private fun saved(pending: PendingPairing?): String? =
@@ -86,7 +86,7 @@ class PairingStateTest {
         val encoded = saved(pending)
         assertTrue(encoded != null && encoded.isNotEmpty())
         assertFalse(encoded!!.contains(credential), "the credential reached saved state: $encoded")
-        assertFalse(encoded.contains("omb_pair_"), "a credential prefix reached saved state: $encoded")
+        assertFalse(encoded.contains("aster_pair_"), "a credential prefix reached saved state: $encoded")
         assertFalse(encoded.contains("123456"), "the six-digit code reached saved state: $encoded")
         assertFalse(encoded.contains(requestId), "the pair request id reached saved state: $encoded")
     }
@@ -203,7 +203,7 @@ class PairingStateTest {
 }
 
 class PairingSecretStoreTest {
-    private val credential = "omb_pair_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg"
+    private val credential = "aster_pair_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg"
 
     @Test
     fun `a handle only answers in the store that minted it`() {
@@ -217,9 +217,9 @@ class PairingSecretStoreTest {
     fun `a stale handle gets nothing`() {
         val secrets = PairingSecretStore()
         val first = secrets.openIdle(credential)
-        val second = secrets.openIdle("omb_pair_second")
+        val second = secrets.openIdle("aster_pair_second")
         assertNull(secrets.credential(first))
-        assertEquals("omb_pair_second", secrets.credential(second))
+        assertEquals("aster_pair_second", secrets.credential(second))
     }
 
     @Test
@@ -263,11 +263,11 @@ class PairingSecretStoreTest {
         // credential the user had just scanned and never redeemed (§6).
         val secrets = PairingSecretStore()
         val finishing = secrets.openIdle(credential)
-        val newer = secrets.openIdle("omb_pair_second")
+        val newer = secrets.openIdle("aster_pair_second")
 
         secrets.clear(finishing)
 
-        assertEquals("omb_pair_second", secrets.credential(newer))
+        assertEquals("aster_pair_second", secrets.credential(newer))
         assertTrue(secrets.owns(newer))
     }
 
@@ -294,7 +294,7 @@ class PairingSecretStoreTest {
         assertTrue(secrets.isRedeeming())
 
         assertNull(
-            secrets.open("omb_pair_arriving_during_the_commit"),
+            secrets.open("aster_pair_arriving_during_the_commit"),
             "a deep link opened a credential slot while the first one was being redeemed",
         )
         // And the attempt still has the credential it is redeeming.
@@ -311,7 +311,7 @@ class PairingSecretStoreTest {
         val active = secrets.openIdle(credential)
         assertTrue(secrets.beginAttempt(active))
 
-        assertNull(secrets.open("omb_pair_a_completely_different_credential"))
+        assertNull(secrets.open("aster_pair_a_completely_different_credential"))
         assertNull(secrets.open(), "a typed computer got a slot during the commit")
     }
 
@@ -331,15 +331,15 @@ class PairingSecretStoreTest {
         secrets.endAttempt(active)
 
         assertFalse(secrets.isRedeeming())
-        val next = assertNotNull(secrets.open("omb_pair_second"), "retry and deep links never resumed")
-        assertEquals("omb_pair_second", secrets.credential(next))
+        val next = assertNotNull(secrets.open("aster_pair_second"), "retry and deep links never resumed")
+        assertEquals("aster_pair_second", secrets.credential(next))
     }
 
     @Test
     fun `only the attempt that owns the slot can claim or release it`() {
         val secrets = PairingSecretStore()
         val stale = secrets.openIdle(credential)
-        val current = secrets.openIdle("omb_pair_second")
+        val current = secrets.openIdle("aster_pair_second")
 
         assertFalse(secrets.beginAttempt(stale), "a stale handle claimed the current slot")
         assertFalse(secrets.beginAttempt(null))
@@ -364,7 +364,7 @@ class PairingSecretStoreTest {
         secrets.clear(abandoned)
 
         assertFalse(secrets.isRedeeming())
-        assertNotNull(secrets.open("omb_pair_second"))
+        assertNotNull(secrets.open("aster_pair_second"))
     }
 
     @Test
@@ -406,8 +406,8 @@ class PairingSecretStoreTest {
 class PairingInviteTransactionTest {
     private val active = Connection(id = "a", name = "Computer A", host = "192.168.1.42", port = 8810)
     private val other = Connection(id = "b", name = "Computer B", host = "192.168.1.99", port = 8810)
-    private val activeCredential = "omb_pair_" + "a".repeat(43)
-    private val arriving = "omb_pair_" + "b".repeat(43)
+    private val activeCredential = "aster_pair_" + "a".repeat(43)
+    private val arriving = "aster_pair_" + "b".repeat(43)
 
     /** A slot mid-redemption: what the screen looks like while Connect is spinning. */
     private fun redeeming(): Pair<PairingSecretStore, PendingPairing> {
@@ -525,7 +525,7 @@ class PairingInviteTransactionTest {
         assertEquals(0, consumed)
         assertFalse(secrets.isRedeeming())
         // Released for real: the next invitation opens a slot again.
-        assertNotNull(secrets.open("omb_pair_later"))
+        assertNotNull(secrets.open("aster_pair_later"))
     }
 
     @Test
@@ -593,7 +593,7 @@ class PairingConfirmationTest {
         port = 8810,
     )
 
-    private val credential = "omb_pair_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg"
+    private val credential = "aster_pair_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg"
 
     private fun scanned(secrets: PairingSecretStore) =
         secrets.openingIdle(connection, fromScan = true, credential = credential)

@@ -17,7 +17,7 @@ afterEach(async () => {
   for (const directory of directories.splice(0)) await removeTempDir(directory);
 });
 const directory = () => { const value = mkdtempSync(join(tmpdir(), "omb-hosted-models-")); directories.push(value); return value; };
-const token = `omb_workspace_${"a".repeat(43)}`;
+const token = `aster_workspace_${"a".repeat(43)}`;
 const env = () => ({ OMB_ADMIN_URL: "https://admin.example.test", OMB_PUBLIC_URL: "https://fixture.example.test", OMB_ADMIN_WORKSPACE: "fixture", OMB_ADMIN_MEMBERSHIP: "portal",
   OMB_HOSTED_MODEL_TOKEN: token, OMB_HOSTED_MODELS: JSON.stringify({ anthropic: ["claude-fixture"], openai: ["gpt-fixture"], openrouter: ["provider/fixture"] }) });
 

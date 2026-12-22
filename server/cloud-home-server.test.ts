@@ -23,7 +23,7 @@ import { freePortBlock } from "./testing/ports.ts";
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const HOST = "omb-t-0123456789ab.fly.dev";
 const secret = randomBytes(32).toString("base64url");
-const token = `omb_cloudai_${randomBytes(32).toString("base64url")}`;
+const token = `aster_cloudai_${randomBytes(32).toString("base64url")}`;
 const gateway = {
   OMB_HOSTED_MODEL_URL: "https://cloud.example.test/api/cloud/gateway/g0123456789abcdef0123456789abcd",
   OMB_HOSTED_MODEL_TOKEN: token,
@@ -34,10 +34,10 @@ const included = {
   OMB_CLOUD_BOAT_URL: "https://cloud.example.test/api/cloud/services/boat/api/box/v1",
   OMB_CLOUD_BOAT_TOKEN: `box_omb_${randomBytes(24).toString("base64url")}`,
   OMB_CLOUD_VOICE_URL: "https://cloud.example.test/api/cloud/services/voice/v1",
-  OMB_CLOUD_VOICE_TOKEN: `omb_voice_${randomBytes(24).toString("base64url")}`,
+  OMB_CLOUD_VOICE_TOKEN: `aster_voice_${randomBytes(24).toString("base64url")}`,
   OMB_TTS_DEFAULT_VOICE: "preset0voice0id",
   OMB_CLOUD_DECIDER_URL: "https://cloud.example.test/api/cloud/services/decider",
-  OMB_CLOUD_DECIDER_TOKEN: `omb_decide_${randomBytes(32).toString("base64url")}`,
+  OMB_CLOUD_DECIDER_TOKEN: `aster_decide_${randomBytes(32).toString("base64url")}`,
 };
 const includedTokens = [included.OMB_CLOUD_BOAT_TOKEN, included.OMB_CLOUD_VOICE_TOKEN, included.OMB_CLOUD_DECIDER_TOKEN];
 let home: string;
@@ -191,7 +191,7 @@ async function mintBrowserSignIn(owner = "ada@example.test"): Promise<string> {
     "x-omb-cloud-signature": `v1=${cloudPairingSignature(secret, timestamp, nonce, body)}`,
   }, body: JSON.parse(body) });
   expect(granted.status, JSON.stringify(granted.body)).toBe(200);
-  expect(granted.body).toMatchObject({ purpose: "browser", credential: expect.stringMatching(/^omb_pair_/) });
+  expect(granted.body).toMatchObject({ purpose: "browser", credential: expect.stringMatching(/^aster_pair_/) });
   expect(granted.body).not.toHaveProperty("code");
   return granted.body.credential as string;
 }

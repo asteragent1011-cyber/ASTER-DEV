@@ -39,7 +39,7 @@ class ClientTest {
     fun pairingUsesTheRightCredentialFieldAndNoAuthorization() = runBlocking {
         server.enqueue(json(fixtureText("pair-response")))
         val older = CompanionClient.pair(connection, "004209", "Ada's phone")
-        assertTrue(older.token.startsWith("omb_"))
+        assertTrue(older.token.startsWith("aster_"))
         server.takeRequest().let { request ->
             assertEquals("POST", request.method)
             assertEquals("/api/pair", request.path)
@@ -50,7 +50,7 @@ class ClientTest {
             )
         }
 
-        val token = "omb_pair_" + "a".repeat(43)
+        val token = "aster_pair_" + "a".repeat(43)
         server.enqueue(json(fixtureText("pair-response")))
         CompanionClient.pair(connection, token, "Ada's phone")
         val body = stringBody(server.takeRequest().body.readUtf8())

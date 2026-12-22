@@ -199,7 +199,7 @@ class PairingClientTest {
             stub.client,
         )
 
-        assertEquals("omb_device", outcome.response.token)
+        assertEquals("aster_device", outcome.response.token)
         assertEquals(listOf(requestId, requestId), stub.pairRequests.map { it.stringBody("pairRequestId") })
     }
 
@@ -286,7 +286,7 @@ class PairingClientTest {
         )
 
         assertEquals("192.168.1.42", outcome.connection.host)
-        assertEquals("omb_device", outcome.response.token)
+        assertEquals("aster_device", outcome.response.token)
         assertTrue(stub.requests.all { it.url.host == "192.168.1.42" })
         assertEquals("004209", stub.pairRequests.single().stringBody("code"))
     }
@@ -301,7 +301,7 @@ class PairingClientTest {
             200,
         )
         val pairedWithHostedFirst = """{
-            "token":"omb_device",
+            "token":"aster_device",
             "device":{"id":"d","name":"Pixel","createdAt":1,"lastSeenAt":1},
             "serverName":"Mac",
             "endpoints":[
@@ -411,10 +411,10 @@ class PairingClientTest {
     }
 
     private companion object {
-        const val CREDENTIAL = "omb_pair_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        const val CREDENTIAL = "aster_pair_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         const val HEALTH = """{"app":"aster","pid":42,"static":true}"""
         const val PAIRED =
-            """{"token":"omb_device","device":{"id":"d","name":"Pixel","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["192.168.1.42"]}"""
+            """{"token":"aster_device","device":{"id":"d","name":"Pixel","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["192.168.1.42"]}"""
     }
 }
 

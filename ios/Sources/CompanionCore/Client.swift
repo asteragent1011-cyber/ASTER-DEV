@@ -47,7 +47,7 @@ public struct Connection: Codable, Hashable, Identifiable, Sendable {
     public var companionDeviceId: String?
     /// Set when this connection was paired against the server's own sessions
     /// (`openmausbot serve` / the Docker stack) rather than the desktop's
-    /// companion sidecar: the bearer is an `omb_sess_` token whose scopes
+    /// companion sidecar: the bearer is an `aster_sess_` token whose scopes
     /// say what the app may administer. Absent on connections saved before
     /// servers could be paired directly.
     public var serverEnvironmentId: String?
@@ -361,7 +361,7 @@ public struct PairingInvite: Equatable, Sendable {
     }
 
     /// A server pairing code, normalized: exactly 12 symbols from the
-    /// server's alphabet, dashes optional. Six-digit codes and `omb_pair_`
+    /// server's alphabet, dashes optional. Six-digit codes and `aster_pair_`
     /// tokens are the companion's and return nil. So does a code with a
     /// character the alphabet does not have — the server would refuse it
     /// and count the attempt towards its lockout, so it is refused here,
@@ -374,9 +374,9 @@ public struct PairingInvite: Equatable, Sendable {
 
     private static func credential(from values: [String: String]) -> String? {
         if let token = values["token"] {
-            guard token.hasPrefix("omb_pair_"),
+            guard token.hasPrefix("aster_pair_"),
                   token.utf8.count == 52,
-                  token.dropFirst("omb_pair_".count).utf8.allSatisfy({
+                  token.dropFirst("aster_pair_".count).utf8.allSatisfy({
                       (48...57).contains($0) || (65...90).contains($0) ||
                       (97...122).contains($0) || $0 == 45 || $0 == 95
                   })

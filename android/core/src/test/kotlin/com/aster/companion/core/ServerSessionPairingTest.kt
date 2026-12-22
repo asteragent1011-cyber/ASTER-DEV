@@ -23,10 +23,10 @@ class ServerSessionPairingTest {
             assertEquals("headless mini", saved.name)
             assertEquals("env-fixture", saved.serverEnvironmentId)
             assertEquals(listOf("client"), saved.serverScopes)
-            assertEquals("omb_sess_fixture", fixture.tokens.values[saved.id])
+            assertEquals("aster_sess_fixture", fixture.tokens.values[saved.id])
             val serialized = CompanionJson.encodeToString(saved)
             assertFalse(serialized.contains("ABCDEFGHJKLM"))
-            assertFalse(serialized.contains("omb_sess_fixture"))
+            assertFalse(serialized.contains("aster_sess_fixture"))
             assertEquals(saved, CompanionJson.decodeFromString<Connection>(serialized))
             val post = fixture.requests.single { it.url.encodedPath == "/api/auth/pair" }
             assertNull(post.header("Authorization"))
@@ -193,13 +193,13 @@ class ServerSessionPairingTest {
         val requests = CopyOnWriteArrayList<Request>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val store = Store(saved, extraSaved)
-        val tokens = Tokens().apply { listOfNotNull(saved, extraSaved).forEach { values[it.id] = "omb_sess_fixture" } }
+        val tokens = Tokens().apply { listOfNotNull(saved, extraSaved).forEach { values[it.id] = "aster_sess_fixture" } }
         @Volatile var streamStarts = 0
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             requests += request
             val (status, body) = response(request) ?: if (request.url.encodedPath == "/api/auth/pair") {
-                200 to """{"token":"omb_sess_fixture","session":{"id":"s1","label":"Pixel","scopes":["client"]},"environment":{"environmentId":"env-fixture","label":"headless mini"}}"""
+                200 to """{"token":"aster_sess_fixture","session":{"id":"s1","label":"Pixel","scopes":["client"]},"environment":{"environmentId":"env-fixture","label":"headless mini"}}"""
             } else {
                 200 to """{"environmentId":"env-fixture","label":"headless mini"}"""
             }

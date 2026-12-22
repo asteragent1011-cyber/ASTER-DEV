@@ -6,7 +6,7 @@ import XCTest
 
 final class DeepLinkTests: XCTestCase {
     func testParsesADesktopPairingInvite() throws {
-        let token = "omb_pair_" + String(repeating: "a", count: 43)
+        let token = "aster_pair_" + String(repeating: "a", count: 43)
         let url = try XCTUnwrap(URL(string: "aster://pair?address=macbook.tail1234.ts.net%3A8810&token=\(token)&code=004209&name=Milind%27s%20Mac"))
         guard case let .pairing(invite) = CompanionDeepLink.parse(url) else {
             return XCTFail("expected a pairing link")

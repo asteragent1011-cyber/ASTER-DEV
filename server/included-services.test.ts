@@ -14,9 +14,9 @@ const cloud = {
   OMB_CLOUD_BOAT_URL: RELAY_BOAT,
   OMB_CLOUD_BOAT_TOKEN: "box_omb_included",
   OMB_CLOUD_VOICE_URL: RELAY_VOICE,
-  OMB_CLOUD_VOICE_TOKEN: "omb_voice_included",
+  OMB_CLOUD_VOICE_TOKEN: "aster_voice_included",
   OMB_CLOUD_DECIDER_URL: RELAY_DECIDER,
-  OMB_CLOUD_DECIDER_TOKEN: "omb_decide_included",
+  OMB_CLOUD_DECIDER_TOKEN: "aster_decide_included",
 };
 
 describe("Boat credential", () => {
@@ -49,8 +49,8 @@ describe("Boat credential", () => {
 
 describe("ElevenLabs credential", () => {
   it("falls back to the included token, sent only to the relay, when there is no own key", () => {
-    expect(voiceCredential(undefined, cloud)).toEqual({ token: "omb_voice_included", api: RELAY_VOICE, included: true });
-    expect(voiceCredential(undefined, { OMB_CLOUD_VOICE_TOKEN: "omb_voice_included" })).toBeNull();
+    expect(voiceCredential(undefined, cloud)).toEqual({ token: "aster_voice_included", api: RELAY_VOICE, included: true });
+    expect(voiceCredential(undefined, { OMB_CLOUD_VOICE_TOKEN: "aster_voice_included" })).toBeNull();
   });
 
   it("uses the person's own key, sent only to ElevenLabs", () => {
@@ -61,7 +61,7 @@ describe("ElevenLabs credential", () => {
 
   it("never mixes the two services' tokens", () => {
     expect(voiceCredential("box_omb_included", cloud)).toMatchObject({ api: "https://api.elevenlabs.io/v1", included: false });
-    expect(boatCredential(undefined, { OMB_CLOUD_VOICE_URL: RELAY_VOICE, OMB_CLOUD_VOICE_TOKEN: "omb_voice_included" })).toBeNull();
+    expect(boatCredential(undefined, { OMB_CLOUD_VOICE_URL: RELAY_VOICE, OMB_CLOUD_VOICE_TOKEN: "aster_voice_included" })).toBeNull();
   });
 });
 
@@ -72,7 +72,7 @@ describe("Jev credential", () => {
   it("falls back to the included token, sent only to the relay's one route, when there is no own key", () => {
     for (const own of [undefined, "", "   "]) {
       const credential = deciderCredential(own, undefined, cloud);
-      expect(credential).toEqual({ token: "omb_decide_included", api: RELAY_DECIDER, included: true });
+      expect(credential).toEqual({ token: "aster_decide_included", api: RELAY_DECIDER, included: true });
       expect(endpoint(credential)).toBe(`${RELAY_DECIDER}/v1/systemone`);
     }
   });
@@ -87,24 +87,24 @@ describe("Jev credential", () => {
   });
 
   it("sends the included token only to the relay, whatever base URL is set for own keys", () => {
-    expect(deciderCredential(undefined, "http://127.0.0.1:9", cloud)).toMatchObject({ token: "omb_decide_included", included: true });
+    expect(deciderCredential(undefined, "http://127.0.0.1:9", cloud)).toMatchObject({ token: "aster_decide_included", included: true });
     expect(endpoint(deciderCredential(undefined, "http://127.0.0.1:9", cloud))).toBe(`${RELAY_DECIDER}/v1/systemone`);
     // Pasted back as if it were an own key, it still goes only to the relay.
-    expect(endpoint(deciderCredential("omb_decide_included", undefined, cloud))).toBe(`${RELAY_DECIDER}/v1/systemone`);
+    expect(endpoint(deciderCredential("aster_decide_included", undefined, cloud))).toBe(`${RELAY_DECIDER}/v1/systemone`);
   });
 
   it("is included only when both the relay URL and the token are set", () => {
     expect(deciderCredential(undefined, undefined, {})).toBeNull();
-    expect(deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_TOKEN: "omb_decide_included" })).toBeNull();
+    expect(deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_TOKEN: "aster_decide_included" })).toBeNull();
     expect(deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_URL: RELAY_DECIDER })).toBeNull();
     expect(deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_URL: RELAY_DECIDER, OMB_CLOUD_DECIDER_TOKEN: "  " })).toBeNull();
-    const slashed = deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_URL: `${RELAY_DECIDER}/`, OMB_CLOUD_DECIDER_TOKEN: " omb_decide_included " });
-    expect(slashed).toEqual({ token: "omb_decide_included", api: RELAY_DECIDER, included: true });
+    const slashed = deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_URL: `${RELAY_DECIDER}/`, OMB_CLOUD_DECIDER_TOKEN: " aster_decide_included " });
+    expect(slashed).toEqual({ token: "aster_decide_included", api: RELAY_DECIDER, included: true });
   });
 
   it("uses the relay URL as it is: the final URL is exactly <OMB_CLOUD_DECIDER_URL>/v1/systemone", () => {
     for (const url of [RELAY_DECIDER, "https://relay.example.test/v1", "https://relay.example.test/a/v1/b"]) {
-      const credential = deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_URL: url, OMB_CLOUD_DECIDER_TOKEN: "omb_decide_included" });
+      const credential = deciderCredential(undefined, undefined, { OMB_CLOUD_DECIDER_URL: url, OMB_CLOUD_DECIDER_TOKEN: "aster_decide_included" });
       expect(credential?.api).toBe(url);
       expect(endpoint(credential)).toBe(`${url}/v1/systemone`);
     }
@@ -113,7 +113,7 @@ describe("Jev credential", () => {
   it("never takes another service's relay token", () => {
     const { OMB_CLOUD_DECIDER_URL: _url, OMB_CLOUD_DECIDER_TOKEN: _token, ...others } = cloud;
     expect(deciderCredential(undefined, undefined, others)).toBeNull();
-    expect(boatCredential(undefined, { OMB_CLOUD_DECIDER_URL: RELAY_DECIDER, OMB_CLOUD_DECIDER_TOKEN: "omb_decide_included" })).toBeNull();
+    expect(boatCredential(undefined, { OMB_CLOUD_DECIDER_URL: RELAY_DECIDER, OMB_CLOUD_DECIDER_TOKEN: "aster_decide_included" })).toBeNull();
   });
 });
 
@@ -136,8 +136,8 @@ describe("holdIncludedServices", () => {
     expect(process.env.OMB_CLOUD_BOAT_URL).toBe(RELAY_BOAT);
     expect(process.env.OMB_CLOUD_DECIDER_URL).toBe(RELAY_DECIDER);
     expect(services.boatCredential(undefined)).toEqual({ token: "box_omb_included", api: RELAY_BOAT, included: true });
-    expect(services.voiceCredential(undefined)).toEqual({ token: "omb_voice_included", api: RELAY_VOICE, included: true });
-    expect(services.deciderCredential(undefined, undefined)).toEqual({ token: "omb_decide_included", api: RELAY_DECIDER, included: true });
+    expect(services.voiceCredential(undefined)).toEqual({ token: "aster_voice_included", api: RELAY_VOICE, included: true });
+    expect(services.deciderCredential(undefined, undefined)).toEqual({ token: "aster_decide_included", api: RELAY_DECIDER, included: true });
     // The person's own key still wins, and still goes only to the provider.
     expect(services.boatCredential("box_own")).toMatchObject({ token: "box_own", included: false });
     expect(services.voiceCredential("sk-own")).toMatchObject({ token: "sk-own", included: false });

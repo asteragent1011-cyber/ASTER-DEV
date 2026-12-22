@@ -221,7 +221,7 @@ describe("CLI startup lifecycle", () => {
     const pairingUrl = `${origin}/pair#code=${code}`;
     // A real server mints both encodings of one window; Android can only scan
     // the aster:// one (android/core Connection.kt).
-    const credential = `omb_pair_${"a".repeat(43)}`;
+    const credential = `aster_pair_${"a".repeat(43)}`;
     const inviteUrl = `aster://pair?address=${encodeURIComponent(origin)}&token=${credential}&name=fixture`;
     let healthRequests = 0;
     const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {

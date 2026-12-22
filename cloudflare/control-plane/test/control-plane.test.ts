@@ -355,7 +355,7 @@ describe("Better Auth email OTP and bearer boundary", () => {
   it("requires account bearers and never confuses installation credentials", async () => {
     expect((await call("/v1/me")).status).toBe(401);
     expect((await call("/v1/me", { token: "not-a-signed-session" })).status).toBe(401);
-    expect((await call("/v1/me", { token: "omb_install_AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" })).status).toBe(401);
+    expect((await call("/v1/me", { token: "aster_install_AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" })).status).toBe(401);
 
     const account = await signIn("auth-boundary@example.com");
     expect((await call("/v1/installations/self", { token: account.token })).status).toBe(401);
@@ -366,7 +366,7 @@ describe("installation lifecycle", () => {
   it("registers once, stores no raw credential, and serves installation self", async () => {
     const account = await signIn("owner@example.com");
     const created = await createInstall(account.token, "mac-stable-1");
-    expect(created.credential).toMatch(/^omb_install_[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/);
+    expect(created.credential).toMatch(/^aster_install_[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/);
     expect(created.credentialExpiresAt).toBeGreaterThan(Date.now() + 89 * 24 * 60 * 60 * 1_000);
 
     const stored = await env.DB.prepare(

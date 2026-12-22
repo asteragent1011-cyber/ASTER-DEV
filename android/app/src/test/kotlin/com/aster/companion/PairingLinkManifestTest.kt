@@ -15,7 +15,7 @@ import org.w3c.dom.Element
  * The §6 guarantee for a pairing deep link lives in the manifest, so that is
  * where it is checked.
  *
- * A URL carrying `omb_pair_…` must never reach an Activity whose launching Intent
+ * A URL carrying `aster_pair_…` must never reach an Activity whose launching Intent
  * the system keeps: the ActivityManager hands that Intent back when it restarts
  * the Activity after a process kill, and under the default `persistRootOnly` it
  * writes a *root* Activity's Intent to task state that survives a reboot. Either
@@ -206,7 +206,7 @@ class PairingLinkTest {
  * prevent. `noHistory` and `persistNever` do not close that in-memory race.
  */
 class PairingHandoffTest {
-    private val url = "aster://pair?address=10.0.0.2:8810&token=omb_pair_secret"
+    private val url = "aster://pair?address=10.0.0.2:8810&token=aster_pair_secret"
 
     @Test
     fun `the record is finishing before the credential is delivered`() {

@@ -554,7 +554,7 @@ describe("Chatterbox (local server)", () => {
 // own key wins and goes only to ElevenLabs; without one, the included token
 // goes only to the relay.
 describe("included voice", () => {
-  const INCLUDED = "omb_voice_included-relay-token";
+  const INCLUDED = "aster_voice_included-relay-token";
   const relayed = () => seen.filter((request) => request.url.startsWith("/relay/"));
   const direct = () => seen.filter((request) => !request.url.startsWith("/relay/"));
 

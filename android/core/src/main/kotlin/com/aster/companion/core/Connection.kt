@@ -439,8 +439,9 @@ data class PairingInvite(val connection: Connection, val credential: String) {
 
         private fun credential(values: Map<String, String>): String? {
             values["token"]?.let { token ->
-                val suffix = token.removePrefix("omb_pair_")
-                if (!token.startsWith("omb_pair_") || token.toByteArray().size != 52 || suffix.length != 43) {
+                val prefix = "aster_pair_"
+                val suffix = token.removePrefix(prefix)
+                if (!token.startsWith(prefix) || token.toByteArray().size != prefix.length + 43 || suffix.length != 43) {
                     return null
                 }
                 if (suffix.all { it.isLetterOrDigit() && it.code < 128 || it == '-' || it == '_' }) return token

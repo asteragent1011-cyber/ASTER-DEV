@@ -10,7 +10,7 @@ import {
 } from "./control-plane-client.mjs";
 
 const ACCOUNT = `signed.${"a".repeat(40)}`;
-const INSTALL = `omb_install_${"a".repeat(22)}.${"b".repeat(43)}`;
+const INSTALL = `aster_install_${"a".repeat(22)}.${"b".repeat(43)}`;
 const INSTALL_ID = "11111111-1111-4111-8111-111111111111";
 const jsonResponse = (body, init = {}) =>
   new Response(JSON.stringify(body), {
@@ -174,7 +174,7 @@ describe("control-plane desktop client", () => {
   });
 
   it("recovers a lost installation credential by rotating the matching identity", async () => {
-    const rotated = `omb_install_${"c".repeat(22)}.${"d".repeat(43)}`;
+    const rotated = `aster_install_${"c".repeat(22)}.${"d".repeat(43)}`;
     const fetchImpl = vi.fn(async (url, init) => {
       if (url.endsWith("/v1/installations")) {
         return jsonResponse({

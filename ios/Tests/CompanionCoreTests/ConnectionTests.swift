@@ -66,7 +66,7 @@ final class ConnectionTests: XCTestCase {
     }
 
     func testParsesADesktopPairingInvite() throws {
-        let token = "omb_pair_" + String(repeating: "a", count: 43)
+        let token = "aster_pair_" + String(repeating: "a", count: 43)
         let secretKey = "BIPBQ12_dWnF1DZLsTZO3Vg0NGjds5-jp9h3jhjr2To7bJelczS0LM82rfXV68PmSJhz2ePosj3fL974XckCpDU"
         let url = try XCTUnwrap(URL(string: "aster://pair?address=macbook.tail1234.ts.net%3A8810&token=\(token)&code=004209&name=Milind%27s%20Mac&secretKey=\(secretKey)"))
         let invite = try XCTUnwrap(PairingInvite.parse(url))
@@ -78,7 +78,7 @@ final class ConnectionTests: XCTestCase {
     }
 
     func testRejectsAPresentButInvalidSecureEntryKey() throws {
-        let token = "omb_pair_" + String(repeating: "a", count: 43)
+        let token = "aster_pair_" + String(repeating: "a", count: 43)
         let invalid = try XCTUnwrap(URL(string:
             "aster://pair?address=mac.local&token=\(token)&secretKey=not-a-p256-key"))
         XCTAssertNil(PairingInvite.parse(invalid))
@@ -131,7 +131,7 @@ final class ConnectionTests: XCTestCase {
             ["url": "http://mac.tail1234.ts.net:8810", "kind": "tailnet", "priority": 100] as [String: Any],
         ]
         let encoded = try Self.base64URL(JSONSerialization.data(withJSONObject: routes))
-        let token = "omb_pair_" + String(repeating: "a", count: 43)
+        let token = "aster_pair_" + String(repeating: "a", count: 43)
         let url = try XCTUnwrap(URL(string:
             "aster://pair?address=192.168.1.42%3A8810&token=\(token)&endpoints=\(encoded)"))
 
@@ -146,7 +146,7 @@ final class ConnectionTests: XCTestCase {
     }
 
     func testRejectsMalformedOrDowngradedTypedEndpoints() throws {
-        let token = "omb_pair_" + String(repeating: "a", count: 43)
+        let token = "aster_pair_" + String(repeating: "a", count: 43)
         for routes in [
             [["url": "http://public.example", "kind": "hosted", "priority": 0]],
             [["url": "https://user:secret@public.example", "kind": "hosted", "priority": 0]],
@@ -203,13 +203,13 @@ final class ConnectionTests: XCTestCase {
     }
 
     func testAPairResponseWithAndWithoutHostsDecodes() throws {
-        let older = Data(#"{"token":"omb_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac"}"#.utf8)
+        let older = Data(#"{"token":"aster_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac"}"#.utf8)
         XCTAssertNil(try JSONDecoder().decode(PairResponse.self, from: older).hosts)
 
-        let newer = Data(#"{"token":"omb_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["a.ts.net","192.168.1.42"]}"#.utf8)
+        let newer = Data(#"{"token":"aster_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["a.ts.net","192.168.1.42"]}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(PairResponse.self, from: newer).hosts, ["a.ts.net", "192.168.1.42"])
 
-        let typed = Data(#"{"token":"omb_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","endpoints":[{"url":"https://mac.example","kind":"hosted","priority":0}]}"#.utf8)
+        let typed = Data(#"{"token":"aster_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","endpoints":[{"url":"https://mac.example","kind":"hosted","priority":0}]}"#.utf8)
         let response = try JSONDecoder().decode(PairResponse.self, from: typed)
         XCTAssertEqual(response.endpoints?.first?.url, "https://mac.example")
         XCTAssertEqual(response.endpoints?.first?.kind, .hosted)

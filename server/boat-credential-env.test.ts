@@ -33,7 +33,7 @@ describe("boatCredentialEnv", () => {
       OMB_CLOUD_BOAT_URL: "https://cloud.example.test/api/cloud/services/boat/api/box/v1",
       OMB_CLOUD_BOAT_TOKEN: "box_omb_included-relay-token",
       OMB_CLOUD_VOICE_URL: "https://cloud.example.test/api/cloud/services/voice/v1",
-      OMB_CLOUD_VOICE_TOKEN: "omb_voice_included-relay-token",
+      OMB_CLOUD_VOICE_TOKEN: "aster_voice_included-relay-token",
     };
     expect(boatCredentialEnv({} as AppConfig, env)).toEqual({ OPENAI_API_KEY: "sk-openai" });
   });

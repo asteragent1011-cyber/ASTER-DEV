@@ -213,7 +213,7 @@ class ConnectionTest {
 
     @Test
     fun parsesADesktopPairingInvite() {
-        val token = "omb_pair_" + "a".repeat(43)
+        val token = "aster_pair_" + "a".repeat(43)
         val invite = PairingInvite.parse(
             URI("aster://pair?address=macbook.tail1234.ts.net%3A8810&token=$token&code=004209&name=Milind%27s%20Mac"),
         )!!
@@ -260,7 +260,7 @@ class ConnectionTest {
               {"url":"https://mac.example","kind":"hosted","priority":999}
             ]
         """.trimIndent()
-        val token = "omb_pair_" + "a".repeat(43)
+        val token = "aster_pair_" + "a".repeat(43)
         val invite = assertNotNull(PairingInvite.parse(URI(
             "aster://pair?address=192.168.1.42%3A8810&token=$token&endpoints=${base64Url(routes)}",
         )))
@@ -276,7 +276,7 @@ class ConnectionTest {
 
     @Test
     fun presentButInvalidTypedEndpointsRejectTheWholeInvite() {
-        val token = "omb_pair_" + "a".repeat(43)
+        val token = "aster_pair_" + "a".repeat(43)
         val invalidRoutes = listOf(
             """[{"url":"http://public.example","kind":"hosted","priority":0}]""",
             """[{"url":"https://public.example","kind":"future-transport","priority":0}]""",
@@ -344,15 +344,15 @@ class ConnectionTest {
     @Test
     fun pairResponseWithAndWithoutHostsDecodes() {
         val older = CompanionJson.decodeFromString<PairResponse>(
-            """{"token":"omb_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac"}""",
+            """{"token":"aster_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac"}""",
         )
         assertNull(older.hosts)
         val newer = CompanionJson.decodeFromString<PairResponse>(
-            """{"token":"omb_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["a.ts.net","192.168.1.42"]}""",
+            """{"token":"aster_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["a.ts.net","192.168.1.42"]}""",
         )
         assertEquals(listOf("a.ts.net", "192.168.1.42"), newer.hosts)
         val typed = CompanionJson.decodeFromString<PairResponse>(
-            """{"token":"omb_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","endpoints":[{"url":"https://mac.example","kind":"hosted","priority":0}]}""",
+            """{"token":"aster_x","device":{"id":"d","name":"p","createdAt":1,"lastSeenAt":1},"serverName":"Mac","endpoints":[{"url":"https://mac.example","kind":"hosted","priority":0}]}""",
         )
         assertEquals("https://mac.example", typed.endpoints?.first()?.url)
         assertEquals(CompanionEndpointKind.HOSTED, typed.endpoints?.first()?.kind)

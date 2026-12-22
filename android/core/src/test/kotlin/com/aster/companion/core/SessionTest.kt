@@ -127,14 +127,14 @@ class SessionTest {
 
         session.pair(
             Connection(name = "invite", host = "192.168.1.2", port = 8810),
-            "omb_pair_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM",
+            "aster_pair_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM",
         )
         advanceUntilIdle()
 
-        assertEquals("omb_pair_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM", pairedCredential)
+        assertEquals("aster_pair_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM", pairedCredential)
         assertEquals("device-token-abc", tokens.saved[connections.saved!!.id])
         assertEquals("Ada's Mac", connections.saved!!.name)
-        assertTrue(tokens.saved.values.none { it.startsWith("omb_pair_") })
+        assertTrue(tokens.saved.values.none { it.startsWith("aster_pair_") })
     }
 
     @Test
@@ -1101,7 +1101,7 @@ class SessionTest {
         )
         // Deep link arrives while restore is still suspended.
         session.receivePairingURL(
-            "aster://pair?address=10.0.0.1:8810&token=omb_pair_" + "a".repeat(43),
+            "aster://pair?address=10.0.0.1:8810&token=aster_pair_" + "a".repeat(43),
         )
         runCurrent()
         assertNull(session.pairingInvite.value)
@@ -1115,7 +1115,7 @@ class SessionTest {
 
     @Test
     fun routeFailureKeepsQrInviteAndReusesTheSameLogicalRequest() = runTest {
-        val qr = "omb_pair_" + "b".repeat(43)
+        val qr = "aster_pair_" + "b".repeat(43)
         val requestId = "4c825d5b-cf40-4db7-aac5-2455f805a8ec"
         var attempts = 0
         val requestIds = mutableListOf<String>()
@@ -1154,7 +1154,7 @@ class SessionTest {
 
     @Test
     fun authoritativeQrRejectionBurnsInviteAndRejectsReplay() = runTest {
-        val qr = "omb_pair_" + "e".repeat(43)
+        val qr = "aster_pair_" + "e".repeat(43)
         var attempts = 0
         val session = session(
             pairOutcomeFn = { _, _, _, _ ->
@@ -1271,7 +1271,7 @@ class SessionTest {
 
     @Test
     fun qrBurnedWhenSaveFailsAfterSuccessfulRedeem() = runTest {
-        val qr = "omb_pair_" + "c".repeat(43)
+        val qr = "aster_pair_" + "c".repeat(43)
         var attempts = 0
         val tokens = object : TokenStore by FakeTokenStore() {
             override suspend fun save(connectionId: String, token: String) {
@@ -1307,7 +1307,7 @@ class SessionTest {
 
     @Test
     fun cancelledQrAttemptCanResumeWithTheSameLogicalRequest() = runTest {
-        val qr = "omb_pair_" + "d".repeat(43)
+        val qr = "aster_pair_" + "d".repeat(43)
         val requestId = "d350b2ac-7f92-4f30-bf80-21e040c1494b"
         var attempts = 0
         val requestIds = mutableListOf<String>()
