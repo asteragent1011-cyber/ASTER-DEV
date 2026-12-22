@@ -1713,6 +1713,33 @@ describe("RoutineManager", () => {
     expect(retained.some((run) => run.id === "terminal-0")).toBe(false);
   });
 
+  it("shows a webhook only its own runs, and only their outcome", () => {
+    const h = harness();
+    h.setBot("busy");
+    const queued = h.manager.enqueueWebhook({
+      webhookId: "hook-phone",
+      webhookName: "Phone task",
+      prompt: "Tidy the inbox",
+      botId: "maus-phone",
+      runOn: "maus",
+      deliveryId: "delivery-phone",
+      receivedAt: 1_000,
+    });
+    expect(h.manager.webhookRun("hook-phone", queued.id)).toEqual({ runId: queued.id, status: "queued" });
+    expect(h.manager.webhookRun("hook-other", queued.id)).toBeNull();
+    expect(h.manager.webhookRun("hook-phone", "no-such-run")).toBeNull();
+
+    const internal = h.manager as unknown as { runs: RoutineRun[] };
+    Object.assign(internal.runs.find((run) => run.id === queued.id)!, {
+      status: "completed", startedAt: 1_100, finishedAt: 1_500, output: "Archived 12 newsletters.",
+    });
+    const finished = h.manager.webhookRun("hook-phone", queued.id);
+    expect(finished).toEqual({ runId: queued.id, status: "completed", output: "Archived 12 newsletters.", startedAt: 1_100, finishedAt: 1_500 });
+    // the projection carries the outcome, never the prompt or the bot
+    expect(finished).not.toHaveProperty("prompt");
+    expect(finished).not.toHaveProperty("botId");
+  });
+
   it("enforces only the optional run limit from the actual start time", async () => {
     const h = harness();
     const routine = h.manager.create({

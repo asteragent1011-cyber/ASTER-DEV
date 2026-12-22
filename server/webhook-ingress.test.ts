@@ -29,6 +29,14 @@ beforeAll(async () => {
       queued.push(input);
       return { id: `run-${queued.length}` };
     },
+    // Stands in for RoutineManager.webhookRun: every queued delivery is a run
+    // of the webhook that queued it, finished with a report.
+    lookupRun: (webhookId, runId) => {
+      const index = Number(runId.replace("run-", "")) - 1;
+      const input = queued[index];
+      if (!input || input.webhookId !== webhookId) return null;
+      return { runId, status: "completed", output: `Did: ${String(input.webhookName)}`, finishedAt: 1 };
+    },
   });
   const created = manager.create({ name: "Build event", prompt: "Review the build", botId: "maus-1" });
   endpointId = created.webhook.endpointId;
@@ -80,6 +88,26 @@ describe("webhook-only ingress", () => {
     expect(await retry.json()).toMatchObject({ accepted: true, duplicate: true, runId: "run-1" });
     expect(queued).toHaveLength(1);
     expect(queued[0]?.prompt).toContain("Event: push");
+  });
+
+  it("lets the sender read back its own run, and nothing else", async () => {
+    const credential = webhookCredential(ingress.baseUrl, endpointId, secret);
+    const sent = await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const { runId } = await sent.json() as { runId: string };
+
+    const viaPath = await fetch(`${credential.url}/runs/${runId}`);
+    expect(viaPath.status).toBe(200);
+    expect(await viaPath.json()).toEqual({ runId, status: "completed", output: "Did: Build event", finishedAt: 1 });
+    const viaBearer = await fetch(`${credential.endpointUrl}/runs/${runId}`, { headers: { authorization: `Bearer ${secret}` } });
+    expect(viaBearer.status).toBe(200);
+
+    expect((await fetch(`${credential.endpointUrl}/wrong-secret/runs/${runId}`)).status).toBe(401);
+    expect((await fetch(`${credential.url}/runs/run-9999`)).status).toBe(404);
+    expect((await fetch(`${credential.url}/runs/${runId}`, { method: "POST" })).status).toBe(405);
+
+    const other = manager.create({ name: "Other", prompt: "Other work", botId: "maus-1" });
+    const otherUrl = webhookCredential(ingress.baseUrl, other.webhook.endpointId, other.secret).url;
+    expect((await fetch(`${otherUrl}/runs/${runId}`)).status).toBe(404);
   });
 
   it("also accepts a bearer secret without putting it in the URL", async () => {

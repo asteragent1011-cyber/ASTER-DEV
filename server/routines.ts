@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { DATA_DIR } from "./config.ts";
 import type { RuntimeEvent } from "./contracts.ts";
+import type { WebhookRunStatus } from "./webhooks.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { GroupGoalRunStatus } from "../shared/group-goal-run.ts";
@@ -1263,6 +1264,20 @@ export class RoutineManager {
     const active = this.runs.find((run) => run.webhookId === webhookId && run.deliveryId === deliveryId &&
       ["queued", "running", "waiting"].includes(run.status));
     return active ? { id: active.id } : null;
+  }
+
+  /** A run one webhook started, projected to what its sender may see; null for
+   * a run that belongs to anything else. */
+  webhookRun(webhookId: string, runId: string): WebhookRunStatus | null {
+    const run = this.runs.find((candidate) => candidate.id === runId && candidate.webhookId === webhookId);
+    if (!run) return null;
+    const status: WebhookRunStatus = { runId: run.id, status: run.status };
+    if (run.output) status.output = run.output;
+    if (run.error) status.error = run.error;
+    if (run.attention) status.attention = run.attention;
+    if (run.startedAt !== undefined) status.startedAt = run.startedAt;
+    if (run.finishedAt !== undefined) status.finishedAt = run.finishedAt;
+    return status;
   }
 
   /** Queue webhook work through the same dispatcher as scheduled routines. */

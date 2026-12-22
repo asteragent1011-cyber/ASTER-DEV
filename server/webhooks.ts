@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import type { RoutineRunOn } from "./routines.ts";
+import type { RoutineRunOn, RoutineRunStatus } from "./routines.ts";
 import { parseJson, schemaIssue, type JsonValue } from "./schema.ts";
 
 export type WebhookTriggerInput = z.input<typeof triggerInputSchema>;
@@ -51,6 +51,20 @@ export interface WebhookReceiveResult {
   ignored?: boolean;
 }
 
+/** What a sender may learn about a run its own delivery started: enough to
+ * follow it to a result, nothing about the bot's other work. `output` is the
+ * run's final report, already redacted and capped by the routine runner. */
+export interface WebhookRunStatus {
+  runId: string;
+  status: RoutineRunStatus;
+  output?: string;
+  error?: string;
+  /** The question or approval the run is waiting on. */
+  attention?: string;
+  startedAt?: number;
+  finishedAt?: number;
+}
+
 export interface WebhookManagerOptions {
   file?: string;
   now?: () => number;
@@ -88,6 +102,8 @@ export interface WebhookManagerOptions {
   resolvePostThread?: (trigger: WebhookTrigger, forceNew: boolean) => string | undefined;
   /** The execution store commits this identity together with the queued run. */
   findRun?: (webhookId: string, deliveryId: string) => { id: string } | null;
+  /** A run this webhook started, or null for any other run id. */
+  lookupRun?: (webhookId: string, runId: string) => WebhookRunStatus | null;
 }
 
 export type WebhookManagerEvent =
@@ -432,6 +448,17 @@ export class WebhookManager {
   authorize(endpointId: string, secret: string): boolean {
     const trigger = this.webhooks.find((candidate) => candidate.endpointId === endpointId);
     return Boolean(trigger && secretMatches(secret, trigger.secretHash));
+  }
+
+  /** One run this webhook started, for whoever holds its secret — so a sender
+   * (the ASTER Tasks phone app) can follow its delivery to a result without
+   * the main API. Another webhook's run reads as unknown, not forbidden. */
+  runStatus(endpointId: string, secret: string, runId: string): WebhookRunStatus {
+    const trigger = this.webhooks.find((candidate) => candidate.endpointId === endpointId);
+    if (!trigger || !secretMatches(secret, trigger.secretHash)) fail(401, "Invalid webhook URL or secret");
+    const run = this.options.lookupRun?.(trigger.id, runId);
+    if (!run) fail(404, "This webhook has no run with that id");
+    return run;
   }
 
   receive(endpointId: string, secret: string, event: WebhookEvent): WebhookReceiveResult {

@@ -94,6 +94,20 @@ export function createWebhookIngressHandler(manager: WebhookManager, claimReques
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { app: "openmausbot-webhooks", ready: true });
     }
+    // A sender following its own delivery: the run id came back in the 202,
+    // and the same capability (path secret or bearer) reads it back.
+    const runMatch = url.pathname.match(/^\/hooks\/(wh_[A-Za-z0-9_-]+)(?:\/([^/]+))?\/runs\/([A-Za-z0-9_-]+)$/);
+    if (runMatch) {
+      if (req.method !== "GET") return json(res, 405, { error: "Run status is read with GET" });
+      const secret = runMatch[2] ? decodeURIComponent(runMatch[2]) : bearerSecret(req);
+      try {
+        return json(res, 200, { ...manager.runStatus(runMatch[1], secret, runMatch[3]) });
+      } catch (error) {
+        const parsedError = statusErrorSchema.safeParse(error);
+        const status = parsedError.success ? parsedError.data.status ?? 500 : 500;
+        return json(res, status, { error: error instanceof Error ? error.message : String(error) });
+      }
+    }
     const match = url.pathname.match(/^\/hooks\/(wh_[A-Za-z0-9_-]+)(?:\/([^/]+))?$/);
     if (!match) return json(res, 404, { error: "Unknown webhook endpoint" });
     if (req.method !== "POST") return json(res, 405, { error: "Webhooks accept POST requests" });
