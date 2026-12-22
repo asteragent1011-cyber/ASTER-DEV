@@ -20,7 +20,7 @@
 // `--tunnel` (after `login`) serves at a public address from the
 // account service through a Cloudflare tunnel: no proxy, no open port.
 //
-// This module only exports; openmausbot.ts is the entry that runs main(), so
+// This module only exports; aster.ts is the entry that runs main(), so
 // bundling this file into other entries (pair-cli.ts) never runs it twice.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
