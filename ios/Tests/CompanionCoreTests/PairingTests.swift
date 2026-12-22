@@ -441,7 +441,7 @@ final class PairingTests: XCTestCase {
     }
 
     private static let credential = "omb_pair_" + String(repeating: "a", count: 43)
-    private static let health = Data(#"{"app":"openmausbot","pid":42,"static":true}"#.utf8)
+    private static let health = Data(#"{"app":"aster","pid":42,"static":true}"#.utf8)
     private static let paired = Data(
         #"{"token":"omb_device","device":{"id":"d","name":"iPhone","createdAt":1,"lastSeenAt":1},"serverName":"Mac","hosts":["192.168.1.42"]}"#.utf8
     )

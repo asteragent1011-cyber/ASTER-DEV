@@ -328,7 +328,7 @@ class PortP104IntegratedTest {
             val endpoints = listOf(tailnet, hosted)
             sidecar.handle(TAILNET) { request ->
                 when (request.path) {
-                    "/api/health" -> jsonResponse("""{"app":"openmausbot-proxy"}""")
+                    "/api/health" -> jsonResponse("""{"app":"aster-proxy"}""")
                     "/api/pair" -> jsonResponse(pairResponse(endpoints = endpoints), 201)
                     else -> jsonResponse("", 404)
                 }
@@ -797,7 +797,7 @@ private class RecordingDispatcher(
     }
 }
 
-private fun healthResponse(): MockResponse = jsonResponse("""{"app":"openmausbot","pid":42,"static":true}""")
+private fun healthResponse(): MockResponse = jsonResponse("""{"app":"aster","pid":42,"static":true}""")
 
 private fun jsonResponse(body: String, code: Int = 200): MockResponse = MockResponse()
     .setResponseCode(code)
