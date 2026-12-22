@@ -28,15 +28,15 @@ import {
 
 const service: ServiceInfo = {
   name: "Milind's computer",
-  type: "_openmausbot._tcp",
+  type: "_aster._tcp",
   port: 8800,
   host: "openmausbot-1a2b3c4d.local",
   addresses: ["192.168.1.42"],
   txt: ["v=1", "name=Milind's computer"],
 };
 
-const INSTANCE = "Milind's computer._openmausbot._tcp.local";
-const SERVICE_NAME = "_openmausbot._tcp.local";
+const INSTANCE = "Milind's computer._aster._tcp.local";
+const SERVICE_NAME = "_aster._tcp.local";
 
 /** A query packet, built by hand so the decoder is tested against the
  * format rather than against our own encoder. */
