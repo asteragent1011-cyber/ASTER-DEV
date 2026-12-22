@@ -451,13 +451,13 @@ beforeAll(async () => {
       // on where the test happens to run. +05:30 also keeps the half-hour
       // offset visible in the times.
       TZ: "Asia/Kolkata",
-      OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-      OMB_BOT_ID: "bot-asker",
-      OMB_THREAD_ID: "thread-asker-routine",
-      OMB_COMMS_TOKEN: TOKEN,
-      OMB_TURN_DEPTH: "0",
-      OMB_SKILL_AUTHORING_ENABLED: "1",
-      OMB_SHARED_COMPUTERS_ENABLED: "1",
+      ASTER_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+      ASTER_BOT_ID: "bot-asker",
+      ASTER_THREAD_ID: "thread-asker-routine",
+      ASTER_COMMS_TOKEN: TOKEN,
+      ASTER_TURN_DEPTH: "0",
+      ASTER_SKILL_AUTHORING_ENABLED: "1",
+      ASTER_SHARED_COMPUTERS_ENABLED: "1",
     },
     stdio: ["pipe", "pipe", "inherit"],
   });
@@ -2074,10 +2074,10 @@ describe("standing external runtime", () => {
 
   beforeAll(async () => {
     external = spawn(process.execPath, [PROXY], {
-      env: { ...childEnv(), OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`, OMB_BOT_ID: "bot-asker",
-        OMB_THREAD_ID: "thread-asker-routine", OMB_COMMS_TOKEN: TOKEN, OMB_TURN_DEPTH: "0",
-        OMB_EXTERNAL_RUNTIME: "1", OMB_ROOM_TURN: "1", OMB_OWN_THREAD_CREATION: "1",
-        OMB_SKILL_AUTHORING_ENABLED: "1", OMB_SHARED_COMPUTERS_ENABLED: "1" },
+      env: { ...childEnv(), ASTER_HARNESS_URL: `http://127.0.0.1:${stubPort}`, ASTER_BOT_ID: "bot-asker",
+        ASTER_THREAD_ID: "thread-asker-routine", ASTER_COMMS_TOKEN: TOKEN, ASTER_TURN_DEPTH: "0",
+        ASTER_EXTERNAL_RUNTIME: "1", ASTER_ROOM_TURN: "1", ASTER_OWN_THREAD_CREATION: "1",
+        ASTER_SKILL_AUTHORING_ENABLED: "1", ASTER_SHARED_COMPUTERS_ENABLED: "1" },
       stdio: ["pipe", "pipe", "inherit"],
     });
     let buffer = "";
@@ -2174,13 +2174,13 @@ describe("with computer sharing off (the default)", () => {
     gated = spawn(process.execPath, [PROXY], {
       env: {
         ...childEnv(),
-        OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-        OMB_BOT_ID: "bot-asker",
-        OMB_THREAD_ID: "thread-asker-routine",
-        OMB_COMMS_TOKEN: TOKEN,
-        OMB_TURN_DEPTH: "0",
-        OMB_SKILL_AUTHORING_ENABLED: "1",
-        // deliberately no OMB_SHARED_COMPUTERS_ENABLED
+        ASTER_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+        ASTER_BOT_ID: "bot-asker",
+        ASTER_THREAD_ID: "thread-asker-routine",
+        ASTER_COMMS_TOKEN: TOKEN,
+        ASTER_TURN_DEPTH: "0",
+        ASTER_SKILL_AUTHORING_ENABLED: "1",
+        // deliberately no ASTER_SHARED_COMPUTERS_ENABLED
       },
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -2242,12 +2242,12 @@ describe("coordinate_bots arguments (room turn)", () => {
     room = spawn(process.execPath, [PROXY], {
       env: {
         ...childEnv(),
-        OMB_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
-        OMB_BOT_ID: "bot-asker",
-        OMB_THREAD_ID: "thread-asker-routine",
-        OMB_COMMS_TOKEN: TOKEN,
-        OMB_TURN_DEPTH: "0",
-        OMB_ROOM_TURN: "1",
+        ASTER_HARNESS_URL: `http://127.0.0.1:${stubPort}`,
+        ASTER_BOT_ID: "bot-asker",
+        ASTER_THREAD_ID: "thread-asker-routine",
+        ASTER_COMMS_TOKEN: TOKEN,
+        ASTER_TURN_DEPTH: "0",
+        ASTER_ROOM_TURN: "1",
       },
       stdio: ["pipe", "pipe", "inherit"],
     });

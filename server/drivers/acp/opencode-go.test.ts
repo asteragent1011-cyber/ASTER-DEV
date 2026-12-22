@@ -366,7 +366,7 @@ describe("OpenCode catalog", () => {
           // OpenMaus's own saved keys for other engines never ride along.
           XAI_API_KEY: "saved-for-grok",
           MISTRAL_API_KEY: "saved-for-mistral",
-          OMB_ANTHROPIC_API_KEY: "workspace-anthropic",
+          ASTER_ANTHROPIC_API_KEY: "workspace-anthropic",
           FAKE_ACP_DUMP: dump,
         },
         enabled: true,
@@ -380,7 +380,7 @@ describe("OpenCode catalog", () => {
       expect(child.env.GEMINI_API_KEY).toBe("gemini-shell-key");
       expect(child.env.XAI_API_KEY).toBeUndefined();
       expect(child.env.MISTRAL_API_KEY).toBeUndefined();
-      expect(child.env.OMB_ANTHROPIC_API_KEY).toBeUndefined();
+      expect(child.env.ASTER_ANTHROPIC_API_KEY).toBeUndefined();
       await instance.dispose();
     } finally {
       await removeTempDir(scratch);

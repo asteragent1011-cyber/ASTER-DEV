@@ -27,13 +27,13 @@ const ownString = (document, field) =>
   typeof document?.[field] === "string" ? document[field] : "";
 
 /** Why an account command or an email sign-in cannot run. */
-export const NO_ACCOUNT_SERVICE = "no account service is configured: set OMB_CONTROL_PLANE_URL to its https address";
+export const NO_ACCOUNT_SERVICE = "no account service is configured: set ASTER_CONTROL_PLANE_URL to its https address";
 
 /** ASTER has no default account service. An operator opts in with an exact
  * HTTPS origin (or an HTTP loopback Worker), so an OTP or bearer never goes to
  * a host nobody chose. Unset or invalid means hosted access is off. */
 export function resolveCompanionControlPlaneURL({ environment = process.env } = {}) {
-  return normalizeControlPlaneURL(environment.OMB_CONTROL_PLANE_URL);
+  return normalizeControlPlaneURL(environment.ASTER_CONTROL_PLANE_URL);
 }
 
 export function companionAccountCleanupPending(credentials) {

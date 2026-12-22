@@ -16,7 +16,7 @@ describe("spend cap inside a team goal run", () => {
   beforeEach(async () => {
     session = await launchVerificationServer({
       ...process.env,
-      OMB_TEST_FEATURES: "billing,budgets",
+      ASTER_TEST_FEATURES: "billing,budgets",
       // The coordinator's first (and only) goal turn: hand off to the worker.
       // Unset FAKE_CLAUDE_REPLY_STATE means every invocation replays index 0,
       // so an accidental retry would return the same decision — and price

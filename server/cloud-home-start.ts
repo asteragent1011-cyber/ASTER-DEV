@@ -48,9 +48,9 @@ export function passwdIds(passwd: string, name: string): { uid: number; gid: num
  * later, a test's key, a platform gateway's settings) is left out. */
 const SERVER_ENV_NAMES = new Set([
   "PATH", "SHELL", "HOSTNAME", "LANG", "LANGUAGE", "TZ", "TERM", "TMPDIR", "NO_COLOR", "NODE_ENV", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR",
-  "AGENT_BROWSER_EXECUTABLE_PATH", "OMB_STATIC_DIR", "OMB_DATA_DIR",
-  "OMB_CLOUD_ROLE", "OMB_CLOUD_MACHINE_ID", "OMB_CLOUD_ADMIN_URL", "OMB_CLOUD_IMAGE", "OMB_PUBLIC_URL", "OMB_WEBHOOK_PUBLIC_URL",
-  "OMB_CLOUD_BOAT_URL", "OMB_CLOUD_VOICE_URL", "OMB_CLOUD_DECIDER_URL", "OMB_TTS_DEFAULT_VOICE",
+  "AGENT_BROWSER_EXECUTABLE_PATH", "ASTER_STATIC_DIR", "ASTER_DATA_DIR",
+  "ASTER_CLOUD_ROLE", "ASTER_CLOUD_MACHINE_ID", "ASTER_CLOUD_ADMIN_URL", "ASTER_CLOUD_IMAGE", "ASTER_PUBLIC_URL", "ASTER_WEBHOOK_PUBLIC_URL",
+  "ASTER_CLOUD_BOAT_URL", "ASTER_CLOUD_VOICE_URL", "ASTER_CLOUD_DECIDER_URL", "ASTER_TTS_DEFAULT_VOICE",
 ]);
 export function serverEnvironmentAllowed(name: string): boolean {
   return SERVER_ENV_NAMES.has(name) || name.startsWith("LC_");
@@ -67,15 +67,15 @@ export function cloudHomeChildEnvironments(config: CloudHomeConfig, env: NodeJS.
   const allowed = Object.fromEntries(Object.entries(offered).filter(([name, value]) => value !== undefined && serverEnvironmentAllowed(name)));
   const dropped = Object.keys(offered).filter((name) => !serverEnvironmentAllowed(name) && name !== "HOME").sort();
   const server: NodeJS.ProcessEnv = {
-    ...allowed, HOME: home, OMB_DATA_DIR: env.OMB_DATA_DIR || posix.join(home, ".openmausbot"),
-    OMB_PORT: "8799", OMB_WEBHOOK_PORT: "8800", OMB_PUBLIC_URL: config.publicOrigin,
-    OMB_WEBHOOK_PUBLIC_URL: env.OMB_WEBHOOK_PUBLIC_URL || config.publicOrigin,
+    ...allowed, HOME: home, ASTER_DATA_DIR: env.ASTER_DATA_DIR || posix.join(home, ".openmausbot"),
+    ASTER_PORT: "8799", ASTER_WEBHOOK_PORT: "8800", ASTER_PUBLIC_URL: config.publicOrigin,
+    ASTER_WEBHOOK_PUBLIC_URL: env.ASTER_WEBHOOK_PUBLIC_URL || config.publicOrigin,
     [CLOUD_SECRETS_FD_ENV]: String(SECRETS_FD),
   };
   const edge: NodeJS.ProcessEnv = {
     PATH: env.PATH ?? "/usr/local/bin:/usr/bin:/bin", HOME: "/tmp/omb-edge",
     XDG_DATA_HOME: "/tmp/omb-edge/data", XDG_CONFIG_HOME: "/tmp/omb-edge/config",
-    OMB_CLOUD_PUBLIC_HOST: cloudHomeHost(config),
+    ASTER_CLOUD_PUBLIC_HOST: cloudHomeHost(config),
   };
   return { server, edge, secrets: cloudHomeSecrets(env), dropped };
 }
@@ -148,8 +148,8 @@ export function startCloudHome(env: NodeJS.ProcessEnv = process.env) {
     prepareCloudHomeVolume(home, config.machineId);
   }
   const here = dirname(fileURLToPath(import.meta.url));
-  const edgeBin = env.OMB_CLOUD_EDGE_BIN || "/usr/local/bin/caddy";
-  const edgeConfig = env.OMB_CLOUD_EDGE_CONFIG || "/app/cloud/Caddyfile";
+  const edgeBin = env.ASTER_CLOUD_EDGE_BIN || "/usr/local/bin/caddy";
+  const edgeConfig = env.ASTER_CLOUD_EDGE_CONFIG || "/app/cloud/Caddyfile";
   if (ids) {
     const problem = codeTrustProblem([process.execPath, fileURLToPath(import.meta.url), join(here, "index.js"), edgeBin, edgeConfig], home);
     if (problem) throw new Error(`This image's code is not safe to run as root: ${problem}. Rebuild it from deploy/fly/Dockerfile.`);

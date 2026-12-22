@@ -200,7 +200,7 @@ function removeScratch(scratch) {
   }
 }
 
-export async function stageBrowserTarget(root, target, { cacheDirectory = process.env.OMB_BROWSER_ARCHIVE_DIR ?? join(root, "dist-native", "browser-archives") } = {}) {
+export async function stageBrowserTarget(root, target, { cacheDirectory = process.env.ASTER_BROWSER_ARCHIVE_DIR ?? join(root, "dist-native", "browser-archives") } = {}) {
   const spec = browserBundleSpec(target);
   const parent = join(root, "dist-native", "browser");
   mkdirSync(parent, { recursive: true });

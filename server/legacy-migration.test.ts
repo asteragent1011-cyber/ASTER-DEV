@@ -38,9 +38,9 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
+      ASTER_PORT: String(PORT),
+      ASTER_WEBHOOK_PORT: String(WEBHOOK_PORT),
+      ASTER_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

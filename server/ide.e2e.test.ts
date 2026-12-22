@@ -16,7 +16,7 @@ it("binds a project folder to a bot task and sends the editor's context with the
   writeFileSync(join(project, "src", "app.ts"), "export const answer = 41;\n");
   writeFileSync(join(project, "AGENTS.md"), "# Rules\nUse tabs.\n");
   const git = execFileSync(process.platform === "win32" ? "where" : "which", ["git"], { encoding: "utf8" }).split(/\r?\n/)[0]!;
-  const fixture = await launchVerificationServer({ ...process.env, OMB_TEST_GIT_DIR: dirname(git) });
+  const fixture = await launchVerificationServer({ ...process.env, ASTER_TEST_GIT_DIR: dirname(git) });
   const api = async (method: string, path: string, body?: unknown, status?: number) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
       method, headers: { "content-type": "application/json" },

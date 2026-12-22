@@ -39,16 +39,16 @@ export interface CatalogProfile {
 /** The profile a spawned proxy was given. Everything is off unless the
  * harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
-  const externalRuntime = env.OMB_EXTERNAL_RUNTIME === "1";
+  const externalRuntime = env.ASTER_EXTERNAL_RUNTIME === "1";
   return {
     externalRuntime,
-    coordinating: !externalRuntime && env.OMB_ROOM_TURN === "1",
-    ownThreadCreation: env.OMB_OWN_THREAD_CREATION === "1",
-    skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === "1",
-    sharedComputers: env.OMB_SHARED_COMPUTERS_ENABLED === "1",
-    voiceNotes: env.OMB_VOICE_NOTES === "1",
-    cloudHome: env.OMB_CLOUD_HOME === "1",
-    botId: env.OMB_BOT_ID ?? "",
+    coordinating: !externalRuntime && env.ASTER_ROOM_TURN === "1",
+    ownThreadCreation: env.ASTER_OWN_THREAD_CREATION === "1",
+    skillAuthoring: env.ASTER_SKILL_AUTHORING_ENABLED === "1",
+    sharedComputers: env.ASTER_SHARED_COMPUTERS_ENABLED === "1",
+    voiceNotes: env.ASTER_VOICE_NOTES === "1",
+    cloudHome: env.ASTER_CLOUD_HOME === "1",
+    botId: env.ASTER_BOT_ID ?? "",
   };
 }
 

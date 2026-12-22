@@ -40,7 +40,7 @@ export function readChannel(packageFile) {
 /** Settings this process and the servers it forks read to find their folders. */
 export function channelEnvironment(channel, home) {
   return channel.dataDirName
-    ? { ASTER_DATA_DIR_NAME: channel.dataDirName, OMB_COMPANION_DIR: join(home, channel.companionDirName) }
+    ? { ASTER_DATA_DIR_NAME: channel.dataDirName, ASTER_COMPANION_DIR: join(home, channel.companionDirName) }
     : {};
 }
 

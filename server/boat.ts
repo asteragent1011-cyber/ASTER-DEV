@@ -58,7 +58,7 @@ export function isolatedRemoteCommand(command: string): string {
   ].join(" ");
 }
 
-// Boat's provider surface keeps its historical Box-era names: env OMB_BOX_API,
+// Boat's provider surface keeps its historical Box-era names: env ASTER_BOX_API,
 // base path /api/box/v1, REST paths /boxes/*, and the box_ token prefix.
 const READY = new Set(["idle", "ready", "running"]);
 const SLEEPING = new Set(["archived", "archiving", "stopped", "stopping"]);
@@ -172,7 +172,7 @@ function snapshotBoatConfig(cfg: AppConfig): AppConfig {
 }
 
 /** The base URL follows the credential in use (included-services.ts): an own
- * token goes to Boat (OMB_BOX_API points it at a stub in tests), Cloud Pro's
+ * token goes to Boat (ASTER_BOX_API points it at a stub in tests), Cloud Pro's
  * included token only to its relay. */
 function boatFetch(cfg: AppConfig, path: string, opts: RequestInit = {}) {
   const account = boatAccount(cfg);

@@ -23,7 +23,7 @@ import { newEventId, newId } from "../contracts.ts";
 import { boatCredential, boatProviderApi } from "../included-services.ts";
 import { appendNative } from "./native.ts";
 import {
-  OMB_ASK_TOOL,
+  ASTER_ASK_TOOL,
   answerWithoutPreamble,
   askQuestionSummary,
   capAnswerEcho,
@@ -272,7 +272,7 @@ export const BoatAgentDriver: ProviderDriver<BoatAgentConfig> = {
             requestId,
             type: "request.opened",
             requestType: "question",
-            tool: OMB_ASK_TOOL,
+            tool: ASTER_ASK_TOOL,
             summary: askQuestionSummary(questions),
             questions,
             ...(choices?.length ? { choices } : {}),

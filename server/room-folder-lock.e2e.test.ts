@@ -15,7 +15,7 @@ it("keeps a 1:1 task and a room out of the same folder at the same time", async 
   const git = execFileSync(process.platform === "win32" ? "where" : "which", ["git"], { encoding: "utf8" }).split(/\r?\n/)[0]!;
   const fixture = await launchVerificationServer({
     ...process.env,
-    OMB_TEST_GIT_DIR: dirname(git),
+    ASTER_TEST_GIT_DIR: dirname(git),
     FAKE_CLAUDE_MODE: "hang",
     FAKE_CLAUDE_RELEASE: release,
   });

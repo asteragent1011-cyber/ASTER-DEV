@@ -9,8 +9,8 @@ import { UI_TOOLS_DIR } from "./control-omb-ui.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const enabled = process.env.OMB_UI_E2E === "1" || Boolean(binary);
-if (!enabled) console.info("skipping sidebar menus UI e2e: set OMB_UI_E2E=1 to install the pinned browser");
+const enabled = process.env.ASTER_UI_E2E === "1" || Boolean(binary);
+if (!enabled) console.info("skipping sidebar menus UI e2e: set ASTER_UI_E2E=1 to install the pinned browser");
 
 // The avatar column is 80px wide and its header menus are 160px or more. The
 // app's wrapper around the sidebar once clipped them at the column's edge,

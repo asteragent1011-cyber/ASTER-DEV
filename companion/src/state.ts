@@ -19,8 +19,8 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** OMB_COMPANION_DIR isolates a test rig from a real paired fleet. */
-export const DATA_DIR = process.env.OMB_COMPANION_DIR ?? join(homedir(), ".openmausbot-companion");
+/** ASTER_COMPANION_DIR isolates a test rig from a real paired fleet. */
+export const DATA_DIR = process.env.ASTER_COMPANION_DIR ?? join(homedir(), ".aster-companion");
 
 /** 0700 on the directory, 0600 on the files it holds.
  *

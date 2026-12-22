@@ -124,10 +124,8 @@ function defaultCliDataDir(): string {
   return activeProfileDataDir(root)?.dir ?? root;
 }
 
-/** The server reads ASTER_DATA_DIR before OMB_DATA_DIR, so an inherited
- * ASTER_DATA_DIR must not silently override the folder chosen here. */
+/** An inherited ASTER_DATA_DIR must not silently override the folder chosen here. */
 function setDataDirEnv(dataDir: string): void {
-  process.env.OMB_DATA_DIR = dataDir;
   process.env.ASTER_DATA_DIR = dataDir;
 }
 
@@ -139,10 +137,10 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   }
   const options: CliOptions = {
     command: command === "--help" || command === "-h" ? "help" : (command as CliOptions["command"]),
-    port: Number(env.OMB_PORT || 8799),
-    // ASTER_DATA_DIR wins over the older OMB_DATA_DIR, as in server/config.ts;
+    port: Number(env.ASTER_PORT || 8799),
+    // ASTER_DATA_DIR wins, as in server/config.ts; otherwise
     // otherwise the active local profile, or the flat ~/.aster before any.
-    dataDir: env.ASTER_DATA_DIR || env.OMB_DATA_DIR || defaultCliDataDir(),
+    dataDir: env.ASTER_DATA_DIR || defaultCliDataDir(),
     tailscale: false,
     tunnel: false,
     client: false,
@@ -262,7 +260,7 @@ pair    mints a pairing code against a running server (--client: chat only)
 sessions lists paired devices; "sessions revoke ID" signs one out
 status  what the server says about itself
 login   signs this machine in to the account service named by
-        OMB_CONTROL_PLANE_URL (an emailed code) and reserves its public
+        ASTER_CONTROL_PLANE_URL (an emailed code) and reserves its public
         address for --tunnel
 logout  releases that address and signs out
 access  who may sign in with an emailed code at /pair: an address or
@@ -291,7 +289,7 @@ fleet   many client workspaces on one Linux server, each its own account,
              and HTTPS certificates enabled for the tailnet)
 --tunnel     serve at a public address from your account service through a
              Cloudflare tunnel: no proxy, no open port. Set
-             OMB_CONTROL_PLANE_URL and run \`openmausbot login\` once first.
+             ASTER_CONTROL_PLANE_URL and run \`openmausbot login\` once first.
 --domain     serve at https://HOST on your own domain: a pinned Caddy is
              downloaded once and run alongside the server, and gets the
              certificate itself. Point the domain's DNS at this machine and
@@ -356,8 +354,8 @@ async function api(port: number, path: string, init: { method?: string; body?: s
 }
 
 /** What to do when a server treats this command as a local service rather
- * than its owner (OMB_LOOPBACK_TRUST=service, or a hosted workspace). */
-export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (OMB_LOOPBACK_TRUST=service, or a hosted workspace), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Remote access, let people sign in with their email (openmausbot access add you@example.com), or restart the server with OMB_LOOPBACK_TRUST=owner.";
+ * than its owner (ASTER_LOOPBACK_TRUST=service, or a hosted workspace). */
+export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (ASTER_LOOPBACK_TRUST=service, or a hosted workspace), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Remote access, let people sign in with their email (openmausbot access add you@example.com), or restart the server with ASTER_LOOPBACK_TRUST=owner.";
 
 function refusedAsService(status: number, body: any): boolean {
   return status === 403 && typeof body?.error === "string" && /shared server|Sign in through the workspace portal/.test(body.error);
@@ -498,7 +496,7 @@ export function pairingBlock(input: {
       // telling someone to scan it.
       lines.push(`That QR opens the web app. The Android app needs the phone-app link,`);
       lines.push(`which this server cannot build without a public address: set`);
-      lines.push(`OMB_PUBLIC_URL, or open the web address above and type the code.`);
+      lines.push(`ASTER_PUBLIC_URL, or open the web address above and type the code.`);
     } else if (input.inviteUrl) {
       lines.push(`Scan that with Camera for the browser, or paste the phone-app link`);
       lines.push(`above into the ASTER app.`);
@@ -538,7 +536,7 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
   // for the web link above: a server behind someone else's proxy often does
   // not know its own public name, which is what that flag is for. Gate on the
   // credential, never on the server's own invite — a server started without
-  // OMB_PUBLIC_URL returns a credential and no invite, and gating on the
+  // ASTER_PUBLIC_URL returns a credential and no invite, and gating on the
   // invite would throw away a secret the CLI has every part it needs to use.
   const address = options.publicUrl ?? (typeof body.url === "string" ? originOf(body.url) : null);
   // A server too old to mint a credential simply has no invite: the web link
@@ -552,7 +550,7 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
 // ── commands ───────────────────────────────────────────────────────────
 export async function runPair(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no ASTER server on http://127.0.0.1:${options.port}; start one with \`openmausbot serve\` or set OMB_PORT`);
+    console.error(`no ASTER server on http://127.0.0.1:${options.port}; start one with \`openmausbot serve\` or set ASTER_PORT`);
     return 1;
   }
   if (process.stdin.isTTY && process.stdout.isTTY && !options.label && !options.client) {
@@ -665,7 +663,7 @@ export async function runStatus(options: CliOptions, io: CliIo = defaultIo()): P
 
 /** The sign-in allow-list, edited straight in config.json: the server reads
  * it per request, so this works with the server running or stopped and
- * needs no restart. Environment variables (OMB_SIGNIN_EMAILS) win when set.
+ * needs no restart. Environment variables (ASTER_SIGNIN_EMAILS) win when set.
  * Written the way the server writes it (atomic, 0600), touching only the
  * one key, so nothing else in the file moves. */
 export async function runAccess(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
@@ -685,7 +683,7 @@ export async function runAccess(options: CliOptions, io: CliIo = defaultIo()): P
   const list = (value: unknown) => parseAllowList(Array.isArray(value) ? value.map(String).join(",") : "");
   const admins = list(Reflect.get(current, "admins"));
   const members = list(Reflect.get(current, "members"));
-  const overridden = process.env.OMB_SIGNIN_EMAILS !== undefined || process.env.OMB_SIGNIN_MEMBER_EMAILS !== undefined;
+  const overridden = process.env.ASTER_SIGNIN_EMAILS !== undefined || process.env.ASTER_SIGNIN_MEMBER_EMAILS !== undefined;
   const write = async (next: { admins: string[]; members: string[] }) => {
     mkdirSync(options.dataDir, { recursive: true, mode: 0o700 });
     writeFileAtomic(file, `${JSON.stringify({ ...raw, signIn: next }, null, 2)}\n`, { mode: 0o600 });
@@ -711,7 +709,7 @@ export async function runAccess(options: CliOptions, io: CliIo = defaultIo()): P
     }
     for (const entry of admins) io.log(`${entry.padEnd(40)} full access`);
     for (const entry of members) io.log(`${entry.padEnd(40)} chat and approvals`);
-    if (overridden) io.log("(OMB_SIGNIN_EMAILS / OMB_SIGNIN_MEMBER_EMAILS are set in the environment and win over this list while the server runs)");
+    if (overridden) io.log("(ASTER_SIGNIN_EMAILS / ASTER_SIGNIN_MEMBER_EMAILS are set in the environment and win over this list while the server runs)");
     return 0;
   }
   const entry = (options.email ?? "").trim().toLowerCase();
@@ -731,7 +729,7 @@ export async function runAccess(options: CliOptions, io: CliIo = defaultIo()): P
   }
   await write(options.chatOnly ? { admins: without(admins), members: [...without(members), entry] } : { admins: [...without(admins), entry], members: without(members) });
   io.log(`${entry} can sign in at /pair with an emailed code (${options.chatOnly ? "chat and approvals" : "full access"})`);
-  if (overridden) io.log("note: OMB_SIGNIN_EMAILS / OMB_SIGNIN_MEMBER_EMAILS are set in the environment and win over this list while the server runs");
+  if (overridden) io.log("note: ASTER_SIGNIN_EMAILS / ASTER_SIGNIN_MEMBER_EMAILS are set in the environment and win over this list while the server runs");
   return 0;
 }
 
@@ -946,23 +944,23 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
   if (!entry.staticDir) log("note: no built UI found next to the server; the API runs but browsers get no page (build with `pnpm exec vite build`)");
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    OMB_DATA_DIR: options.dataDir,
-    OMB_PORT: String(options.port),
-    OMB_WEBHOOK_PORT: process.env.OMB_WEBHOOK_PORT || String(options.port + 1),
+    ASTER_DATA_DIR: options.dataDir,
+    ASTER_PORT: String(options.port),
+    ASTER_WEBHOOK_PORT: process.env.ASTER_WEBHOOK_PORT || String(options.port + 1),
   };
-  if (options.local) delete env.OMB_PUBLIC_URL;
+  if (options.local) delete env.ASTER_PUBLIC_URL;
   // A service-trust server refuses session-less local admin requests, this
   // CLI's included. Hand the server we start a per-launch secret over its
   // stdin (not its environment, which every engine it starts inherits) so
   // this process alone can still print the pairing code.
   const serviceTrust = resolveLoopbackTrust({ env, desktopManaged: false, hostedWorkspace: hostedWorkspaceConfigured(env) }).trust === "service";
   const ownerToken = serviceTrust ? randomBytes(32).toString("base64url") : undefined;
-  if (ownerToken) env.OMB_CLI_OWNER_STDIN = "1";
-  else delete env.OMB_CLI_OWNER_STDIN;
-  if (entry.staticDir) env.OMB_STATIC_DIR = entry.staticDir;
-  if (entry.skillsDir && !process.env.OMB_SKILLS_DIR) env.OMB_SKILLS_DIR = entry.skillsDir;
-  if (options.label && !process.env.OMB_ENVIRONMENT_LABEL) env.OMB_ENVIRONMENT_LABEL = options.label;
-  if (plan) env.OMB_TUNNEL_SOCKET = plan.origin.socketPath;
+  if (ownerToken) env.ASTER_CLI_OWNER_STDIN = "1";
+  else delete env.ASTER_CLI_OWNER_STDIN;
+  if (entry.staticDir) env.ASTER_STATIC_DIR = entry.staticDir;
+  if (entry.skillsDir && !process.env.ASTER_SKILLS_DIR) env.ASTER_SKILLS_DIR = entry.skillsDir;
+  if (options.label && !process.env.ASTER_ENVIRONMENT_LABEL) env.ASTER_ENVIRONMENT_LABEL = options.label;
+  if (plan) env.ASTER_TUNNEL_SOCKET = plan.origin.socketPath;
   let logPath: string | undefined;
   let logFd: number | undefined;
   let tailscaleServing = false;
@@ -992,7 +990,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       log(`tailscale: serving https://${tailscale.dnsName} → http://127.0.0.1:${options.port} (only your tailnet can reach it)`);
     }
     if (startupCancelled) throw new SetupCancelled();
-    if (publicUrl) env.OMB_PUBLIC_URL = publicUrl;
+    if (publicUrl) env.ASTER_PUBLIC_URL = publicUrl;
     child = spawn(entry.command, entry.args, { env, stdio: [ownerToken ? "pipe" : "ignore", logFd ?? "inherit", logFd ?? "inherit"] });
     if (ownerToken) {
       child.stdin?.on("error", () => { /* the server exited first; startup reports it */ });
@@ -1060,7 +1058,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     if (stopping || exited !== null) return await childExit;
     if (options.domain && caddyBinary) {
       try {
-        caddy = await startCaddy({ binary: caddyBinary, dataDir: options.dataDir, domain: options.domain, appPort: options.port, webhookPort: Number(env.OMB_WEBHOOK_PORT), log });
+        caddy = await startCaddy({ binary: caddyBinary, dataDir: options.dataDir, domain: options.domain, appPort: options.port, webhookPort: Number(env.ASTER_WEBHOOK_PORT), log });
         log(`https: Caddy serves ${publicUrl} → http://127.0.0.1:${options.port}; it gets the certificate from Let's Encrypt once DNS for ${options.domain} points at this machine`);
         void caddy.exited.then((code) => {
           if (!stopping) log(`caddy: stopped (exit ${code ?? "signal"}); ${publicUrl} is no longer served. Stop and start the server again.`);
@@ -1204,7 +1202,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 2;
   }
   // The default folder moves from ~/.openmausbot to ~/.aster before the
-  // server sees it as an explicit OMB_DATA_DIR (electron/data-dir-migrate.mjs).
+  // server sees it as an explicit ASTER_DATA_DIR (electron/data-dir-migrate.mjs).
   if (options.dataDir === defaultDataDir(homedir())) migrateLegacyDataDir(options.dataDir, legacyDataDirs(homedir()));
   setDataDirEnv(options.dataDir);
   switch (options.command) {
@@ -1243,7 +1241,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           group: options.group,
           node: process.execPath,
           script: process.argv[1] ?? "",
-          licenseKey: options.licenseKey ?? process.env.OMB_LICENSE_KEY,
+          licenseKey: options.licenseKey ?? process.env.ASTER_LICENSE_KEY,
         }, { log: (line) => console.log(line) });
         // A service: stay up until systemd stops it.
         await new Promise<void>((resolveStop) => {
@@ -1262,7 +1260,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         brandFile: options.brandFile,
         anthropicKeyFile: options.anthropicKeyFile,
         cap: options.cap,
-        licenseKey: options.licenseKey ?? process.env.OMB_LICENSE_KEY,
+        licenseKey: options.licenseKey ?? process.env.ASTER_LICENSE_KEY,
         memory: options.memory,
         dryRun: options.dryRun ?? false,
         yes: options.yes ?? false,

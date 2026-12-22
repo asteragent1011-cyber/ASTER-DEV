@@ -49,11 +49,11 @@ const cleanLabel = (value, fallback) => {
 };
 
 /** Pairing tokens may travel through an HTTPS endpoint under the account
- * service's own domain (OMB_COMPANION_HOST_SUFFIX, none by default) or an
+ * service's own domain (ASTER_COMPANION_HOST_SUFFIX, none by default) or an
  * explicit Tailscale MagicDNS name. WireGuard protects cleartext HTTP on
  * the latter; accepting LAN IPs there would silently turn the long-lived
  * bearer into plaintext Wi-Fi traffic. */
-export function normalizeDesktopCompanionEndpoint(value, hostSuffix = process.env.OMB_COMPANION_HOST_SUFFIX) {
+export function normalizeDesktopCompanionEndpoint(value, hostSuffix = process.env.ASTER_COMPANION_HOST_SUFFIX) {
   const suffix = String(hostSuffix ?? "").trim().toLowerCase().replace(/^\.+/, "");
   let raw = String(value ?? "").trim();
   if (!raw) return "";

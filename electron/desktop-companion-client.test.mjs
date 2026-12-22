@@ -34,7 +34,7 @@ const tempDirs = [];
 
 // The account service's domain is an operator setting; ASTER has no default.
 beforeEach(() => {
-  vi.stubEnv("OMB_COMPANION_HOST_SUFFIX", "aster.example");
+  vi.stubEnv("ASTER_COMPANION_HOST_SUFFIX", "aster.example");
 });
 
 afterEach(async () => {

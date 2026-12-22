@@ -59,7 +59,7 @@ export function parseArgs(argv, { arch = process.arch } = {}) {
 
 /** The environment for a one-arch local build. */
 export function buildEnv(arch, base = process.env) {
-  const env = { ...base, OPENMAUSBOT_CUA_ARCHES: arch, OPENMAUSBOT_CUA_ARCHES_PARTIAL: "1" };
+  const env = { ...base, ASTER_CUA_ARCHES: arch, ASTER_CUA_ARCHES_PARTIAL: "1" };
   if (arch === "arm64") env.ASTER_SPEECH_HELPER_ARCHS = "arm64";
   return env;
 }

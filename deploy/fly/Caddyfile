@@ -29,7 +29,7 @@
 	}
 
 	# Everything else answers only for this machine's own public name.
-	@home host {$OMB_CLOUD_PUBLIC_HOST}
+	@home host {$ASTER_CLOUD_PUBLIC_HOST}
 	handle @home {
 		# Webhook ingress has its own per-hook secrets.
 		handle /hooks/* {

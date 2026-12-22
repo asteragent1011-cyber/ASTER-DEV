@@ -11,7 +11,7 @@
 //     version + digest script the release build uses, when nothing usable is
 //     on the machine;
 //   - the tunnel's loopback gateway forwards to an IPC listener the harness
-//     opens for it (OMB_TUNNEL_SOCKET), so to request-auth every public
+//     opens for it (ASTER_TUNNEL_SOCKET), so to request-auth every public
 //     request is "through a proxy" by construction and needs a paired
 //     session — the loopback bind and its owner trust are untouched.
 //
@@ -140,7 +140,7 @@ export function platformName(platform: NodeJS.Platform = process.platform): "dar
 export interface TunnelAccount {
   service: CompanionAccountService;
   credentials: TunnelCredentials;
-  /** "" when OMB_CONTROL_PLANE_URL is unset or unusable. */
+  /** "" when ASTER_CONTROL_PLANE_URL is unset or unusable. */
   controlPlane: string;
 }
 
@@ -166,7 +166,7 @@ export function createTunnelAccount(options: {
 }
 
 // ── a fleet's credential: no account file, no emailed code ───────────────
-export const FLEET_CREDENTIAL_ENV = "OMB_INSTALLATION_CREDENTIAL";
+export const FLEET_CREDENTIAL_ENV = "ASTER_INSTALLATION_CREDENTIAL";
 
 /** A container the fleet starts carries its installation credential in the
  * environment. Nothing is written to disk and nobody types a code; the
@@ -193,7 +193,7 @@ export async function fleetAccess(options: { credential: string; env?: NodeJS.Pr
 }
 
 // ── cloudflared and the guardian: where they are, or how to get them ──────
-/** OMB_CLOUDFLARED_PATH, then the copy this command downloaded into the data
+/** ASTER_CLOUDFLARED_PATH, then the copy this command downloaded into the data
  * dir, then PATH. */
 export function cloudflaredPath(dataDir: string, env: NodeJS.ProcessEnv = process.env): string | null {
   return resolveCloudflaredBinary({ isPackaged: false, appPath: dataDir, environment: env });
@@ -257,7 +257,7 @@ export interface RunningTunnel {
 }
 
 /** The gateway listens on 127.0.0.1:<originPort> (the control plane points
- * the tunnel at 8812; OMB_TUNNEL_ORIGIN_PORT exists for tests) and forwards
+ * the tunnel at 8812; ASTER_TUNNEL_ORIGIN_PORT exists for tests) and forwards
  * to the harness's IPC socket. Verification polls the public address until
  * it answers as this app, then retries with backoff forever if it never does. */
 export function startTunnel(options: {
@@ -271,7 +271,7 @@ export function startTunnel(options: {
   onState?: (state: ManagedTunnelState) => void;
 }): RunningTunnel {
   const env = options.env ?? process.env;
-  const originPort = Number(env.OMB_TUNNEL_ORIGIN_PORT || MANAGED_COMPANION_ORIGIN_PORT);
+  const originPort = Number(env.ASTER_TUNNEL_ORIGIN_PORT || MANAGED_COMPANION_ORIGIN_PORT);
   let current: ManagedTunnelState = { status: "stopped", ready: false };
   const tunnel = createManagedCompanionTunnel({
     binaryPath: options.binaryPath,

@@ -300,7 +300,7 @@ const trustedApprovalMode = createTrustedApprovalModeCoordinator({ randomId: ran
 // held. Read at request time by every header writer below.
 let desktopMutationToken = randomBytes(32).toString("base64url");
 // The local profile this desktop serves (electron/profiles.mjs). Null when a
-// data folder is chosen explicitly (ASTER_DATA_DIR / OMB_DATA_DIR) or before
+// data folder is chosen explicitly (ASTER_DATA_DIR) or before
 // the registry is read; the flat folder then behaves exactly as before.
 let activeProfileId = null;
 // The packaged desktop holds the profiles root's lease for its whole life,
@@ -351,15 +351,15 @@ const serverSupervisor = createServerSupervisor({
 function desktopDataDir() {
   // Match the historical desktop fallback for an unset or empty override,
   // then pass this exact resolved path to the utility child. server/config.ts
-  // intentionally treats an empty OMB_DATA_DIR differently, so inheriting it
+  // intentionally treats an empty ASTER_DATA_DIR differently, so inheriting it
   // without normalization would lease one directory and write another.
   return explicitDesktopDataDir() || (activeProfileId ? profileDir(profilesRoot(), activeProfileId) : profilesRoot());
 }
 
-/** ASTER_DATA_DIR (or the older OMB_DATA_DIR) pins one folder: a test rig or
+/** ASTER_DATA_DIR pins one folder: a test rig or
  * a deliberate choice. Profiles stay off then. */
 function explicitDesktopDataDir() {
-  return process.env.ASTER_DATA_DIR || process.env.OMB_DATA_DIR || "";
+  return process.env.ASTER_DATA_DIR || "";
 }
 
 function profilesRoot() {
@@ -509,7 +509,7 @@ async function secureWorkspaceConfig() {
 // ASTER ships no default connected-apps service: without an operator's own
 // broker the app registers nowhere, and people add their own Composio key.
 function composioBrokerUrl() {
-  return normalizeManagedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL);
+  return normalizeManagedComposioBrokerUrl(process.env.ASTER_COMPOSIO_BROKER_URL);
 }
 
 // The packaged app has no terminal: everything about the server child's life
@@ -1158,29 +1158,28 @@ async function startServerOn(port) {
     // Both names: the server prefers ASTER_DATA_DIR, so an inherited one
     // must never point the child at a different folder than its lease.
     ASTER_DATA_DIR: desktopDataDir(),
-    OMB_DATA_DIR: desktopDataDir(),
     // A packaged utility child must never fall back to a descriptor inherited
     // from the launching shell. It starts fail-closed until this exact main
     // process sends the private in-memory connection after spawn.
-    OMB_DESKTOP_PARENT: "1",
-    OMB_STATIC_DIR: path.join(process.resourcesPath, "ui"),
-    OMB_RESOURCES_PATH: process.resourcesPath,
-    OMB_SKILLS_DIR: path.join(process.resourcesPath, "skills"),
-    OMB_PORT: String(port),
+    ASTER_DESKTOP_PARENT: "1",
+    ASTER_STATIC_DIR: path.join(process.resourcesPath, "ui"),
+    ASTER_RESOURCES_PATH: process.resourcesPath,
+    ASTER_SKILLS_DIR: path.join(process.resourcesPath, "skills"),
+    ASTER_PORT: String(port),
     // the server advertises this to remote clients so version skew is visible
-    OMB_APP_VERSION: app.getVersion(),
-    OMB_USER_DATA: app.getPath("userData"),
+    ASTER_APP_VERSION: app.getVersion(),
+    ASTER_USER_DATA: app.getPath("userData"),
     ...(secureCredentials.composioApiKey
       ? { COMPOSIO_API_KEY: secureCredentials.composioApiKey }
       : {}),
     // "we could not read your keys" must not reach the UI as "you have none"
-    OMB_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
+    ASTER_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
     // one env var per stored workspace secret (xai/box/voice/OpenCode Go);
     // the server prefers these over config.json, whose plaintext fields
     // the boot migration has deleted
     ...workspaceCredentialEnv(secureCredentials),
   });
-  delete childEnv.OMB_BROWSER_CONNECTION;
+  delete childEnv.ASTER_BROWSER_CONNECTION;
   // The profile id turns on per-profile engine homes (server/engine-homes.ts).
   if (activeProfileId) childEnv.ASTER_PROFILE_ID = activeProfileId;
   else delete childEnv.ASTER_PROFILE_ID;
@@ -2002,14 +2001,14 @@ function createWindow({ unlocked = false, ide = false } = {}) {
   // Packaged CI smoke hook. It validates the real renderer/preload bridge and
   // same-origin embedded server, then follows the normal window-close path.
   // No debugging port or sandbox override is needed.
-  if (process.env.OMB_SMOKE_TEST === "1") {
+  if (process.env.ASTER_SMOKE_TEST === "1") {
     win.webContents.once("did-finish-load", async () => {
       try {
         const result = await win.webContents.executeJavaScript(`
           (async () => {
             if (!window.ogb?.getCapabilities) throw new Error("desktop preload bridge is unavailable");
             let crashPromise = null;
-            if (${JSON.stringify(process.env.OMB_SMOKE_CUA === "1")}) {
+            if (${JSON.stringify(process.env.ASTER_SMOKE_CUA === "1")}) {
               crashPromise = new Promise((resolve, reject) => {
                 const timeout = setTimeout(() => {
                   unsubscribe?.();
@@ -2065,7 +2064,7 @@ function createWindow({ unlocked = false, ide = false } = {}) {
             `unexpected packaged renderer URL: ${result.location} (expected ${expectedLocation})`,
           );
         }
-        if (process.env.OMB_SMOKE_BUNDLED_CUA === "1") {
+        if (process.env.ASTER_SMOKE_BUNDLED_CUA === "1") {
           const connection = await cuaReady;
           const expectedDriver = path.join(
             process.resourcesPath,
@@ -2103,7 +2102,7 @@ function createWindow({ unlocked = false, ide = false } = {}) {
       } catch (error) {
         console.error(`[smoke] renderer-failed ${error?.stack ?? error}`);
       } finally {
-        if (process.env.OMB_SMOKE_KEEP_OPEN !== "1") win.close();
+        if (process.env.ASTER_SMOKE_KEEP_OPEN !== "1") win.close();
       }
     });
   }
@@ -3148,7 +3147,7 @@ const profileSwitcher = createProfileSwitcher({
 
 function assertProfilesSwitchable() {
   const state = profilesState();
-  if (!state.enabled) throw new Error("Profiles are off while ASTER_DATA_DIR or OMB_DATA_DIR pins a data folder");
+  if (!state.enabled) throw new Error("Profiles are off while ASTER_DATA_DIR pins a data folder");
   if (!state.switchable) throw new Error("Switching profiles needs the installed app; in development restart the dev server instead");
 }
 
@@ -3338,7 +3337,7 @@ app.whenReady().then(async () => {
       // config.json. The parent retains ownership across utility-child port
       // fallbacks and restarts for the entire desktop process lifetime.
       // The default folder moves from ~/.openmausbot (or ~/.opengrokbot) to
-      // ~/.aster here, before anything opens it; an explicit OMB_DATA_DIR
+      // ~/.aster here, before anything opens it; an explicit ASTER_DATA_DIR
       // is left exactly where it points.
       if (explicitDesktopDataDir()) {
         desktopDataDirLease = acquireDataDirLease(explicitDesktopDataDir(), {});

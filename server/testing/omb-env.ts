@@ -8,14 +8,14 @@
 // exactly the keys it means to set, on top of a base that carries no
 // OpenMausBot configuration at all.
 
-const AMBIENT_PREFIXES = ["OMB_", "OPENMAUSBOT_"] as const;
+const AMBIENT_PREFIXES = ["ASTER_"] as const;
 
 /** True for keys owned by the OpenMausBot runtime (`OMB_*`, `OPENMAUSBOT_*`). */
 export function isAmbientOmbKey(key: string): boolean {
   return AMBIENT_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
-/** Copy `env` without any `OMB_*` / `OPENMAUSBOT_*` keys. */
+/** Copy `env` without any `ASTER_*` keys. */
 export function stripOmbEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const clean: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(env)) {

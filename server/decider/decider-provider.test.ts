@@ -25,7 +25,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 afterEach(() => {
   vi.restoreAllMocks();
   delete process.env.DECIDER_PROVIDER;
-  delete process.env.OMB_DECIDER_PROVIDER;
+  delete process.env.ASTER_DECIDER_PROVIDER;
   delete process.env.CLOUDFLARE_ACCOUNT_ID;
   delete process.env.CLOUDFLARE_API_TOKEN;
 });

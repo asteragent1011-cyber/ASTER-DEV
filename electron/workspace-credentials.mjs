@@ -10,12 +10,12 @@
 export const WORKSPACE_CREDENTIALS = [
   { section: "xai", field: "key", name: "xaiApiKey", env: "XAI_API_KEY" },
   { section: "box", field: "token", name: "boxToken", env: "BOX_TOKEN" },
-  { section: "tts", field: "key", name: "ttsKey", env: "OMB_TTS_KEY" },
-  { section: "tts", field: "fishKey", name: "fishAudioKey", env: "OMB_FISH_AUDIO_API_KEY" },
-  { section: "decider", field: "key", name: "jevApiKey", env: "OMB_JEV_API_KEY" },
+  { section: "tts", field: "key", name: "ttsKey", env: "ASTER_TTS_KEY" },
+  { section: "tts", field: "fishKey", name: "fishAudioKey", env: "ASTER_FISH_AUDIO_API_KEY" },
+  { section: "decider", field: "key", name: "jevApiKey", env: "ASTER_JEV_API_KEY" },
   { section: "decider", field: "cloudflareToken", name: "cloudflareApiToken", env: "CLOUDFLARE_API_TOKEN" },
-  { section: "imageGen", field: "key", name: "openaiImageApiKey", env: "OMB_OPENAI_IMAGE_KEY" },
-  { section: "imageGen", field: "customApiKey", name: "customImageApiKey", env: "OMB_CUSTOM_IMAGE_KEY" },
+  { section: "imageGen", field: "key", name: "openaiImageApiKey", env: "ASTER_OPENAI_IMAGE_KEY" },
+  { section: "imageGen", field: "customApiKey", name: "customImageApiKey", env: "ASTER_CUSTOM_IMAGE_KEY" },
   { section: "opencodeGo", field: "apiKey", name: "opencodeGoApiKey", env: "OPENCODE_API_KEY" },
   // The Claude sign-in every local profile shares (a `claude setup-token`
   // token). Never in config.json; set from Settings → Profiles only.

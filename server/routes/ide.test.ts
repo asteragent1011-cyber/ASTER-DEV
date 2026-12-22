@@ -15,7 +15,7 @@ import { dispatchRoutes } from "./table.ts";
 
 // Checkpoints live under DATA_DIR, which config.ts reads when it is imported.
 const DATA_ROOT = mkdtempSync(join(tmpdir(), "aster-ide-routes-data-"));
-process.env.OMB_DATA_DIR = DATA_ROOT;
+process.env.ASTER_DATA_DIR = DATA_ROOT;
 const { createIdeRoutes } = await import("./ide.ts");
 const { ProposedEdits } = await import("../ide/file-edits.ts");
 const { snapshot } = await import("../checkpoints.ts");

@@ -133,7 +133,7 @@ const __APP_VERSION__: string;
     active: boolean;
   }
   interface DesktopProfilesState {
-    /** false while ASTER_DATA_DIR / OMB_DATA_DIR pins one data folder */
+    /** false while ASTER_DATA_DIR pins one data folder */
     enabled: boolean;
     activeProfileId: string | null;
     profiles: DesktopProfile[];

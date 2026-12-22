@@ -34,7 +34,7 @@ function run(host, cwd, input) {
 
 describe("terminal env and shell", () => {
   it("drops the app's wiring and credential-looking variables", () => {
-    const env = terminalEnv({ PATH: "/bin", HOME: "/h", ASTER_DATA_DIR: "/d", OMB_DESKTOP_PARENT: "1", GITHUB_TOKEN: "t", OPENAI_API_KEY: "k", ASTER_SUPABASE_ANON_KEY: "a", ELECTRON_RUN_AS_NODE: "1", LANG: "en" });
+    const env = terminalEnv({ PATH: "/bin", HOME: "/h", ASTER_DATA_DIR: "/d", ASTER_DESKTOP_PARENT: "1", GITHUB_TOKEN: "t", OPENAI_API_KEY: "k", ASTER_SUPABASE_ANON_KEY: "a", ELECTRON_RUN_AS_NODE: "1", LANG: "en" });
     expect(env).toEqual({ PATH: "/bin", HOME: "/h", LANG: "en", TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "ASTER" });
   });
 

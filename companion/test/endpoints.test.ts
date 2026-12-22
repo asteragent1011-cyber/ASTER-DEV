@@ -22,7 +22,7 @@ describe("hostedCompanionUrl", () => {
       "https://maus.example#pair",
       "not a URL",
     ]) {
-      expect(() => hostedCompanionUrl(value)).toThrow(/OMB_COMPANION_HOSTED_URL/);
+      expect(() => hostedCompanionUrl(value)).toThrow(/ASTER_COMPANION_HOSTED_URL/);
     }
   });
 });

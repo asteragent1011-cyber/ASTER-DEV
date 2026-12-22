@@ -108,16 +108,16 @@ describe("Companion account service", () => {
   it("has no default account service and accepts only explicit safe origins", () => {
     expect(resolveCompanionControlPlaneURL({ environment: {} })).toBe("");
     expect(resolveCompanionControlPlaneURL({
-      environment: { OMB_CONTROL_PLANE_URL: "https://accounts.aster.example" },
+      environment: { ASTER_CONTROL_PLANE_URL: "https://accounts.aster.example" },
     })).toBe("https://accounts.aster.example");
     expect(resolveCompanionControlPlaneURL({
-      environment: { OMB_CONTROL_PLANE_URL: "http://127.0.0.1:8787/" },
+      environment: { ASTER_CONTROL_PLANE_URL: "http://127.0.0.1:8787/" },
     })).toBe("http://127.0.0.1:8787");
     expect(resolveCompanionControlPlaneURL({
-      environment: { OMB_CONTROL_PLANE_URL: "http://accounts.aster.example" },
+      environment: { ASTER_CONTROL_PLANE_URL: "http://accounts.aster.example" },
     })).toBe("");
     expect(resolveCompanionControlPlaneURL({
-      environment: { OMB_CONTROL_PLANE_URL: new String("https://accounts.aster.example") },
+      environment: { ASTER_CONTROL_PLANE_URL: new String("https://accounts.aster.example") },
     })).toBe("");
   });
 
