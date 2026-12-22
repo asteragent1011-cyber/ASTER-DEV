@@ -1,6 +1,6 @@
 // Cua-backed Local VM lifecycle and health checks.
 //
-// OpenMausBot owns only the sandbox boundary: image preparation, container
+// ASTER owns only the sandbox boundary: image preparation, container
 // lifecycle, resource limits, loopback viewer, and target-scoped lease in the
 // harness. Desktop automation itself is Cua Driver. Agents connect directly to
 // `cua-driver mcp` inside the container; this module never reimplements clicks,
@@ -36,6 +36,9 @@ export const BASE_IMAGE = `${BASE_IMAGE_REPOSITORY}@${BASE_IMAGE_DIGEST}`;
 // tags, then may otherwise resolve the same name to Docker Hub when running it.
 // Image and container labels below remain the authoritative compatibility
 // check, not the mutable tag.
+// The image, container and label names, and the scripts baked into the image,
+// keep their pre-rename spelling: containers and images built by earlier
+// versions are found, reused and cleaned up only by these exact names.
 export const IMAGE_REPOSITORY = "localhost/openmausbot/cua-local-vm";
 export const IMAGE_LAYER_VERSION = "5";
 export const IMAGE_LAYER_LABEL = "com.openmausbot.image-layer";
@@ -427,7 +430,7 @@ export function imageLabelsMatch(labels: Record<string, string> | undefined): bo
 }
 
 /** Ownership is intentionally independent of the current image/driver
- * versions. An older OpenMausBot container must stay removable (and eligible
+ * versions. An older ASTER container must stay removable (and eligible
  * for idle cleanup), while imageMatches keeps readiness version-strict. */
 function containerOwnershipLabelsMatch(
   labels: Record<string, string> | undefined,
@@ -528,7 +531,7 @@ export async function containerComputerStatus(
     status.image = imageLabelsMatch(image.labels);
     status.image_id = image.id;
   } catch {
-    // The prepared OpenMausBot derivative has not been built yet.
+    // The prepared ASTER derivative has not been built yet.
   }
 
   try {
@@ -641,7 +644,7 @@ export async function containerComputerStatus(
       ) {
         throw new Error(`Cua health report is ${report.overall ?? "invalid"}`);
       }
-      const readinessShot = "/tmp/openmausbot-readiness.png";
+      const readinessShot = "/tmp/aster-readiness.png";
       await runner(
         status.runtime,
         cuaExecArgs([
@@ -986,7 +989,7 @@ async function ensureVmWorkspace(platform: NodeJS.Platform, target: LocalVmTarge
 
 async function prepareManagedImage(runtime: Runtime, runner: CommandRunner): Promise<void> {
   await runner(runtime, ["pull", BASE_IMAGE], 10 * 60_000);
-  const context = await mkdtemp(join(tmpdir(), "openmausbot-cua-image-"));
+  const context = await mkdtemp(join(tmpdir(), "aster-cua-image-"));
   try {
     await writeFile(join(context, "Dockerfile"), managedImageDockerfile(), { mode: 0o600 });
     await runner(runtime, ["build", "-t", IMAGE, context], 10 * 60_000);
@@ -1105,7 +1108,7 @@ export async function containerComputerFrame(
   }
   if (cacheable) screenshotStatusCache.set(target.key, { status, expiresAt: now + SCREENSHOT_STATUS_TTL_MS });
   try {
-    const screenshot = "/tmp/openmausbot-preview.png";
+    const screenshot = "/tmp/aster-preview.png";
     await runner(
       status.runtime,
       cuaExecArgs([

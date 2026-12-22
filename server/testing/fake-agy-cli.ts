@@ -7,7 +7,7 @@
 // status SUCCESS. Deterministic, no network.
 //
 //   FAKE_AGY_MODE=ask-peer
-//     reads OpenMausBot's temporary `openmausbot-agents` entry from agy's
+//     reads ASTER's temporary `aster-agents` entry from agy's
 //     global MCP config, calls list_bots then ask_bot, and returns the peer's
 //     real reply. This pins the Antigravity/Gemini comms path end to end.
 //
@@ -30,7 +30,7 @@ function agentsMcpEntry(): McpEntry | null {
     const config = JSON.parse(
       readFileSync(join(home, ".gemini", "config", "mcp_config.json"), "utf8"),
     );
-    const entry = config.mcpServers?.["openmausbot-agents"];
+    const entry = config.mcpServers?.["aster-agents"];
     if (!entry?.command) return null;
     return {
       command: String(entry.command),

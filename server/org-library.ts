@@ -177,7 +177,7 @@ export interface OrgLibraryReportEntry {
 }
 
 export interface OrgLibraryStateMessage {
-  type: "openmausbot:managed-library-state";
+  type: "aster:managed-library-state";
   digest: string;
   packages: OrgLibraryReportEntry[];
 }
@@ -411,7 +411,7 @@ export class OrgLibrary {
 
   // ── the relay (Electron main → runtime) ───────────────────────────────
 
-  /** `openmausbot:managed-library`: swap the catalog and return at once; the
+  /** `aster:managed-library`: swap the catalog and return at once; the
    * reconcile and the report run afterwards (the relay times out at 15 s).
    * null (sign-out, expiry, revocation) hides the shelf and changes nothing
    * else: everything already added stays. */
@@ -805,7 +805,7 @@ export class OrgLibrary {
   private report(): void {
     if (!this.library) return;
     const message: OrgLibraryStateMessage = {
-      type: "openmausbot:managed-library-state",
+      type: "aster:managed-library-state",
       digest: this.library.digest,
       packages: this.reportEntries(),
     };

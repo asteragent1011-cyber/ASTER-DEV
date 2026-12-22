@@ -2,7 +2,7 @@
 //
 // Starts as root, hands a fresh Fly volume (mounted root-owned at /data) to
 // the unprivileged `maus` user, and stays a small root supervisor of two
-// children that run as `maus`: the OpenMausBot server on 127.0.0.1:8799
+// children that run as `maus`: the ASTER server on 127.0.0.1:8799
 // (and its webhook receiver on :8800) and the Caddy edge on 0.0.0.0:8080.
 // The edge is the only listener the network can reach, and it always
 // forwards with X-Forwarded-*, so request-auth.ts never grants a remote

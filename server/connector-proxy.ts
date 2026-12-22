@@ -2,7 +2,7 @@
 //
 // Provider CLIs only see this stdio server. Ordinary MCP traffic is relayed
 // to the configured Composio Session, but connection requests are converted
-// into first-class OpenMausBot chat cards. The agent never authors an auth
+// into first-class ASTER chat cards. The agent never authors an auth
 // URL and credentials never pass through its transcript.
 // tools/list responses are trimmed to this bot's granted tools as a
 // prompt-time hint; every call is still judged harness-side by the grants
@@ -66,7 +66,7 @@ function initializeResult(id: unknown, protocolVersion: unknown): Json {
     result: {
       protocolVersion: typeof protocolVersion === "string" && protocolVersion ? protocolVersion : "2024-11-05",
       capabilities: { tools: {} },
-      serverInfo: { name: "openmausbot-connectors", version: "1" },
+      serverInfo: { name: "aster-connectors", version: "1" },
     },
   };
 }

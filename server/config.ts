@@ -1,4 +1,4 @@
-// Config + data dirs. One file, ~/.openmausbot/config.json, env fallbacks:
+// Config + data dirs. One file, ~/.aster/config.json, env fallbacks:
 //   { "xai": {"key":"xai-…"}, "composio": {"apiKey":"ak_…"}, "box": {"token":"…"},
 //     "instances": { "<instanceId>": {"driver":"grok", …} } }
 import { readFileSync, mkdirSync, existsSync, lstatSync, realpathSync } from "node:fs";
@@ -886,7 +886,7 @@ export function builtInBrowserEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = p
  *
  * Deliberately NOT a Settings toggle: this is a maintainer-only escape hatch
  * for an unfinished feature, not a user preference. Someone who needs it
- * enables it by hand in `~/.openmausbot/config.json`
+ * enables it by hand in `~/.aster/config.json`
  * (`{"features": {"sharedComputers": true}}`) and restarts the server. */
 export function sharedComputersEnabled(cfg: AppConfig): boolean {
   return cfg.features?.sharedComputers === true;
@@ -903,7 +903,7 @@ export function claudeUserMcpEnabled(cfg: AppConfig): boolean {
 
 /** Opt-in generated titles for new bot threads: a cheap provider one-shot
  * names the row instead of the first-message snippet. Off until enabled by
- * hand in ~/.openmausbot/config.json
+ * hand in ~/.aster/config.json
  * (`{"features": {"llmThreadTitles": true}}`); a one-shot that fails or
  * answers anything unusable leaves the snippet untouched. */
 export function llmThreadTitlesEnabled(cfg: AppConfig): boolean {
@@ -916,7 +916,7 @@ export function llmThreadTitlesEnabled(cfg: AppConfig): boolean {
  * re-claims directly inside a reclaim window (default 10 minutes) while
  * yielding to a seat another turn already holds. Off unless an explicit
  * `true` — bake it as a maintainer-only flag first, exactly like
- * sharedComputers: enable by hand in ~/.openmausbot/config.json
+ * sharedComputers: enable by hand in ~/.aster/config.json
  * (`{"features": {"computerClaimIdleRelease": true}}`) and restart. */
 export function computerClaimIdleReleaseEnabled(cfg: AppConfig): boolean {
   return cfg.features?.computerClaimIdleRelease === true;
@@ -928,7 +928,7 @@ export function computerClaimIdleReleaseEnabled(cfg: AppConfig): boolean {
  * explicit per-conversation consent or a configured allowlist thread may
  * start the machine, which then hard-stops after an idle window. Off
  * unless an explicit `true`, like computerClaimIdleRelease: enable by
- * hand in ~/.openmausbot/config.json
+ * hand in ~/.aster/config.json
  * (`{"features": {"cloudOverflow": true}, "cloudOverflow": {"perSecondCostUsd": 0.0004}}`)
  * and restart. */
 export function cloudOverflowEnabled(cfg: AppConfig): boolean {
@@ -1331,7 +1331,7 @@ export function onConfigSaved(listener: (before: JsonObject, after: JsonObject) 
   return () => { configSaveListeners.delete(listener); };
 }
 
-/** Merge a partial config into ~/.openmausbot/config.json (secrets never
+/** Merge a partial config into ~/.aster/config.json (secrets never
  * echoed back — callers report configured-or-not booleans only). */
 export function saveConfig(
   patch: Partial<Omit<AppConfig, "threads" | "newBots">> & {

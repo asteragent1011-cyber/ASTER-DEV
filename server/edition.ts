@@ -39,7 +39,7 @@ export function editionForMembers(status: EditionStatus): EditionStatus {
 
 /** One line for the startup log. */
 export function describeEdition(status: EditionStatus): string {
-  return `openmausbot open-source edition${status.notice ? ` (${status.notice})` : ""}`;
+  return `aster open-source edition${status.notice ? ` (${status.notice})` : ""}`;
 }
 
 export function hostedWorkspaceConfigured(env: NodeJS.ProcessEnv = process.env): boolean {

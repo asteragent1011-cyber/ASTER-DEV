@@ -74,7 +74,7 @@ function send(path: string, init: CallInit, headers: Record<string, string>): Pr
 }
 
 /** The box itself: a loopback Host and Origin, nothing forwarded. This is the
- * owner, the way `openmausbot` on the server or a bootstrap script talks. */
+ * owner, the way `aster` on the server or a bootstrap script talks. */
 const owner = (path: string, init: CallInit = {}) => send(path, init, { host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` });
 
 /** A browser somewhere else, reaching the server through its proxy. */

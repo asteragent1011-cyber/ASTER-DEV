@@ -14,6 +14,8 @@ import { z } from "zod";
 
 import { parseJson, type JsonObject, type JsonValue } from "./schema.ts";
 
+// Schema and path are written by the external aos-session-bridge tool and
+// fold into its cross-language receipt hash, so they keep the old name.
 const SCHEMA = "aos.openmausbot_status.v1";
 const TTL_SECONDS = 300;
 const MAX_CACHE_BYTES = 16_384;
@@ -373,7 +375,7 @@ export function openMausStatusSystemPrompt(options: OpenMausStatusReadOptions = 
         .join(",")
     : "none";
   return [
-    "TRUSTED OPENMAUSBOT STATUS (read-only, validated, no transcript or credential data):",
+    "TRUSTED ASTER STATUS (read-only, validated, no transcript or credential data):",
     `schema=${status.schema}; freshness=${status.freshness}${status.reason ? `; reason=${status.reason}` : ""}`,
     receipt || "receipt=unavailable",
     runtime,

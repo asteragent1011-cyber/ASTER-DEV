@@ -31,6 +31,8 @@ import { loadEnvironmentId } from "./environment.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const VPS_IMAGE = CUA_IMAGE;
+// Labels and container names keep their pre-rename spelling so containers
+// that earlier versions started on a VPS are still recognised and removable.
 export const VPS_MANAGED_LABEL = "com.openmausbot.vps";
 export const VPS_CONTAINER_LABEL = "com.openmausbot.container";
 export const VPS_ENVIRONMENT_LABEL = "com.openmausbot.environment";
@@ -1165,7 +1167,7 @@ export async function vpsComputerAction(
         // IMAGE_LAYER_VERSION bump otherwise bricks the bot: provision 409s
         // on assertUsableContainer forever), so it deliberately skips that
         // check. The ownership labels from the inspect are the only gate:
-        // never docker-rm a container OpenMausBot did not create, even one
+        // never docker-rm a container ASTER did not create, even one
         // squatting on our name.
         if (before.container === "missing") return before;
         if (!before.managed) {

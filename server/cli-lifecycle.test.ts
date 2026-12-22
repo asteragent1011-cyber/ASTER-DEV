@@ -85,7 +85,7 @@ beforeEach(() => {
   mocks.tailscaleServeOff.mockResolvedValue(undefined);
   mocks.createTunnelAccount.mockReturnValue({ controlPlane: "https://accounts.example.test", credentials: { status: "available", read: () => ({}) }, service: { retry: async () => ({}) } });
   mocks.describeTunnelAccount.mockReturnValue({ email: "fixture@example.test" });
-  mocks.tunnelAccess.mockReturnValue({ endpoint: "https://fixture.openmausbot.test" });
+  mocks.tunnelAccess.mockReturnValue({ endpoint: "https://fixture.aster.test" });
   mocks.ensureCloudflared.mockResolvedValue("/fixture/cloudflared");
   mocks.guardianEntry.mockReturnValue("/fixture/guardian");
   mocks.createTunnelOrigin.mockReturnValue({ socketPath: join(dataDir, "fixture.sock") });

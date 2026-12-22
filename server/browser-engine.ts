@@ -211,7 +211,7 @@ interface BrowserLookupOptions {
   platform?: NodeJS.Platform;
   arch?: string;
   exists?: (p: string) => boolean;
-  /** Count only the runtimes OpenMausBot itself configured (the explicit
+  /** Count only the runtimes ASTER itself configured (the explicit
    * override, the desktop bundle) or downloaded (the pinned asset). The
    * ambient PATH is skipped: whatever it turns up — a repo's
    * node_modules/.bin, a dev machine's global wrapper — is not the engine
@@ -484,7 +484,7 @@ export function agentBrowserFrame(input: {
   env: Record<string, string>;
   timeoutMs?: number;
 }): Promise<{ png: string; format: string }> {
-  const file = join(tmpdir(), `openmausbot-browser-${randomUUID()}.png`);
+  const file = join(tmpdir(), `aster-browser-${randomUUID()}.png`);
   return new Promise((settle, fail) => {
     const child = spawn(input.binaryPath, ["screenshot", file], {
         env: browserRuntimeEnv(input.env),

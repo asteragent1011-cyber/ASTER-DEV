@@ -16,7 +16,7 @@ const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const setup = vi.hoisted(() => ({ runSetup: vi.fn(), isSetupComplete: vi.fn(), readCliStartup: vi.fn(), saveCliStartup: vi.fn() }));
 vi.mock("./cli-setup.ts", () => setup);
 
-describe("openmausbot command line", () => {
+describe("aster command line", () => {
   it("parses commands and flags, and explains mistakes", () => {
     const serve = parseArgs(["serve", "--port", "9001", "--data-dir", "/tmp/x", "--label", "cab mini", "--tailscale", "--no-pair"], {});
     // --data-dir is resolved against the platform: C:\tmp\x on Windows.
@@ -219,7 +219,7 @@ describe("terminal onboarding commands", () => {
     expect(setup.runSetup).toHaveBeenCalledWith({ dataDir: options.dataDir, port: options.port });
     expect(setup.isSetupComplete).not.toHaveBeenCalled();
     expect(serve).not.toHaveBeenCalled();
-    expect(output.log).toHaveBeenCalledWith(expect.stringContaining("Start with: openmausbot"));
+    expect(output.log).toHaveBeenCalledWith(expect.stringContaining("Start with: aster"));
     expect(phoneSetup).toHaveBeenCalledOnce();
     expect(setup.saveCliStartup).toHaveBeenCalledWith(options.dataDir, { access: "local" });
   });
@@ -393,7 +393,7 @@ describe.skipIf(process.platform === "win32")("serve --tunnel", () => {
 
   it.each([
     { service: "no account service", env: {}, says: "no account service is configured" },
-    { service: "no account", env: { ASTER_CONTROL_PLANE_URL: "http://127.0.0.1:9" }, says: "run `openmausbot login` first" },
+    { service: "no account", env: { ASTER_CONTROL_PLANE_URL: "http://127.0.0.1:9" }, says: "run `aster login` first" },
   ])("refuses with $service and says what to do; no local-only fallback", async ({ env, says }) => {
     const home = mkdtempSync(join(tmpdir(), "omb-cli-tunnel-none-"));
     const port = 21000 + Math.floor(Math.random() * 9000);
@@ -560,7 +560,7 @@ describe.skipIf(process.platform === "win32")("serve --tunnel", () => {
   }, 120_000);
 });
 
-describe("openmausbot access", () => {
+describe("aster access", () => {
   it("edits the sign-in allow-list in config.json without a running server", async () => {
     const home = mkdtempSync(join(tmpdir(), "omb-cli-access-"));
     const dataDir = join(home, "data");

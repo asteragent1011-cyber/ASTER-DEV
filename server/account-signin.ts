@@ -1,6 +1,6 @@
 // Sign in with your email on a hosted server. The emailed code comes from the
 // control plane named by ASTER_CONTROL_PLANE_URL (none by default; the desktop
-// companion and `openmausbot login` use the same one), and this server decides
+// companion and `aster login` use the same one), and this server decides
 // who is welcome with an allow-list its owner controls. The result is an ordinary local
 // session, the same thing a pairing code produces, so every gate applies.
 //

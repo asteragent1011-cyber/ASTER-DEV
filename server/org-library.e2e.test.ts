@@ -65,7 +65,7 @@ it("shows the organization's shelf, adds a team once, and keeps its stamps off t
     const relayed = await call("POST", "/api/testing/org-library", {
       library: { adminOrigin: "https://admin.example.com", organizationId: ORG, organizationName: "Customer Co", digest: sha(catalog), catalog },
     }, { "x-aster-test-org-library": key });
-    expect(relayed).toEqual({ status: 200, body: { ok: true, report: { type: "openmausbot:managed-library-state", digest: sha(catalog), packages: [] } } });
+    expect(relayed).toEqual({ status: 200, body: { ok: true, report: { type: "aster:managed-library-state", digest: sha(catalog), packages: [] } } });
 
     const shelf = (await call("GET", "/api/org-library")).body;
     expect(shelf.organization).toEqual({ id: ORG, name: "Customer Co" });

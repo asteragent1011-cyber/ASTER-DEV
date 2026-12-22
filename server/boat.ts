@@ -92,7 +92,7 @@ const BOAT_STATES = new Set([
   "error",
 ]);
 // Provider listings are account-wide. Hash the durable local environment id
-// into every new name so another OpenMausBot installation using the same Boat
+// into every new name so another ASTER installation using the same Boat
 // account cannot mistake this installation's computers for abandoned ones.
 // The environment UUID itself never leaves the local data directory.
 let scopedBoatPrefixCache: string | null = null;
@@ -559,7 +559,7 @@ async function listBoatPages(
 
 /**
  * One account listing for Settings and deletion guards. Only boats
- * carrying OpenMausBot's exact deterministic name shape leave this boundary;
+ * carrying ASTER's exact deterministic name shape leave this boundary;
  * provider desktop links, IPs, environment details and other raw fields never
  * reach the renderer. Only names scoped to this installation may become
  * ownerless rows. Legacy names are accepted solely when a current bot proves
@@ -1116,7 +1116,7 @@ function idempotentCreateInProgress(result: Awaited<ReturnType<typeof boatJson>>
   return result.status === 409 && code === "idempotency_in_progress";
 }
 
-/** The keys this OpenMausBot already holds, as the environment its bots'
+/** The keys this ASTER already holds, as the environment its bots'
  * agents read on the boat. The boat is created with `noEnv: true`, so the
  * boat.dev account's own logins never land in the guest: the boat has exactly
  * these and nothing else (see "Whose keys" in the Boat integrated-agents docs). */
@@ -1148,7 +1148,7 @@ const BOAT_FORWARDED_CREDENTIAL_ENV = [
 async function requestBoatCreate(cfg: AppConfig, botId: string, ttlSeconds: number, env: Record<string, string>): Promise<BoatCreateResult> {
   // The computer needs the user's desktop session, not the account owner's
   // host credentials. Keep provider-side env injection off; the only keys the
-  // guest ever has are the ones this OpenMausBot forwards (`env`), which its
+  // guest ever has are the ones this ASTER forwards (`env`), which its
   // agents need now that the turn runs on the boat. The idempotency identity
   // stays the secret-free part: a trial-TTL retry must receive a different
   // key, and the journal on disk never carries a credential.
@@ -1401,7 +1401,7 @@ export async function execOnBoat(cfg: AppConfig, botId: string, command: string)
 // The frame is for a person: it fills the panel and opens in the chat's
 // image viewer, so it keeps the desktop's native size up to 1080p and a
 // quality where page text stays legible. (Sizing it is now the only say
-// OpenMausBot has over any frame off this box: the turn runs on the boat's
+// ASTER has over any frame off this box: the turn runs on the boat's
 // own agent, so the model's own captures never pass through here.) Only
 // wider displays are scaled down, with -resize rather than -thumbnail so
 // the resample is not the fast-and-blurry kind meant for icons. The

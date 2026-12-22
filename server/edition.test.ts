@@ -9,7 +9,7 @@ import { SessionRegistry } from "./sessions.ts";
 describe("the edition", () => {
   it("is the open-source edition with nothing switched on, and says a licence key is ignored", () => {
     expect(editionStatus({})).toEqual({ edition: "oss", features: [] });
-    expect(describeEdition(editionStatus({}))).toBe("openmausbot open-source edition");
+    expect(describeEdition(editionStatus({}))).toBe("aster open-source edition");
     const keyed = editionStatus({ ASTER_LICENSE_KEY: "omb1.not.real" });
     expect(keyed).toEqual({ edition: "oss", features: [], notice: expect.stringContaining("no enterprise layer exists") });
     expect(describeEdition(keyed)).toContain("the key is ignored");
