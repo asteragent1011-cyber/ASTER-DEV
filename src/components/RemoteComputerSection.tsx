@@ -150,7 +150,7 @@ export function RemoteComputerSection() {
                   the server's Settings → Remote access instead. */}
               {devMode() && (
                 <code className="select-all rounded-lg bg-inset px-3 py-2 text-[12px] text-ink">
-                  npx openmausbot pair --client
+                  npx aster pair --client
                 </code>
               )}
               <label className="flex flex-col gap-1.5 text-[12px] text-ink-secondary">

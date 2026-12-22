@@ -5,7 +5,7 @@ import type { UpdaterState } from "@/lib/updater";
 
 const fixture = vi.hoisted(() => ({ state: { status: "idle" } as UpdaterState }));
 vi.mock("@/lib/updater", () => ({ useUpdaterState: () => fixture.state }));
-vi.mock("../lib/brand", () => ({ brand: () => ({ name: "OpenMausBot" }) }));
+vi.mock("../lib/brand", () => ({ brand: () => ({ name: "ASTER" }) }));
 const store = vi.hoisted(() => ({ bots: [] as Array<{ busy?: boolean }> }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots: store.bots } }) }));
 import { checkAcknowledgement, restartWaitsFor, UpdateBanner } from "./UpdateBanner";
@@ -50,7 +50,7 @@ describe("UpdateBanner", () => {
 
   it.each(["ETIMEDOUT while staging", "native error ".repeat(30)])("preserves restart recovery for a nonretryable error: %s", (message) => {
     const html = render({ status: "error", retryable: false, message });
-    expect(html).toContain("Quit and reopen OpenMausBot before trying the update again.");
+    expect(html).toContain("Quit and reopen ASTER before trying the update again.");
     expect(html).not.toContain("Try again");
     expect(html).toContain("Dismiss");
   });
@@ -63,10 +63,10 @@ describe("UpdateBanner", () => {
 
   it("shows the failure cause as well as the required restart without offering a retry", () => {
     const html = render({ status: "error", retryable: false,
-      message: "Not enough disk space to prepare the update. Free some space, then try again. Quit and reopen OpenMausBot before trying the update again.",
+      message: "Not enough disk space to prepare the update. Free some space, then try again. Quit and reopen ASTER before trying the update again.",
     });
     expect(html).toContain("Free some space");
-    expect(html).toContain("Quit and reopen OpenMausBot");
+    expect(html).toContain("Quit and reopen ASTER");
     expect(html).not.toContain("Try again</button>");
   });
 
@@ -74,13 +74,13 @@ describe("UpdateBanner", () => {
     const now = Date.now();
     expect(render({ status: "checking", manualCheckAt: now })).toContain("Checking GitHub…");
     expect(render({ status: "checking" })).toBe("");
-    expect(render({ status: "idle", checkedAt: now })).toContain("OpenMausBot is up to date");
+    expect(render({ status: "idle", checkedAt: now })).toContain("ASTER is up to date");
     expect(checkAcknowledgement({ status: "idle", checkedAt: now - 10_000 }, now)).toBeNull();
   });
 
   it("offers the release dmg, then opening it", () => {
     const available = render({ status: "available", version: "0.1.93", installMode: "dmg" });
-    expect(available).toContain("OpenMausBot 0.1.93 is available");
+    expect(available).toContain("ASTER 0.1.93 is available");
     expect(available).toContain("Download .dmg");
     const downloaded = render({ status: "downloaded", version: "0.1.93", installMode: "dmg", dmgPath: "/x.dmg" });
     expect(downloaded).toContain("0.1.93 downloaded");
