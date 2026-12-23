@@ -10,7 +10,7 @@ Upstream OpenMausBot also carries an `enterprise/` folder under a separate,
 source-available OpenMausBot Enterprise License. ASTER does not include it:
 the folder was removed from this repository and from its history. ASTER is the
 open-source edition — the server reports `{"edition":"oss"}`, and an
-`OMB_LICENSE_KEY` is ignored with a notice that no enterprise layer exists.
+`ASTER_LICENSE_KEY` is ignored with a notice that no enterprise layer exists.
 
 `server/edition.ts` reports that edition and loads nothing from disk. A
 workspace explicitly configured for hosted sign-in refuses remote access rather
@@ -29,7 +29,7 @@ at boot.
 
 Bundled third-party software keeps its own licenses; notices, license texts,
 source locations and the SBOM are listed in [NOTICE](NOTICE) and
-[`third_party/`](third_party/). The OpenMausBot name and mascot are trademarks
+[`third_party/`](third_party/). The ASTER name and mascot are trademarks
 of Milind Soni; the Apache License does not grant trademark rights (section 6),
-so a product built on OpenMausBot needs its own name unless a partner agreement
+so a product built on ASTER needs its own name unless a partner agreement
 says otherwise.
