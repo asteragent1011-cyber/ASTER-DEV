@@ -80,6 +80,8 @@ import { APP_DISPLAY_NAME, buildApplicationMenu } from "./menu.mjs";
 import { createComputerSharing, validateSharedFolders } from "./computer-sharing.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { CHANNEL, channelEnvironment } from "./app-channel.mjs";
+import { convertLegacyCredentials, migrateIdentityFolders } from "./identity-migrate.mjs";
+import { decryptV10, legacyKey, readKeychainPassword } from "./legacy-safe-storage.mjs";
 import { copyReleaseData, requestReleaseCopy, wantsReleaseCopy } from "./dev-data-copy.mjs";
 import { DATA_DIR_NAME, defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
 import { createProfileSwitcher } from "./profile-switch.mjs";
@@ -121,6 +123,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // and Homebrew before anything spawns, so the forked server inherits them too.
 process.env.PATH = withHostBinDirs(process.env.PATH, app.getPath("home"), process.platform);
 Object.assign(process.env, channelEnvironment(CHANNEL, app.getPath("home")));
+// A build from before the app was renamed kept its folders under the old
+// name. Bring them over before anything (the single-instance lock first)
+// creates the new user-data folder; credentials follow once safeStorage works.
+let identityMigration = null;
+let identityMigrationError = null;
+try {
+  const logs = app.getPath("logs");
+  identityMigration = migrateIdentityFolders({
+    fromUserData: path.join(app.getPath("appData"), CHANNEL.legacyAppName),
+    toUserData: app.getPath("userData"),
+    ...(process.platform === "darwin" ? { fromLogs: path.join(path.dirname(logs), CHANNEL.legacyAppName), toLogs: logs } : {}),
+  });
+} catch (error) {
+  identityMigrationError = error instanceof Error ? error.message : String(error);
+}
 // 127.0.0.1 explicitly — vite binds IPv4; a bare "localhost" here can
 // resolve to ::1 and paint a black window
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
@@ -410,7 +427,33 @@ const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
  * installation — keys off this rather than off an empty object. */
 let credentialStoreUnavailable = false;
 
+async function convertIdentityCredentials() {
+  const from = CHANNEL.legacyAppName;
+  if (identityMigrationError) slog(`could not carry data over from ${from}: ${identityMigrationError}`);
+  if (identityMigration?.copied.length || identityMigration?.logsMoved) {
+    slog(`carried over from ${from}: ${identityMigration.copied.join(", ") || "no files"}${identityMigration.logsMoved ? "; logs moved" : ""}`);
+  }
+  try {
+    const result = await convertLegacyCredentials({
+      userData: app.getPath("userData"),
+      decryptNative: (blob) => safeStorage.decryptStringAsync(blob),
+      // macOS asks once whether ASTER may read the old Keychain item.
+      decryptLegacy: process.platform === "darwin"
+        ? async (blob) => {
+          const password = await readKeychainPassword(from);
+          return password == null ? null : decryptV10(blob, legacyKey(password));
+        }
+        : null,
+      encrypt: (text) => safeStorage.encryptStringAsync(text),
+    });
+    if (result.status !== "none") slog(`saved keys from ${from}: ${result.status}`);
+  } catch (error) {
+    slog(`saved keys from ${from}: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
 async function loadSecureCredentials() {
+  await convertIdentityCredentials();
   const result = await readSecureCredentials({
     exists: () => fs.existsSync(CREDENTIALS_FILE),
     isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),

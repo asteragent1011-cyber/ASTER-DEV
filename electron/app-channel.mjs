@@ -14,6 +14,8 @@ export const CHANNELS = {
     id: "release",
     displayName: "ASTER",
     bundleId: "com.openmausbot.app",
+    // Electron's own folders and Keychain item before the app was renamed.
+    legacyAppName: "openmausbot",
     icon: "app-icon.png",
     // The harness also takes the next port up for webhooks.
     serverPorts: [8799, 18799, 28799],
@@ -24,6 +26,7 @@ export const CHANNELS = {
     id: "dev",
     displayName: "ASTER Dev",
     bundleId: "com.openmausbot.app.dev",
+    legacyAppName: "openmausbot-dev",
     icon: "app-icon-dev.png",
     serverPorts: [8899, 18899, 28899],
     companionPort: 8910,
