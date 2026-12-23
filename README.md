@@ -311,7 +311,7 @@ Longer-term design notes are in [`docs/plans/`](docs/plans/) and [`docs/superpow
 ## Provenance
 
 ASTER is an independent fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot). It is not
-affiliated with or endorsed by the ASTER maintainer, xAI, or any cryptocurrency or token. Some
+affiliated with or endorsed by the OpenMausBot maintainer, xAI, or any cryptocurrency or token. Some
 internal identifiers keep the upstream name on purpose, because changing them would break existing
 installs, updates, or paired devices:
 
@@ -328,7 +328,7 @@ and leaves `~/.openmausbot` as a link so paths saved in old chats keep working.
 
 ## License
 
-[Apache License 2.0](LICENSE). Copyright © 2026 ASTER contributors; derived from ASTER,
+[Apache License 2.0](LICENSE). Copyright © 2026 ASTER contributors; derived from OpenMausBot,
 copyright © 2026 Milind Soni and OpenMausBot contributors. Attribution notices are in [NOTICE](NOTICE).
 
 ASTER does not include ASTER's source-available enterprise layer; it is the open-source
