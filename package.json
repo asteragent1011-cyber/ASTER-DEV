@@ -27,9 +27,9 @@
     "check:contrast": "node scripts/check-skin-contrast.mjs",
     "i18n:check": "node scripts/generate-locale.mjs --check",
     "dev": "vite",
-    "docs:dev": "pnpm --filter @openmausbot/docs dev",
-    "docs:build": "pnpm --filter @openmausbot/docs build",
-    "docs:preview": "pnpm --filter @openmausbot/docs preview",
+    "docs:dev": "pnpm --filter @aster/docs dev",
+    "docs:build": "pnpm --filter @aster/docs build",
+    "docs:preview": "pnpm --filter @aster/docs preview",
     "companion": "node --experimental-strip-types companion/src/index.ts",
     "aster": "node --experimental-strip-types server/aster.ts",
     "omb": "node --experimental-strip-types server/aster.ts",
@@ -87,10 +87,10 @@
     "broker:check": "pnpm broker:types && tsc -p cloudflare/composio-broker/tsconfig.json",
     "broker:test": "vitest run --config cloudflare/composio-broker/vitest.config.ts",
     "broker:deploy": "wrangler deploy --config cloudflare/composio-broker/wrangler.jsonc",
-    "control-plane:types": "pnpm --filter @openmausbot/control-plane types",
-    "control-plane:check": "pnpm --filter @openmausbot/control-plane check",
-    "control-plane:test": "pnpm --filter @openmausbot/control-plane test",
-    "control-plane:dry-run": "pnpm --filter @openmausbot/control-plane dry-run"
+    "control-plane:types": "pnpm --filter @aster/control-plane types",
+    "control-plane:check": "pnpm --filter @aster/control-plane check",
+    "control-plane:test": "pnpm --filter @aster/control-plane test",
+    "control-plane:dry-run": "pnpm --filter @aster/control-plane dry-run"
   },
   "dependencies": {
     "@clack/prompts": "1.7.0",
