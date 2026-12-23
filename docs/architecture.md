@@ -440,8 +440,13 @@ Strings: `decider.clef.*` in `src/locales/en.json`.
 - Data dir `~/.aster`; the old `~/.openmausbot` is moved on first launch
   and left as a link so saved paths still resolve.
 
+- App identity: `app.name` `aster`, bundle id `com.aster.app`
+  (`com.aster.app.dev` for ASTER Dev), helpers `com.aster.app.*`.
+  `electron/identity-migrate.mjs` copies the old `openmausbot` user-data
+  folder, moves the macOS logs and reseals credentials read with the old
+  Keychain key (`electron/legacy-safe-storage.mjs`).
+
 **Kept for compatibility**
-- `appId com.openmausbot.app` (changing it would break updates).
 - `window.ogb`.
 - Container and VPS labels (`com.openmausbot.*`, `openmausbot-computer`,
   `openmausbot-vps-*`) and the Docker data dir `/data/.openmausbot`, so

@@ -312,18 +312,19 @@ Longer-term design notes are in [`docs/plans/`](docs/plans/) and [`docs/superpow
 
 ASTER is an independent fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot). It is not
 affiliated with or endorsed by the OpenMausBot maintainer, xAI, or any cryptocurrency or token. Some
-internal identifiers keep the upstream name on purpose, because changing them would break existing
-installs, updates, or paired devices:
+internal identifiers keep the upstream name on purpose:
 
-- app ID `com.openmausbot.app` and URL scheme `aster://`
-- the `ASTER_*` environment variables (aliased by `ASTER_*`)
-
-The data folder moved from `~/.openmausbot` to `~/.aster`; the app moves it on first launch
-and leaves `~/.openmausbot` as a link so paths saved in old chats keep working.
 - the preload bridge `window.ogb`
-- the well-known path `/.well-known/aster/*`
-- the npm package name `aster`, the Linux executable `aster`, and the `omb` /
-  `control:omb` scripts
+- the Linux executable `openmausbot` and the `omb` / `control:omb` scripts
+- container and VPS labels and the Docker data folder `/data/.openmausbot`, so existing
+  containers and volumes are still found
+
+The desktop app is `com.aster.app`. On first launch after the rename it copies its old
+`~/Library/Application Support/openmausbot` folder, moves `~/Library/Logs/openmausbot`, and
+asks once to read the old `openmausbot Safe Storage` Keychain item so saved keys carry over;
+macOS also asks for microphone, screen and accessibility access again. The data folder moved
+from `~/.openmausbot` to `~/.aster`; the app moves it on first launch and leaves
+`~/.openmausbot` as a link so paths saved in old chats keep working.
 - the phone-credential HPKE context string, shared with the upstream mobile apps
 
 ## License
