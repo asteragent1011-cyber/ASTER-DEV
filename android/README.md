@@ -5,7 +5,7 @@ running ASTER, then read and answer from the phone.
 
 - `applicationId` — `com.aster.companion`
 - `minSdk` 26 (Android 8.0), `targetSdk` / `compileSdk` 37
-- Deep-link scheme — `openmausbot`
+- Deep-link scheme — `aster`
 - Two modules: `:core` (protocol, ported from `ios/Sources/CompanionCore`) and
   `:app` (Compose UI, Android platform)
 
@@ -41,7 +41,7 @@ key, so no release signing material is needed. It installs beside the released
 app with separate pairing, preferences and messages; it does not update that app.
 
 Open Preview and pair using its QR scanner or manual address form. Preview does
-not register the release's `openmausbot://` pairing links or system share targets.
+not register the release's `aster://` pairing links or system share targets.
 Its file-sharing provider uses the preview application ID too.
 
 Pull requests no longer build Android. The **Full checks** workflow
