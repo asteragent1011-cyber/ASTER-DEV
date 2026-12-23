@@ -67,6 +67,7 @@
 //   FAKE_ACP_RPC_APPEND_FILE  append one {"pid","method","cwd"} JSON line per
 //                       request, so a test can count RPCs across a pooled
 //                       child and its replacement together
+//   FAKE_ACP_CLIENT_INFO_FILE  write the clientInfo sent at initialize as JSON
 //   FAKE_ACP_RPC_FAILURE_FILE  read a JSON-RPC error object on session/prompt;
 //                       once read this process stays poisoned even if the
 //                       file is removed. A replacement process can recover.
@@ -238,6 +239,7 @@ const dumpEnv = Object.fromEntries(
     "SystemRoot",
     "FAKE_ACP_MODE",
     "FAKE_ACP_RPC_DUMP",
+    "FAKE_ACP_CLIENT_INFO_FILE",
     "FAKE_ACP_IMAGE_CAPABILITY",
     "FAKE_ACP_DUMP_PROMPT",
     "TEST_POLICY",
@@ -552,6 +554,9 @@ function handle(msg: any) {
   }
   if (!msg.method) return;
   recordMethod(msg.method);
+  if (msg.method === "initialize" && process.env.FAKE_ACP_CLIENT_INFO_FILE) {
+    writeFileSync(process.env.FAKE_ACP_CLIENT_INFO_FILE, JSON.stringify(msg.params?.clientInfo ?? null));
+  }
 
   switch (msg.method) {
     case "initialize": {
