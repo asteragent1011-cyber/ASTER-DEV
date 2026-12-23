@@ -237,7 +237,7 @@ linux:
     - from: dist-native/browser/linux-x64
       to: browser-engine
     - from: build/linux-aster-browser.apparmor
-      to: openmausbot-browser.apparmor
+      to: aster-browser.apparmor
   desktop:
     entry:
       Name: ASTER
