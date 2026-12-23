@@ -316,7 +316,7 @@ export interface ServiceInfo {
   /** e.g. "_aster._tcp" */
   type: string;
   port: number;
-  /** the name our A records claim, e.g. "openmausbot-1a2b3c4d.local" */
+  /** the name our A records claim, e.g. "aster-1a2b3c4d.local" */
   host: string;
   addresses: string[];
   /** DNS-SD key=value pairs */
@@ -450,7 +450,7 @@ export function clampBytes(text: string, limit: number): string {
  * user's own machine name is a bad trade for a companion feature. */
 export function defaultHostName(machine = hostname()): string {
   const digest = createHash("sha256").update(machine).digest("hex").slice(0, 8);
-  return `openmausbot-${digest}.local`;
+  return `aster-${digest}.local`;
 }
 
 /**
