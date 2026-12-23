@@ -12,8 +12,8 @@ const projectDir = path.dirname(electronDir);
 const resourcesDir = path.join(electronDir, "resources");
 
 // The folder name is what macOS shows in Privacy & Security (Speech
-// Recognition, Microphone). The bundle identifier in the Info.plist stays
-// com.openmausbot.app.speech-helper: permissions are recorded against it.
+// Recognition, Microphone). Permissions are recorded against the bundle
+// identifier in the Info.plist, com.aster.app.speech-helper.
 export const speechHelperBundle = path.join(resourcesDir, "ASTER Speech.app");
 export const speechHelperBinary = path.join(speechHelperBundle, "Contents", "MacOS", "speech-helper");
 
