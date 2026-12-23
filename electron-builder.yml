@@ -236,7 +236,7 @@ linux:
       to: cloudflared/cloudflared
     - from: dist-native/browser/linux-x64
       to: browser-engine
-    - from: build/linux-openmausbot-browser.apparmor
+    - from: build/linux-aster-browser.apparmor
       to: openmausbot-browser.apparmor
   desktop:
     entry:
