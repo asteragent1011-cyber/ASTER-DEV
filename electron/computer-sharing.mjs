@@ -105,7 +105,7 @@ export function createComputerSharing({ file, fetch: fetchImpl, environments, cu
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
     if (parsed?.version === 1 && parsed.records && typeof parsed.records === "object") {
-      // Older builds also saved grants to an OpenMausBot Cloud home. Nothing
+      // Older builds also saved grants to an ASTER Cloud home. Nothing
       // here verifies that account any more, so such a grant is never authority.
       records = Object.fromEntries(Object.entries(parsed.records).filter(([, grant]) => !grant?.cloud));
     }

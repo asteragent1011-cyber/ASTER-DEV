@@ -219,7 +219,7 @@ function applyUnreadBadge(win = mainWindow) {
 // intercepting input. This app is not graphics-heavy, so reliability wins.
 if (process.platform === "linux") {
   app.disableHardwareAcceleration();
-  app.setDesktopName("com.openmausbot.app.desktop");
+  app.setDesktopName("com.aster.app.desktop");
 }
 
 // One instance per user: without this lock a second launch forks a second
@@ -513,8 +513,8 @@ function composioBrokerUrl() {
 }
 
 // The packaged app has no terminal: everything about the server child's life
-// goes to server.log in the OS log dir (~/Library/Logs/OpenMausBot on macOS,
-// Console.app-visible; %APPDATA%\OpenMausBot\logs on Windows), which is also
+// goes to server.log in the OS log dir (~/Library/Logs/ASTER on macOS,
+// Console.app-visible; %APPDATA%\ASTER\logs on Windows), which is also
 // why stdio is piped, not inherited — under a Finder/Explorer launch the
 // parent's stdio leads nowhere and a failed boot is otherwise undiagnosable.
 const LOG_DIR = app.getPath("logs");
@@ -1021,7 +1021,7 @@ function desktopReadHeaders(headers = {}) {
 function syncDesktopMutationToken(proc) {
   try {
     proc.postMessage({
-      type: "openmausbot:desktop-mutation-token",
+      type: "aster:desktop-mutation-token",
       token: desktopMutationToken,
       companionToken: companionMutationToken,
     });
@@ -1155,8 +1155,8 @@ async function startServerOn(port) {
     // server gets only a private capability that validates that same live
     // owner; fallback-port children must not race to replace the parent lease.
     ...desktopDataDirLease.utilityServerLeaseEnvironment(),
-    // Both names: the server prefers ASTER_DATA_DIR, so an inherited one
-    // must never point the child at a different folder than its lease.
+    // An inherited ASTER_DATA_DIR must never point the child at a
+    // different folder than its lease.
     ASTER_DATA_DIR: desktopDataDir(),
     // A packaged utility child must never fall back to a descriptor inherited
     // from the launching shell. It starts fail-closed until this exact main
@@ -1288,7 +1288,7 @@ function syncManagedComposioCredentials() {
   if (!serverProc) return;
   try {
     serverProc.postMessage({
-      type: "openmausbot:managed-composio",
+      type: "aster:managed-composio",
       access: managedComposioAccess(composioBrokerUrl(), secureCredentials),
     });
   } catch (error) {
@@ -1418,7 +1418,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
       sandbox: true,
       // Keep provider cookies away from the app renderer and discard them on
       // app exit. The secret-bearing URL is sufficient to authenticate.
-      partition: "openmausbot-desktop-viewer",
+      partition: "aster-desktop-viewer",
     },
   });
   desktopViewerWindow = viewer;
@@ -1503,7 +1503,7 @@ function ensureDesktopWorkspace(owner) {
   const manager = createDesktopWorkspaceManager({
     owner,
     createView: (options) => new WebContentsView(options),
-    partitionPrefix: `openmausbot-desktop-workspace-${randomUUID()}`,
+    partitionPrefix: `aster-desktop-workspace-${randomUUID()}`,
     notify: (state) => {
       if (!owner.isDestroyed() && !owner.webContents.isDestroyed()) {
         owner.webContents.send("desktop-workspace:state", state);
@@ -2372,14 +2372,14 @@ ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnosti
   return result.filePath;
 }));
 
-// Bots hand users files as markdown links to paths inside the OpenMausBot
+// Bots hand users files as markdown links to paths inside the ASTER
 // home (workspaces, attachments). As plain anchors those resolved against the
 // page origin, so the click opened http://127.0.0.1:8799<path> in the default
 // browser and the server's SPA fallback answered with index.html — a second
 // copy of the chat UI instead of the file. Ask where to put it and copy it
 // there instead: a save dialog tells the user the file landed somewhere and
 // where, which a silent copy into ~/Downloads does not. The path is
-// renderer-controlled, so it must resolve inside ~/.openmausbot and be a
+// renderer-controlled, so it must resolve inside ~/.aster and be a
 // regular file — never a symlink escape or directory.
 ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event, rawPath) => {
   return withSavableFile(rawPath, { home: os.homedir() }, async ({ defaultName, copyTo }) => {
@@ -2442,7 +2442,7 @@ ipcMain.handle("desktop:open-external", localOnly("desktop:open-external", async
 
 // The Boat VNC viewer must be a top-level page for its token exchange. A
 // sandboxed modal BrowserWindow satisfies that requirement while keeping the
-// live desktop inside OpenMausBot instead of sending the person to a browser.
+// live desktop inside ASTER instead of sending the person to a browser.
 ipcMain.handle("desktop-viewer:open", localOnly("desktop-viewer:open", (event, rawUrl, title, contextId) => {
   const owner = BrowserWindow.fromWebContents(event.sender);
   return openDesktopViewer(owner, rawUrl, title, contextId);
@@ -3108,7 +3108,7 @@ const profileSwitcher = createProfileSwitcher({
     idePty.killAll();
     idePreview.closeAll();
     if (desktopViewerWindow && !desktopViewerWindow.isDestroyed()) desktopViewerWindow.destroy();
-    await session.fromPartition("openmausbot-desktop-viewer").clearStorageData().catch(() => {});
+    await session.fromPartition("aster-desktop-viewer").clearStorageData().catch(() => {});
     outgoingProfileWindows = BrowserWindow.getAllWindows()
       .filter((win) => !win.isDestroyed() && win.webContents.session === appSession());
     for (const win of outgoingProfileWindows) void win.loadURL(SWITCHING_PAGE).catch(() => {});
@@ -3296,7 +3296,7 @@ setCuaStateListener((connection) => {
 });
 
 app.whenReady().then(async () => {
-  // The About panel otherwise titles itself with app.name ("openmausbot").
+  // The About panel otherwise titles itself with app.name ("aster").
   app.setAboutPanelOptions({ applicationName: APP_DISPLAY_NAME });
   // Cached-before-the-fix attachment responses outlive `no-store`: entries
   // stored under the old one-year immutable policy can replay to a second

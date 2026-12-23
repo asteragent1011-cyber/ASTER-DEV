@@ -44,7 +44,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     ],
   };
   const template = [
-    // app.name stays "openmausbot" (it names the userData folder, so changing
+    // app.name stays "aster" (it names the userData folder, so changing
     // it would orphan existing data); the menu says ASTER explicitly instead.
     ...(isMac ? [{ label: APP_DISPLAY_NAME, submenu: [{ role: "about", label: `About ${APP_DISPLAY_NAME}` }, { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, ...(onCopyFromRelease ? [{ label: "Copy Data from ASTER…", click: () => onCopyFromRelease() }] : []), { type: "separator" }, { role: "hide", label: `Hide ${APP_DISPLAY_NAME}` }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit", label: `Quit ${APP_DISPLAY_NAME}` }] }] : []),
     { role: "fileMenu" },

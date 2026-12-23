@@ -74,7 +74,7 @@ let finishFile = argument("--finish-file")
 guard AsrModels.modelsExist(at: modelsDir, version: modelVersion) else { fail("model-missing") }
 
 /// Everything mutable lives on this queue.
-let state = DispatchQueue(label: "com.openmausbot.dictation.state")
+let state = DispatchQueue(label: "com.aster.dictation.state")
 var samples: [Float] = []
 var finished = false
 var heardSpeech = false
