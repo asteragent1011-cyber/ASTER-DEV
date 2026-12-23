@@ -383,6 +383,6 @@ describe("bearerToken", () => {
     // credential, however much whitespace is standing in for one
     expect(bearerToken("Bearer ")).toBeUndefined();
     expect(bearerToken("Bearer   ")).toBeUndefined();
-    expect(bearerToken("Beareromb_abc")).toBeUndefined();
+    expect(bearerToken("Beareraster_abc")).toBeUndefined();
   });
 });
