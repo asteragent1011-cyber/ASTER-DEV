@@ -105,8 +105,8 @@ describe("downloadToFile", () => {
 
 describe("signing", () => {
   it("only a Developer ID authority counts as signed", () => {
-    expect(isDeveloperIdSigned("Identifier=com.openmausbot.app\nAuthority=Developer ID Application: Someone (ABCDE12345)\n")).toBe(true);
-    expect(isDeveloperIdSigned("Identifier=com.openmausbot.app\nSignature=adhoc\n")).toBe(false);
+    expect(isDeveloperIdSigned("Identifier=com.aster.app\nAuthority=Developer ID Application: Someone (ABCDE12345)\n")).toBe(true);
+    expect(isDeveloperIdSigned("Identifier=com.aster.app\nSignature=adhoc\n")).toBe(false);
     expect(isDeveloperIdSigned(undefined)).toBe(false);
   });
 });

@@ -455,7 +455,7 @@ try {
     "usr",
     "share",
     "applications",
-    "com.openmausbot.app.desktop",
+    "com.aster.app.desktop",
   );
   const scalableIcon = path.join(
     extracted,
@@ -474,7 +474,7 @@ try {
     "Name=ASTER",
     "Exec=/opt/ASTER/aster %U",
     "Icon=aster",
-    "StartupWMClass=com.openmausbot.app",
+    "StartupWMClass=com.aster.app",
     "Categories=Utility;",
   ]) {
     if (!desktop.includes(expected)) fail(`desktop entry is missing ${JSON.stringify(expected)}`);

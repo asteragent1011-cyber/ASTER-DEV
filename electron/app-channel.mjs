@@ -13,7 +13,7 @@ export const CHANNELS = {
   release: {
     id: "release",
     displayName: "ASTER",
-    bundleId: "com.openmausbot.app",
+    bundleId: "com.aster.app",
     // Electron's own folders and Keychain item before the app was renamed.
     legacyAppName: "openmausbot",
     icon: "app-icon.png",
@@ -25,7 +25,7 @@ export const CHANNELS = {
   dev: {
     id: "dev",
     displayName: "ASTER Dev",
-    bundleId: "com.openmausbot.app.dev",
+    bundleId: "com.aster.app.dev",
     legacyAppName: "openmausbot-dev",
     icon: "app-icon-dev.png",
     serverPorts: [8899, 18899, 28899],

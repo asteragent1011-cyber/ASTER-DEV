@@ -1,4 +1,4 @@
-appId: com.openmausbot.app
+appId: com.aster.app
 productName: ASTER
 artifactName: ASTER-${version}-${arch}.${ext}
 

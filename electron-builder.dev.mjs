@@ -14,7 +14,7 @@ export default {
   productName: displayName,
   artifactName,
   publish: null,
-  extraMetadata: { name: "openmausbot-dev", asterChannel: id },
+  extraMetadata: { name: "aster-dev", asterChannel: id },
   mac: { ...release.mac, icon: "build/icon-dev.icns" },
   dmg: { ...release.dmg, title: displayName, artifactName },
 };
