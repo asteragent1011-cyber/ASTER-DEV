@@ -121,7 +121,7 @@ function driveMcp(
       params: {
         protocolVersion: "2024-11-05",
         capabilities: {},
-        clientInfo: { name: "openmausbot-fake-antigravity", version: "1.0.0" },
+        clientInfo: { name: "aster-fake-antigravity", version: "1.0.0" },
       },
     });
   });
