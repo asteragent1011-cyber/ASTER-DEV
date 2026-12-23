@@ -117,7 +117,7 @@ final class ConnectionTests: XCTestCase {
     func testLegacyTailnetInviteDropsUnselectedLocalFallbackKinds() throws {
         let url = try XCTUnwrap(URL(string:
             "aster://pair?address=macbook.tail1234.ts.net%3A8810&code=004209" +
-            "&hosts=macbook.tail1234.ts.net,192.168.1.42,openmausbot-aa.local"))
+            "&hosts=macbook.tail1234.ts.net,192.168.1.42,aster-aa.local"))
         let invite = try XCTUnwrap(PairingInvite.parse(url))
         XCTAssertEqual(invite.connection.hosts, ["macbook.tail1234.ts.net"])
         XCTAssertEqual(invite.connection.allowedRouteKinds, [.tailnet, .hosted])
