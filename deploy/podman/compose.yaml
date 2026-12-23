@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJECT_NAME:-openmausbot-podman}
+name: ${COMPOSE_PROJECT_NAME:-aster-podman}
 services:
   omb:
     build:
@@ -6,7 +6,7 @@ services:
       dockerfile: deploy/podman/Containerfile
       args:
         ENGINES: ${ENGINES:-}
-    image: localhost/openmausbot-podman:${ASTER_IMAGE_TAG:-local}
+    image: localhost/aster-podman:${ASTER_IMAGE_TAG:-local}
     init: true
     userns_mode: keep-id:uid=1001,gid=1001
     user: "1001:1001"
@@ -27,7 +27,7 @@ services:
       ASTER_PUBLIC_URL: ${ASTER_PUBLIC_URL:-http://localhost:8080}
       ASTER_WEBHOOK_PUBLIC_URL: ${ASTER_PUBLIC_URL:-http://localhost:8080}
     healthcheck:
-      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:$$ASTER_PORT/api/health | grep -q openmausbot']
+      test: [CMD-SHELL, 'curl -fsS http://127.0.0.1:$$ASTER_PORT/api/health | grep -q aster']
       interval: 15s
       timeout: 5s
       start_period: 30s

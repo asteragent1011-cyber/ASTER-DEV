@@ -2,8 +2,8 @@
 # file, docs/cloud-pro.md). The published server image, plus the engine CLIs
 # people sign in to, plus Caddy as the only listener the network can reach.
 #
-#   docker build -t openmausbot .
-#   docker build -f deploy/fly/Dockerfile --build-arg BASE_IMAGE=openmausbot -t omb-cloud-home .
+#   docker build -t aster .
+#   docker build -f deploy/fly/Dockerfile --build-arg BASE_IMAGE=aster -t omb-cloud-home .
 #
 # HOME is the /data volume, so Claude Code and Codex sign-ins (~/.claude,
 # ~/.codex) and ASTER's own state (~/.openmausbot) persist.
@@ -41,7 +41,7 @@ ENV HOME=/data \
 EXPOSE 8080
 # Fly uses the checks in fly.toml; this one serves a plain `docker run`.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-  CMD curl -sf http://127.0.0.1:8080/api/health | grep -q openmausbot || exit 1
+  CMD curl -sf http://127.0.0.1:8080/api/health | grep -q aster || exit 1
 # Starts as root: hands a fresh volume to `maus`, runs the server and the edge
 # as `maus`, and hands the server its secrets over a pipe, never an
 # environment `maus` could read (server/cloud-home-start.ts). It runs only

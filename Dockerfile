@@ -1,4 +1,4 @@
-# OpenMausBot harness server — hosted/self-hosted tenant image.
+# ASTER harness server — hosted/self-hosted tenant image.
 #
 # Two stages: build the renderer + the self-contained server bundle, then ship
 # only those artifacts on a slim Node runtime. The server keeps binding
@@ -6,11 +6,12 @@
 # model); deploy/docker-compose.yml puts Caddy in the same network namespace
 # to terminate TLS and authentication at the edge.
 #
-#   docker build -t openmausbot .
-#   docker build --build-arg ENGINES="@anthropic-ai/claude-code @openai/codex" -t openmausbot .
+#   docker build -t aster .
+#   docker build --build-arg ENGINES="@anthropic-ai/claude-code @openai/codex" -t aster .
 #
 # HOME is the /data volume, so engine CLI logins (~/.claude, ~/.codex, ...) and
-# OpenMausBot's own state (~/.openmausbot) persist across container restarts.
+# ASTER's own state persist across container restarts. Its folder keeps the
+# pre-rename name .openmausbot so volumes from earlier images still open.
 
 FROM node:24-bookworm-slim AS build
 WORKDIR /src
@@ -61,20 +62,20 @@ RUN if [ -n "$ENGINES" ]; then npm install -g $ENGINES; fi
 ARG AGENT_BROWSER_VERSION=0.37.0
 ARG TARGETARCH
 RUN npm install -g agent-browser@${AGENT_BROWSER_VERSION} \
-  && mkdir -p /opt/openmausbot-browser \
+  && mkdir -p /opt/aster-browser \
   && if [ "$TARGETARCH" = "arm64" ]; then \
        apt-get update && apt-get install -y --no-install-recommends chromium \
        && rm -rf /var/lib/apt/lists/* \
-       && ln -s /usr/bin/chromium /opt/openmausbot-browser/chrome; \
+       && ln -s /usr/bin/chromium /opt/aster-browser/chrome; \
      else \
-       HOME=/opt/openmausbot-browser agent-browser install \
-       && ln -s /opt/openmausbot-browser/.agent-browser/browsers/chrome-*/chrome /opt/openmausbot-browser/chrome; \
+       HOME=/opt/aster-browser agent-browser install \
+       && ln -s /opt/aster-browser/.agent-browser/browsers/chrome-*/chrome /opt/aster-browser/chrome; \
      fi \
   && agent-browser --version
 # Keep the baked-in browser outside both root's private home and /data,
 # which may be an existing mounted volume. Session state still lives in HOME.
 ENV HOME=/data \
-    AGENT_BROWSER_EXECUTABLE_PATH=/opt/openmausbot-browser/chrome \
+    AGENT_BROWSER_EXECUTABLE_PATH=/opt/aster-browser/chrome \
     ASTER_DATA_DIR=/data/.openmausbot \
     ASTER_STATIC_DIR=/app/dist \
     ASTER_PORT=8799 \
@@ -83,5 +84,5 @@ ENV HOME=/data \
 VOLUME ["/data"]
 USER maus
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -sf http://127.0.0.1:8799/api/health | grep -q openmausbot || exit 1
+  CMD curl -sf http://127.0.0.1:8799/api/health | grep -q aster || exit 1
 CMD ["node", "dist-server/index.js"]
