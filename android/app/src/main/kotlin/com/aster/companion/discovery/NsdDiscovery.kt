@@ -530,6 +530,6 @@ class NsdDiscovery(
 
     companion object {
         const val SERVICE_TYPE = "_aster._tcp."
-        const val MULTICAST_LOCK_TAG = "openmausbot-nsd"
+        const val MULTICAST_LOCK_TAG = "aster-nsd"
     }
 }

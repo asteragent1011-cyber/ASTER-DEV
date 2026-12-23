@@ -59,7 +59,7 @@ class ServerPairingRetryError(cause: IOException) : IOException(
     else "Could not finish connecting to the server. Try again with the same code.", cause,
 )
 
-internal const val SCOPED_IPV6_HTTP_HOST = "scoped-ipv6.openmausbot.invalid"
+internal const val SCOPED_IPV6_HTTP_HOST = "scoped-ipv6.aster.invalid"
 
 /**
  * OkHttp deliberately rejects RFC 6874 zone identifiers in HttpUrl hosts.

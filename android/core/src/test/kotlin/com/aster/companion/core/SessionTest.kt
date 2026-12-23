@@ -356,7 +356,7 @@ class SessionTest {
             name = "Mac",
             host = "mac.tail1234.ts.net",
             port = 8810,
-            hosts = listOf("mac.tail1234.ts.net", "192.168.1.42", "openmausbot-aa.local"),
+            hosts = listOf("mac.tail1234.ts.net", "192.168.1.42", "aster-aa.local"),
         )
         val connections = FakeConnectionStore(saved)
         val dialed = mutableListOf<String>()
@@ -379,7 +379,7 @@ class SessionTest {
         assertEquals(listOf("http://mac.tail1234.ts.net:8810"), dialed.distinct())
         val offline = assertIs<Session.Status.Offline>(session.status.value).message
         assertFalse(offline.contains("192.168.1.42"))
-        assertFalse(offline.contains("openmausbot-aa.local"))
+        assertFalse(offline.contains("aster-aa.local"))
         assertFalse(offline.contains("Trying"))
     }
 

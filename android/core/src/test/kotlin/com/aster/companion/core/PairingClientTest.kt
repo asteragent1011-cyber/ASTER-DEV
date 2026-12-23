@@ -41,7 +41,7 @@ class PairingClientTest {
             name = "Mac",
             host = "mac.tail1234.ts.net",
             port = 8810,
-            hosts = listOf("mac.tail1234.ts.net", "192.168.1.42", "openmausbot-aa.local"),
+            hosts = listOf("mac.tail1234.ts.net", "192.168.1.42", "aster-aa.local"),
         )
 
         val error = assertFailsWith<PairingRouteError> {
@@ -296,7 +296,7 @@ class PairingClientTest {
         val local = endpoint("http://192.168.1.42:8810", CompanionEndpointKind.LAN, 0)
         val hosted = endpoint("https://mac.companion.example", CompanionEndpointKind.HOSTED, 100)
         val unchosenBonjour = endpoint(
-            "http://openmausbot-aa.local:8810",
+            "http://aster-aa.local:8810",
             CompanionEndpointKind.BONJOUR,
             200,
         )
