@@ -448,7 +448,7 @@ jobs:
         run: pnpm smoke:linux-package
       - name: Remove the installed upgrade fixture
         if: always()
-        run: sudo dpkg --purge openmausbot || true
+        run: sudo dpkg --purge aster || true
       - name: Stable-named copies and checksums
         run: |
           v=$(node -p "require('./package.json').version")
