@@ -62,6 +62,33 @@ describe("migrateIdentityFolders", () => {
     expect(fs.existsSync(fromLogs)).toBe(false);
   });
 
+  it("moves the old logs folder into the empty one Electron creates for app.getPath(\"logs\")", () => {
+    const root = temp();
+    const fromLogs = path.join(root, "Logs", "openmausbot");
+    const toLogs = path.join(root, "Logs", "aster");
+    fs.mkdirSync(fromLogs, { recursive: true });
+    fs.mkdirSync(toLogs, { recursive: true });
+    fs.writeFileSync(path.join(fromLogs, "server.log"), "old");
+    const result = migrateIdentityFolders({ fromUserData: path.join(root, "none"), toUserData: path.join(root, "aster"), fromLogs, toLogs });
+    expect(result.logsMoved).toBe(true);
+    expect(fs.readFileSync(path.join(toLogs, "server.log"), "utf8")).toBe("old");
+    expect(fs.existsSync(fromLogs)).toBe(false);
+  });
+
+  it("leaves both logs folders alone when the new one already has logs", () => {
+    const root = temp();
+    const fromLogs = path.join(root, "Logs", "openmausbot");
+    const toLogs = path.join(root, "Logs", "aster");
+    fs.mkdirSync(fromLogs, { recursive: true });
+    fs.mkdirSync(toLogs, { recursive: true });
+    fs.writeFileSync(path.join(fromLogs, "server.log"), "old");
+    fs.writeFileSync(path.join(toLogs, "server.log"), "new");
+    const result = migrateIdentityFolders({ fromUserData: path.join(root, "none"), toUserData: path.join(root, "aster"), fromLogs, toLogs });
+    expect(result.logsMoved).toBe(false);
+    expect(fs.readFileSync(path.join(toLogs, "server.log"), "utf8")).toBe("new");
+    expect(fs.readFileSync(path.join(fromLogs, "server.log"), "utf8")).toBe("old");
+  });
+
   it("does nothing on a fresh install", () => {
     const root = temp();
     expect(migrateIdentityFolders({ fromUserData: path.join(root, "openmausbot"), toUserData: path.join(root, "aster") })).toEqual({ copied: [], logsMoved: false });
