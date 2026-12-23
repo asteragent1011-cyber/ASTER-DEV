@@ -15,7 +15,7 @@ import { ORGANIZE_MARKER } from "./memory-organize.ts";
 import { TIDY_MARKER } from "./memory-tidy.ts";
 import { readUsage } from "./usage-ledger.ts";
 
-const env = { ...process.env, OMB_TEST_FEATURES: "billing,budgets" };
+const env = { ...process.env, ASTER_TEST_FEATURES: "billing,budgets" };
 
 describe("spend cap and prices through real turns", () => {
   let session: VerificationServer;

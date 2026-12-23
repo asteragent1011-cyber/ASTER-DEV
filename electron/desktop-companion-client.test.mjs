@@ -19,7 +19,7 @@ import {
   withoutDesktopCompanionAccess,
 } from "./desktop-companion-client.mjs";
 
-const token = `omb_${"a".repeat(43)}`;
+const token = `aster_${"a".repeat(43)}`;
 const deviceId = "123e4567-e89b-12d3-a456-426614174000";
 const access = {
   endpoint: "http://host.example-tailnet.ts.net:8810",
@@ -34,7 +34,7 @@ const tempDirs = [];
 
 // The account service's domain is an operator setting; ASTER has no default.
 beforeEach(() => {
-  vi.stubEnv("OMB_COMPANION_HOST_SUFFIX", "aster.example");
+  vi.stubEnv("ASTER_COMPANION_HOST_SUFFIX", "aster.example");
 });
 
 afterEach(async () => {
@@ -51,7 +51,7 @@ describe("desktop companion endpoint", () => {
     ]);
     expect(desktopCompanionRendererArguments("http://127.0.0.1:8798", access)).toEqual([
       "--omb-local-origin=http://127.0.0.1:8798",
-      "--openmausbot-remote-client",
+      "--aster-remote-client",
     ]);
   });
 

@@ -29,8 +29,8 @@ describe("package:dmg", () => {
   });
 
   it("stages one CUA arch and an arm64-only speech helper on Apple silicon", () => {
-    expect(buildEnv("arm64", {})).toEqual({ OPENMAUSBOT_CUA_ARCHES: "arm64", OPENMAUSBOT_CUA_ARCHES_PARTIAL: "1", ASTER_SPEECH_HELPER_ARCHS: "arm64" });
-    expect(buildEnv("x64", {})).toEqual({ OPENMAUSBOT_CUA_ARCHES: "x64", OPENMAUSBOT_CUA_ARCHES_PARTIAL: "1" });
+    expect(buildEnv("arm64", {})).toEqual({ ASTER_CUA_ARCHES: "arm64", ASTER_CUA_ARCHES_PARTIAL: "1", ASTER_SPEECH_HELPER_ARCHS: "arm64" });
+    expect(buildEnv("x64", {})).toEqual({ ASTER_CUA_ARCHES: "x64", ASTER_CUA_ARCHES_PARTIAL: "1" });
   });
 
   it("writes release-next/ASTER-<version>-<arch>.dmg next to the unpacked app", () => {

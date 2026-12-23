@@ -23,6 +23,7 @@ import { GeminiAgentDriver } from "./gemini.ts";
 import { KimiAgentDriver } from "./kimi.ts";
 import { DroidAgentDriver } from "./droid.ts";
 import { CursorAgentDriver } from "./cursor.ts";
+import { KiroAgentDriver } from "./kiro.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import * as procs from "../../procs.ts";
@@ -87,8 +88,8 @@ const ClassifiedErrorDriver = createAcpDriver({
 });
 
 const CONTROL_PLANE_FIXTURE = {
-  OMB_CLOUD_READY_TOKEN: "ready-should-not-leak", OMB_CLOUD_BOOTSTRAP: "bootstrap-should-not-leak",
-  OMB_LICENSE_KEY: "license-should-not-leak", OMB_INSTALLATION_CREDENTIAL: "fleet-should-not-leak",
+  ASTER_CLOUD_READY_TOKEN: "ready-should-not-leak", ASTER_CLOUD_BOOTSTRAP: "bootstrap-should-not-leak",
+  ASTER_LICENSE_KEY: "license-should-not-leak", ASTER_INSTALLATION_CREDENTIAL: "fleet-should-not-leak",
 };
 
 describe("skipSubscriptionAuthForLocalInject", () => {
@@ -255,6 +256,7 @@ describe("ACP turns (fake CLI)", () => {
     delete process.env.FAKE_ACP_MODE;
     delete process.env.FAKE_ACP_DUMP;
     delete process.env.FAKE_ACP_RPC_DUMP;
+    delete process.env.FAKE_ACP_CLIENT_INFO_FILE;
     delete process.env.FAKE_ACP_RPC_APPEND_FILE;
     delete process.env.FAKE_ACP_RPC_FAILURE_FILE;
     delete process.env.FAKE_ACP_RPC_FAILURE_METHOD;
@@ -270,7 +272,7 @@ describe("ACP turns (fake CLI)", () => {
     delete process.env.CURSOR_API_KEY;
     delete process.env.CURSOR_AUTH_TOKEN;
     delete process.env.BOX_TOKEN;
-    delete process.env.OMB_TTS_KEY;
+    delete process.env.ASTER_TTS_KEY;
     for (const name of Object.keys(CONTROL_PLANE_FIXTURE)) delete process.env[name];
     delete process.env.FAKE_ACP_MODELS;
     delete process.env.FAKE_ACP_MODEL_STICKS;
@@ -282,8 +284,8 @@ describe("ACP turns (fake CLI)", () => {
     delete process.env.FAKE_ACP_TOOL_MS;
     delete process.env.FAKE_ACP_DUMP_PROMPT;
     delete process.env.OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS;
-    delete process.env.OMB_ACP_SESSION_IDLE_MS;
-    delete process.env.OMB_ACP_SESSION_IDLE_MIN_MS;
+    delete process.env.ASTER_ACP_SESSION_IDLE_MS;
+    delete process.env.ASTER_ACP_SESSION_IDLE_MIN_MS;
     delete process.env.FAKE_ACP_LAUNCH_COUNT_FILE;
     recorder?.stop();
     await instance?.dispose();
@@ -650,7 +652,7 @@ describe("ACP turns (fake CLI)", () => {
     // workspace credentials with no CLI consumer at all — held by the
     // harness (env-injected at boot by the desktop shell), used in-process
     process.env.BOX_TOKEN = "box-should-not-leak";
-    process.env.OMB_TTS_KEY = "tts-should-not-leak";
+    process.env.ASTER_TTS_KEY = "tts-should-not-leak";
     Object.assign(process.env, CONTROL_PLANE_FIXTURE);
 
     await instance.adapter.sendTurn({ threadId: "t-hygiene", text: "go" });
@@ -665,7 +667,7 @@ describe("ACP turns (fake CLI)", () => {
     expect(seen.env.CURSOR_API_KEY).toBeUndefined();
     expect(seen.env.CURSOR_AUTH_TOKEN).toBeUndefined();
     expect(seen.env.BOX_TOKEN).toBeUndefined();
-    expect(seen.env.OMB_TTS_KEY).toBeUndefined();
+    expect(seen.env.ASTER_TTS_KEY).toBeUndefined();
     for (const name of Object.keys(CONTROL_PLANE_FIXTURE)) expect(seen.env[name]).toBeUndefined();
   });
 
@@ -683,7 +685,7 @@ describe("ACP turns (fake CLI)", () => {
         composio: {
           command: process.execPath,
           args: ["/tmp/connector-proxy.js"],
-          env: { OMB_CONNECTOR_UPSTREAM_URL: "http://127.0.0.1:8799/api/internal/connectors/mcp" },
+          env: { ASTER_CONNECTOR_UPSTREAM_URL: "http://127.0.0.1:8799/api/internal/connectors/mcp" },
         },
       },
     });
@@ -692,7 +694,7 @@ describe("ACP turns (fake CLI)", () => {
       name: "composio",
       command: process.execPath,
       args: ["/tmp/connector-proxy.js"],
-      env: [{ name: "OMB_CONNECTOR_UPSTREAM_URL", value: "http://127.0.0.1:8799/api/internal/connectors/mcp" }],
+      env: [{ name: "ASTER_CONNECTOR_UPSTREAM_URL", value: "http://127.0.0.1:8799/api/internal/connectors/mcp" }],
     });
   });
 
@@ -1300,6 +1302,19 @@ describe("ACP turns (fake CLI)", () => {
 
   // MOCA-260: a quiet `sleep` or build sends nothing while it runs, and the
   // guard used to stop the turn as if the agent had hung.
+  it.each([
+    [GrokAgentDriver, "aster"],
+    // Kiro lists models and accepts session/set_model only for this name.
+    [KiroAgentDriver, "openmausbot"],
+  ] as const)("introduces itself to $driverKind with the client name it needs", async (driver, name) => {
+    const file = join(scratch, "client-info.json");
+    process.env.FAKE_ACP_CLIENT_INFO_FILE = file;
+    await create(driver);
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-client-info", text: "Hello" });
+    await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ name, version: "0.0.0" });
+  });
+
   it.each([GrokAgentDriver, QwenAgentDriver])("does not expire $driverKind while a tool it started is still running", async (driver) => {
     process.env.OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS = "150";
     process.env.FAKE_ACP_TOOL_MS = "600";
@@ -1860,8 +1875,8 @@ describe("ACP turns (fake CLI)", () => {
     it("closes the idle process and resumes on the next turn", async () => {
       // Ten seconds is the lowest window the floor allows now; exercise the
       // close at the floor itself and give the poll room past it.
-      process.env.OMB_ACP_SESSION_IDLE_MIN_MS = "10000";
-      process.env.OMB_ACP_SESSION_IDLE_MS = "10000";
+      process.env.ASTER_ACP_SESSION_IDLE_MIN_MS = "10000";
+      process.env.ASTER_ACP_SESSION_IDLE_MS = "10000";
       countFile = join(scratch, "launches");
       rpcFile = join(scratch, "rpc.json");
       process.env.FAKE_ACP_LAUNCH_COUNT_FILE = countFile;
@@ -1941,7 +1956,7 @@ describe("ACP turns (fake CLI)", () => {
       const integration = (token: string) => ({
         command: process.execPath,
         args: [FAKE_CLI],
-        env: { OMB_COMMS_TOKEN: token },
+        env: { ASTER_COMMS_TOKEN: token },
       });
       const first = await instance.adapter.sendTurn({
         threadId: "t-pool-token",
@@ -1986,7 +2001,7 @@ describe("ACP turns (fake CLI)", () => {
         config: { cli: FAKE_CLI, fullAuto: false },
       });
       recorder = recordEvents(instance.adapter);
-      const integration = (token: string) => ({ command: process.execPath, args: [FAKE_CLI], env: { OMB_COMMS_TOKEN: token } });
+      const integration = (token: string) => ({ command: process.execPath, args: [FAKE_CLI], env: { ASTER_COMMS_TOKEN: token } });
       const first = await instance.adapter.sendTurn({ threadId: "qwen-stop", text: "one", integrations: { agents: integration("one") } });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === first.turnId);
 
@@ -2053,7 +2068,7 @@ describe("ACP turns (fake CLI)", () => {
         config: { cli: FAKE_CLI, fullAuto: false },
       });
       recorder = recordEvents(instance.adapter);
-      const integration = (token: string) => ({ agents: { command: process.execPath, args: [FAKE_CLI], env: { OMB_COMMS_TOKEN: token } } });
+      const integration = (token: string) => ({ agents: { command: process.execPath, args: [FAKE_CLI], env: { ASTER_COMMS_TOKEN: token } } });
       try {
         const first = await instance.adapter.sendTurn({ threadId: "qwen-retry", text: "one", integrations: integration("one") });
         expect(await recorder.until((e) => e.type === "turn.completed" && e.turnId === first.turnId))
@@ -2108,7 +2123,7 @@ describe("ACP turns (fake CLI)", () => {
       const integration = (token: string) => ({
         command: process.execPath,
         args: [FAKE_CLI],
-        env: { OMB_COMMS_TOKEN: token },
+        env: { ASTER_COMMS_TOKEN: token },
       });
       const first = await instance.adapter.sendTurn({
         threadId: "t-pool-reject",

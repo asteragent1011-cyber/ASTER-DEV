@@ -36,7 +36,7 @@ function staysInRoot(name) {
     name === PROFILES_DIR_NAME ||
     name === ".aster-server-child" ||
     name === ".openmausbot-server-child" ||
-    /^(aster|openmausbot)-server\.lease(\..*)?$/.test(name) ||
+    /^(aster|aster)-server\.lease(\..*)?$/.test(name) ||
     name === ".DS_Store";
 }
 

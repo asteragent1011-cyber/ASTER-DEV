@@ -56,7 +56,7 @@ export const HELP_UI = `renderer (needs a ui launch handle; every verb takes --u
   ui wait-settle --ui HANDLE [--timeout 30]
   ui help`;
 
-export const HELP = `control-omb — verify a running OpenMausBot instance through its shared MCP core
+export const HELP = `control-omb — verify a running ASTER instance through its shared MCP core
 
 read-only:
   doctor [--url URL]
@@ -68,7 +68,7 @@ read-only:
   wait --bot ID [--task ID] [--timeout 30] [--url URL]
   wait --channel ID [--task ID] [--timeout 30] [--url URL]
 
-mutating (an explicit --url or OPENMAUSBOT_URL/OMB_PORT is required):
+mutating (an explicit --url or ASTER_URL/ASTER_PORT is required):
   new-bot --name NAME [--url URL]
   new-channel --name NAME --members ID,ID [--url URL]
   send --bot ID --text TEXT [--task ID] [--dry-run] [--url URL]
@@ -127,11 +127,11 @@ function positiveInteger(value: unknown, name: string, fallback: number, maximum
 function configuredUrl(raw: unknown, env: NodeJS.ProcessEnv, requiredForMutation: boolean): string | undefined {
   const explicit = typeof raw === "string" && raw.trim()
     ? raw.trim()
-    : env.OPENMAUSBOT_URL?.trim() || (env.OMB_PORT ? `http://127.0.0.1:${env.OMB_PORT}` : "");
+    : env.ASTER_URL?.trim() || (env.ASTER_PORT ? `http://127.0.0.1:${env.ASTER_PORT}` : "");
   if (!explicit) {
     if (requiredForMutation) {
       throw new ControlOmbError(
-        "mutating commands require an explicit OpenMausBot instance",
+        "mutating commands require an explicit ASTER instance",
         "start `control-omb launch`, then pass its URL with --url",
       );
     }
@@ -186,7 +186,7 @@ export async function runControlOmb(
     const health = rawHealth as { status: string; endpoint?: string; app: string; packaged: boolean };
     const instances = (models as { instances?: Array<{ instanceId?: string; snapshot?: { state?: string } }> }).instances ?? [];
     return {
-      ok: health.app === "openmausbot"
+      ok: health.app === "aster"
         && instances.some((instance) => instance.snapshot?.state === "available"),
       health: endpoint ? { ...health, endpoint } : health,
       availableEngines: instances
@@ -353,9 +353,9 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     TMP: fixtureTemp,
     TMPDIR: fixtureTemp,
     HERMES_HOME: join(dataDir, ".hermes"),
-    OMB_DATA_DIR: dataDir,
-    OMB_PORT: String(port),
-    OMB_WEBHOOK_PORT: String(port + 1),
+    ASTER_DATA_DIR: dataDir,
+    ASTER_PORT: String(port),
+    ASTER_WEBHOOK_PORT: String(port + 1),
     // The fixture's default CLI behaviour; a caller that sets
     // FAKE_CLAUDE_MODE explicitly overrides it below to drive the CLI's
     // failure paths (exit-early, dead-session, hang...) through the real
@@ -370,7 +370,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     // server also scans /opt/homebrew/bin, /usr/local/bin and the login
     // shell's PATH, so a developer's own `codex` (or any engine CLI) becomes
     // an "available" engine that CI never has (#2035).
-    OMB_TEST_SEALED_PATH: "1",
+    ASTER_TEST_SEALED_PATH: "1",
   });
   // The fake engine's own knobs (mode, replies, tool calls) are the one thing
   // a caller may script into the child: FAKE_CLAUDE_* crosses, nothing else.
@@ -380,16 +380,16 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   }
   // A test's key for relaying an organization library into the fixture
   // (POST /api/testing/org-library); the route does not exist without it.
-  if (parentEnv.OMB_TEST_ORG_LIBRARY_KEY) childEnv.OMB_TEST_ORG_LIBRARY_KEY = parentEnv.OMB_TEST_ORG_LIBRARY_KEY;
+  if (parentEnv.ASTER_TEST_ORG_LIBRARY_KEY) childEnv.ASTER_TEST_ORG_LIBRARY_KEY = parentEnv.ASTER_TEST_ORG_LIBRARY_KEY;
   // Core features that ship off (server/edition.ts), for the tests that cover them.
-  if (parentEnv.OMB_TEST_FEATURES) childEnv.OMB_TEST_FEATURES = parentEnv.OMB_TEST_FEATURES;
+  if (parentEnv.ASTER_TEST_FEATURES) childEnv.ASTER_TEST_FEATURES = parentEnv.ASTER_TEST_FEATURES;
   // The folder holding git, for a recipe about checkpoints or source control:
   // the sealed PATH has none, so the server runs without those features.
-  if (parentEnv.OMB_TEST_GIT_DIR) childEnv.PATH = [childEnv.PATH, parentEnv.OMB_TEST_GIT_DIR].join(delimiter);
+  if (parentEnv.ASTER_TEST_GIT_DIR) childEnv.PATH = [childEnv.PATH, parentEnv.ASTER_TEST_GIT_DIR].join(delimiter);
   // Voice-note e2e fault injection: arms the one-shot audio-append failure
   // prelude inside the fixture server (see fail-audio-append-once.mjs).
-  if (parentEnv.OMB_TEST_FAIL_AUDIO_APPEND_ONCE) {
-    childEnv.OMB_TEST_FAIL_AUDIO_APPEND_ONCE = parentEnv.OMB_TEST_FAIL_AUDIO_APPEND_ONCE;
+  if (parentEnv.ASTER_TEST_FAIL_AUDIO_APPEND_ONCE) {
+    childEnv.ASTER_TEST_FAIL_AUDIO_APPEND_ONCE = parentEnv.ASTER_TEST_FAIL_AUDIO_APPEND_ONCE;
   }
   return childEnv;
 }
@@ -424,11 +424,11 @@ export async function launchVerificationServer(
   const url = `http://127.0.0.1:${port}`;
   // Native browser daemons use UNIX sockets; a macOS temp home can exceed
   // their path limit. This is still an owned, randomly named fixture only.
-  const dataDir = mkdtempSync(join(browser && process.platform !== "win32" ? "/tmp" : tmpdir(), "openmausbot-verify-data-"));
+  const dataDir = mkdtempSync(join(browser && process.platform !== "win32" ? "/tmp" : tmpdir(), "aster-verify-data-"));
   const fixtureTemp = join(dataDir, "tmp");
   const fixtureDumpPath = join(dataDir, "fake-claude-dump.json");
   mkdirSync(fixtureTemp, { recursive: true });
-  const evidenceDir = join(tmpdir(), "openmausbot-verification-evidence");
+  const evidenceDir = join(tmpdir(), "aster-verification-evidence");
   mkdirSync(evidenceDir, { recursive: true });
   const logPath = join(evidenceDir, `server-${Date.now()}-${process.pid}.log`);
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
@@ -458,18 +458,18 @@ export async function launchVerificationServer(
   // Opt-in live Local VM fixture: keep the temporary home and fake engine,
   // granting only the explicitly selected machine connection and static UI.
   if (localVm) Object.assign(childEnv, {
-    OMB_EXTRA_PATH: [localVm.binDir, ...(process.platform === "win32" ? [join(childEnv.SYSTEMROOT || "C:\\Windows", "System32")] : [])].join(delimiter),
+    ASTER_EXTRA_PATH: [localVm.binDir, ...(process.platform === "win32" ? [join(childEnv.SYSTEMROOT || "C:\\Windows", "System32")] : [])].join(delimiter),
     CONTAINER_HOST: localVm.host,
     CONTAINER_SSHKEY: localVm.sshKey,
-    OMB_STATIC_DIR: localVm.staticDir,
+    ASTER_STATIC_DIR: localVm.staticDir,
   });
   if (browser) Object.assign(childEnv, {
-    OMB_AGENT_BROWSER_PATH: browser.binaryPath,
+    ASTER_AGENT_BROWSER_PATH: browser.binaryPath,
     AGENT_BROWSER_EXECUTABLE_PATH: browser.executablePath,
   });
-  if (boatFixtureApi) childEnv.OMB_BOX_API = boatFixtureApi;
+  if (boatFixtureApi) childEnv.ASTER_BOX_API = boatFixtureApi;
   const serverArgs = ["--experimental-strip-types"];
-  if (childEnv.OMB_TEST_FAIL_AUDIO_APPEND_ONCE === "1") {
+  if (childEnv.ASTER_TEST_FAIL_AUDIO_APPEND_ONCE === "1") {
     serverArgs.push("--import", pathToFileURL(join(ROOT, "server", "testing", "fail-audio-append-once.mjs")).href);
   }
   serverArgs.push(join(ROOT, "server", "index.ts"));
@@ -493,7 +493,7 @@ export async function launchVerificationServer(
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
         const body = response.ok ? await response.json() as { app?: string } : null;
-        if (body?.app === "openmausbot") break;
+        if (body?.app === "aster") break;
       } catch {
         // The server is still starting.
       }

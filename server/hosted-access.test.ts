@@ -52,13 +52,13 @@ beforeAll(async () => {
   child = spawn(process.execPath, [join(ROOT, "server/index.ts")], { cwd: ROOT, env: {
     ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-    HOME: home, USERPROFILE: home, OMB_DATA_DIR: data, OMB_PORT: String(PORT), OMB_WEBHOOK_PORT: String(PORT + 1),
-    OMB_STATIC_DIR: join(home, "static"), OMB_BROWSER_CONNECTION: join(home, "browser-connection.json"),
-    OMB_ADMIN_URL: "https://admin.example.test", OMB_ADMIN_WORKSPACE: "acme", OMB_ADMIN_MEMBERSHIP: "portal",
-    OMB_PUBLIC_URL: `https://${HOST}`, OMB_LICENSE_KEY: "fixture-only", OMB_LOOPBACK_TRUST: "owner",
+    HOME: home, USERPROFILE: home, ASTER_DATA_DIR: data, ASTER_PORT: String(PORT), ASTER_WEBHOOK_PORT: String(PORT + 1),
+    ASTER_STATIC_DIR: join(home, "static"), ASTER_BROWSER_CONNECTION: join(home, "browser-connection.json"),
+    ASTER_ADMIN_URL: "https://admin.example.test", ASTER_ADMIN_WORKSPACE: "acme", ASTER_ADMIN_MEMBERSHIP: "portal",
+    ASTER_PUBLIC_URL: `https://${HOST}`, ASTER_LICENSE_KEY: "fixture-only", ASTER_LOOPBACK_TRUST: "owner",
     // Neither of these may open hosted access: the first is no longer read,
     // the second never grants "admin".
-    OMB_ENTERPRISE_DIR: join(home, "layer"), OMB_TEST_FEATURES: "admin",
+    ASTER_ENTERPRISE_DIR: join(home, "layer"), ASTER_TEST_FEATURES: "admin",
   }, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout?.on("data", (chunk) => { log += chunk; });
   child.stderr?.on("data", (chunk) => { log += chunk; });

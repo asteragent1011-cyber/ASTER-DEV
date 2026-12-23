@@ -1,4 +1,4 @@
-// Deep links: the openmausbot:// scheme's whole vocabulary.
+// Deep links: the aster:// scheme's whole vocabulary.
 //
 // Pairing was the scheme's only word; home-screen widgets and notifications
 // add "open this exact chat". Parsing lives in Core so the app and the
@@ -10,12 +10,12 @@ public enum CompanionDeepLink: Equatable, Sendable {
     case pairing(PairingInvite)
     case chat(threadId: String)
 
-    /// Parses one openmausbot:// URL, or a server pair link. Anything the
+    /// Parses one aster:// URL, or a server pair link. Anything the
     /// app does not recognize returns nil and is ignored rather than
     /// surfaced as an error: the person holding the phone did not type it.
     public static func parse(_ url: URL) -> CompanionDeepLink? {
         if let invite = PairingInvite.parse(url) { return .pairing(invite) }
-        guard url.scheme?.lowercased() == "openmausbot",
+        guard url.scheme?.lowercased() == "aster",
               url.host?.lowercased() == "chat",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.path.count > 1

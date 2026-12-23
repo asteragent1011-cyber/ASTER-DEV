@@ -79,17 +79,17 @@ describe("chiefOfStaffSystemPrompt", () => {
   });
 
   it("includes trusted OpenMaus status only when the Chief caller supplies it", () => {
-    const status = "TRUSTED OPENMAUSBOT STATUS\nfreshness=fresh; runtime_state=degraded";
+    const status = "TRUSTED ASTER STATUS\nfreshness=fresh; runtime_state=degraded";
 
     const chiefPrompt = chiefOfStaffSystemPrompt("chief", bots, true, status);
     const ordinaryPrompt = chiefOfStaffSystemPrompt("writer", bots, true);
 
     expect(chiefPrompt).toContain(status);
-    expect(ordinaryPrompt).not.toContain("TRUSTED OPENMAUSBOT STATUS");
+    expect(ordinaryPrompt).not.toContain("TRUSTED ASTER STATUS");
   });
 
   it("pins legacy delegation guidance and shared staffing independently of the bounded chat coordinator", () => {
-    const prompt = chiefOfStaffSystemPrompt("chief", bots, true, "TRUSTED OPENMAUSBOT STATUS\nfreshness=fresh");
+    const prompt = chiefOfStaffSystemPrompt("chief", bots, true, "TRUSTED ASTER STATUS\nfreshness=fresh");
 
     expect(prompt).toBe(
       [
@@ -102,7 +102,7 @@ describe("chiefOfStaffSystemPrompt", () => {
         "Current Work section team:",
         "- Quill — Writer: Drafts concise copy (available) [id: writer]",
         "- Patch — Engineer (working right now) [id: coder]",
-        "TRUSTED OPENMAUSBOT STATUS",
+        "TRUSTED ASTER STATUS",
         "freshness=fresh",
       ].join("\n"),
     );

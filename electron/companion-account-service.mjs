@@ -20,20 +20,20 @@ export const COMPANION_ACCOUNT_CLEANUP_PENDING_FIELD = "companionAccountCleanupP
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const INSTALLATION_ID = UUID;
-const INSTALLATION_CREDENTIAL = /^omb_install_[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/;
+const INSTALLATION_CREDENTIAL = /^aster_install_[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/;
 const DEFAULT_HEALTH_CACHE_MS = 30_000;
 
 const ownString = (document, field) =>
   typeof document?.[field] === "string" ? document[field] : "";
 
 /** Why an account command or an email sign-in cannot run. */
-export const NO_ACCOUNT_SERVICE = "no account service is configured: set OMB_CONTROL_PLANE_URL to its https address";
+export const NO_ACCOUNT_SERVICE = "no account service is configured: set ASTER_CONTROL_PLANE_URL to its https address";
 
 /** ASTER has no default account service. An operator opts in with an exact
  * HTTPS origin (or an HTTP loopback Worker), so an OTP or bearer never goes to
  * a host nobody chose. Unset or invalid means hosted access is off. */
 export function resolveCompanionControlPlaneURL({ environment = process.env } = {}) {
-  return normalizeControlPlaneURL(environment.OMB_CONTROL_PLANE_URL);
+  return normalizeControlPlaneURL(environment.ASTER_CONTROL_PLANE_URL);
 }
 
 export function companionAccountCleanupPending(credentials) {

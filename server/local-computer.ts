@@ -5,6 +5,8 @@ import { dirname, isAbsolute, join } from "node:path";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const REQUIRED_LINUX_TOOLS = ["click", "get_window_state", "list_apps", "type_text"];
+// The desktop app's bundle id, which electron/cua-linux-runtime.cjs gives the driver.
+export const LINUX_CUA_HOST_BUNDLE_ID = "com.aster.app";
 // Keep this exact field set synchronized with DRIVER_FILE_IDENTITY_KEYS in
 // electron/cua-linux.cjs; Electron publishes it and the server revalidates it.
 export const DRIVER_FILE_IDENTITY_KEYS = [
@@ -43,10 +45,10 @@ export function gatedLocalComputer(
       // this the MCP client relaunches OMB, whose single-instance handler
       // focuses the user's window, instead of starting the headless gate.
       ELECTRON_RUN_AS_NODE: "1",
-      OMB_CUA_COMMAND: connection.command,
-      OMB_CUA_ARGS: JSON.stringify(connection.args),
-      OMB_CONTROL_URL: control.url,
-      OMB_CONTROL_TOKEN: control.token,
+      ASTER_CUA_COMMAND: connection.command,
+      ASTER_CUA_ARGS: JSON.stringify(connection.args),
+      ASTER_CONTROL_URL: control.url,
+      ASTER_CONTROL_TOKEN: control.token,
     },
   };
 }
@@ -226,7 +228,7 @@ export function decodeLinuxDescriptor(value: LinuxConnectionDescriptor): LocalCo
       ...(wayland ? ["CUA_DRIVER_RS_ENABLE_WAYLAND"] : []),
     ]) ||
     (mcp.env as Record<string, unknown>).CUA_DRIVER_EMBEDDED !== "1" ||
-    (mcp.env as Record<string, unknown>).CUA_DRIVER_HOST_BUNDLE_ID !== "com.openmausbot.app" ||
+    (mcp.env as Record<string, unknown>).CUA_DRIVER_HOST_BUNDLE_ID !== LINUX_CUA_HOST_BUNDLE_ID ||
     (mcp.env as Record<string, unknown>).CUA_DRIVER_RS_UPDATE_CHECK !== "false" ||
     (mcp.env as Record<string, unknown>).CUA_DRIVER_RS_TELEMETRY_ENABLED !== "false" ||
     (wayland && (mcp.env as Record<string, unknown>).CUA_DRIVER_RS_ENABLE_WAYLAND !== "1")
@@ -372,7 +374,7 @@ function firstPresentCuaDescriptor(candidates: string[]): string | null {
 
 export function readCuaConnection({
   platform = process.platform,
-  userData = process.env.OMB_USER_DATA,
+  userData = process.env.ASTER_USER_DATA,
   home = homedir(),
   validateLinuxRuntime = validateLinuxDescriptorRuntime,
   validateLegacyRuntime = validateLegacyDescriptorRuntime,
@@ -386,7 +388,7 @@ export function readCuaConnection({
   const candidates = userData ? [join(userData, "cua-connection.json")] : [];
   if (platform === "darwin" && !userData) {
     // Legacy/dev fallback only when Electron did not provide its exact path.
-    for (const directory of ["ASTER", "OpenMausBot", "openmausbot", "OpenGrokBot", "opengrokbot"]) {
+    for (const directory of ["ASTER", "aster", "OpenGrokBot", "opengrokbot"]) {
       candidates.push(join(home, "Library", "Application Support", directory, "cua-connection.json"));
     }
   }
@@ -412,7 +414,7 @@ export function readCuaConnection({
  * and only a private, well-formed macOS/Windows descriptor may supply text. */
 export function readCuaUnavailableReason({
   platform = process.platform,
-  userData = process.env.OMB_USER_DATA,
+  userData = process.env.ASTER_USER_DATA,
   home = homedir(),
 }: {
   platform?: NodeJS.Platform;
@@ -422,7 +424,7 @@ export function readCuaUnavailableReason({
   if (!legacyPlatform(platform)) return null;
   const candidates = userData ? [join(userData, "cua-connection.json")] : [];
   if (platform === "darwin" && !userData) {
-    for (const directory of ["ASTER", "OpenMausBot", "openmausbot", "OpenGrokBot", "opengrokbot"]) {
+    for (const directory of ["ASTER", "aster", "OpenGrokBot", "opengrokbot"]) {
       candidates.push(join(home, "Library", "Application Support", directory, "cua-connection.json"));
     }
   }

@@ -32,7 +32,7 @@ The current unavailable behavior is therefore caused by the platform contract, n
 | Agent engines | Local/provider drivers including Claude, Codex, Grok/ACP and OpenAI-compatible paths |
 | Tool integrations | Composio, custom MCP servers, browser/computer integrations, phone proxy, agent coordination, skills and routines |
 
-The root package is `openmausbot` version `0.1.92`, with Node `>=24` and pnpm `10.33.0`. The existing server already is the appropriate backend boundary for a Retell integration; a second unrelated backend would duplicate authentication and deployment behavior.
+The root package is `aster` version `0.1.92`, with Node `>=24` and pnpm `10.33.0`. The existing server already is the appropriate backend boundary for a Retell integration; a second unrelated backend would duplicate authentication and deployment behavior.
 
 ## Relevant files and responsibilities
 
@@ -100,7 +100,7 @@ The project already has a server-side TTS path:
 - `GET /api/tts/voices` lists available voices.
 - `POST /api/tts/speak` returns audio bytes and enforces a 500-character utterance limit.
 
-Supported configured providers are ElevenLabs, Fish Audio, Grok/xAI, system voices, and Chatterbox. Existing credential names include `OMB_TTS_KEY`, `OMB_FISH_AUDIO_API_KEY`, `XAI_API_KEY`, and the Cloud Pro voice relay variables. These are unrelated to Retell and should not be reused as a Retell secret.
+Supported configured providers are ElevenLabs, Fish Audio, Grok/xAI, system voices, and Chatterbox. Existing credential names include `ASTER_TTS_KEY`, `ASTER_FISH_AUDIO_API_KEY`, `XAI_API_KEY`, and the Cloud Pro voice relay variables. These are unrelated to Retell and should not be reused as a Retell secret.
 
 The existing renderer never receives provider keys. Configuration reports boolean/status information, while the harness owns provider credentials. This is the correct security pattern to preserve for Retell.
 

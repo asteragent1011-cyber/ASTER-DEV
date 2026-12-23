@@ -3,7 +3,7 @@
 // agent can call to inspect the network and run model requests:
 //
 //   dweb_status          → ping dweb, summarize server + peer state
-//   dweb_repo_status     → the OpenMausBot repo the daemon is tracking
+//   dweb_repo_status     → the ASTER repo the daemon is tracking
 //   dweb_opencode_models → models available on the opencode integration
 //   dweb_opencode_run    → run a model command, wait up to 5 min for output
 //

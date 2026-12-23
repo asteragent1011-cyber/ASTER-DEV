@@ -67,6 +67,7 @@
 //   FAKE_ACP_RPC_APPEND_FILE  append one {"pid","method","cwd"} JSON line per
 //                       request, so a test can count RPCs across a pooled
 //                       child and its replacement together
+//   FAKE_ACP_CLIENT_INFO_FILE  write the clientInfo sent at initialize as JSON
 //   FAKE_ACP_RPC_FAILURE_FILE  read a JSON-RPC error object on session/prompt;
 //                       once read this process stays poisoned even if the
 //                       file is removed. A replacement process can recover.
@@ -238,6 +239,7 @@ const dumpEnv = Object.fromEntries(
     "SystemRoot",
     "FAKE_ACP_MODE",
     "FAKE_ACP_RPC_DUMP",
+    "FAKE_ACP_CLIENT_INFO_FILE",
     "FAKE_ACP_IMAGE_CAPABILITY",
     "FAKE_ACP_DUMP_PROMPT",
     "TEST_POLICY",
@@ -248,12 +250,12 @@ const dumpEnv = Object.fromEntries(
     "ANTHROPIC_API_KEY",
     "XAI_API_KEY",
     "BOX_TOKEN",
-    "OMB_TTS_KEY",
-    "OMB_FISH_AUDIO_API_KEY",
-    "OMB_CLOUD_READY_TOKEN",
-    "OMB_CLOUD_BOOTSTRAP",
-    "OMB_LICENSE_KEY",
-    "OMB_INSTALLATION_CREDENTIAL",
+    "ASTER_TTS_KEY",
+    "ASTER_FISH_AUDIO_API_KEY",
+    "ASTER_CLOUD_READY_TOKEN",
+    "ASTER_CLOUD_BOOTSTRAP",
+    "ASTER_LICENSE_KEY",
+    "ASTER_INSTALLATION_CREDENTIAL",
     "FACTORY_API_KEY",
     "UNSLOTH_STUDIO_AUTH_TOKEN",
     "CURSOR_API_KEY",
@@ -272,7 +274,7 @@ const dumpEnv = Object.fromEntries(
     "OPENCODE_DISABLE_PROJECT_CONFIG",
     "GEMINI_API_KEY",
     "MISTRAL_API_KEY",
-    "OMB_ANTHROPIC_API_KEY",
+    "ASTER_ANTHROPIC_API_KEY",
   ].flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]] as const)),
 );
 // pid rides along so a test can tell a respawned process (new pid, fresh
@@ -552,6 +554,9 @@ function handle(msg: any) {
   }
   if (!msg.method) return;
   recordMethod(msg.method);
+  if (msg.method === "initialize" && process.env.FAKE_ACP_CLIENT_INFO_FILE) {
+    writeFileSync(process.env.FAKE_ACP_CLIENT_INFO_FILE, JSON.stringify(msg.params?.clientInfo ?? null));
+  }
 
   switch (msg.method) {
     case "initialize": {

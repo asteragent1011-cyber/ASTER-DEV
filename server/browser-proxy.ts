@@ -41,7 +41,7 @@ export async function browserProxyRequest(
   if (!Object.hasOwn(message, "id")) return undefined;
   if (message.method === "initialize") return {
     jsonrpc: "2.0", id,
-    result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "openmausbot-browser", version: "1" } },
+    result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "aster-browser", version: "1" } },
   };
   if (message.method === "ping") return { jsonrpc: "2.0", id, result: {} };
   if (message.method !== "tools/list" && message.method !== "tools/call") return failure(id, message.method, "Method not found.", -32601);
@@ -70,7 +70,7 @@ export async function browserProxyRequest(
 }
 
 function run(): void {
-  const connection = { url: process.env.OMB_HARNESS_URL ?? "", token: process.env.OMB_BROWSER_TOKEN ?? "" };
+  const connection = { url: process.env.ASTER_HARNESS_URL ?? "", token: process.env.ASTER_BROWSER_TOKEN ?? "" };
   let input = Buffer.alloc(0);
   let pending = 0;
   const output = (message: unknown) => {

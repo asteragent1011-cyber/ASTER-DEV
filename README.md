@@ -201,19 +201,19 @@ pnpm pair          # mint a pairing code for another device
 Local chat needs no configuration. Integrations are turned on by pasting keys in **App Settings**,
 where they are stored locally and never shown again. You can also set environment variables.
 
-Every `ASTER_*` variable falls back to its older `OMB_*` name, so existing setups keep working.
+The older `OMB_*` names are no longer read: rename them to `ASTER_*` (for example `OMB_PORT` to `ASTER_PORT`).
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `ASTER_PORT` / `OMB_PORT` | Harness server port | `8799` |
-| `ASTER_WEBHOOK_PORT` / `OMB_WEBHOOK_PORT` | Webhook-only receiver port | server port + 1 |
-| `ASTER_DATA_DIR` / `OMB_DATA_DIR` | Data directory (bots, transcripts, config) | `~/.aster` |
-| `ASTER_UI_PORT` / `OMB_UI_PORT` | Vite dev server port | `5199` |
-| `DECIDER_PROVIDER` / `OMB_DECIDER_PROVIDER` | Decision model for Auto rooms: `jev`, `clef-flash`, or `off` | `jev` |
-| `OMB_JEV_API_KEY` | TypeSafe Jev key (also settable in the UI) | — |
+| `ASTER_PORT` | Harness server port | `8799` |
+| `ASTER_WEBHOOK_PORT` | Webhook-only receiver port | server port + 1 |
+| `ASTER_DATA_DIR` | Data directory (bots, transcripts, config) | `~/.aster` |
+| `ASTER_UI_PORT` | Vite dev server port | `5199` |
+| `DECIDER_PROVIDER` / `ASTER_DECIDER_PROVIDER` | Decision model for Auto rooms: `jev`, `clef-flash`, or `off` | `jev` |
+| `ASTER_JEV_API_KEY` | TypeSafe Jev key (also settable in the UI) | — |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Clef-Flash credentials | — |
 
-The Compose deployment reads its own variables (`OMB_HTTP_PORT`, `OMB_PUBLIC_URL`, `ENGINES`, …);
+The Compose deployment reads its own variables (`ASTER_HTTP_PORT`, `ASTER_PUBLIC_URL`, `ENGINES`, …);
 [`.env.example`](.env.example) and [`deploy/.env.example`](deploy/.env.example) document them.
 
 Optional third-party credentials:
@@ -312,18 +312,19 @@ Longer-term design notes are in [`docs/plans/`](docs/plans/) and [`docs/superpow
 
 ASTER is an independent fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot). It is not
 affiliated with or endorsed by the OpenMausBot maintainer, xAI, or any cryptocurrency or token. Some
-internal identifiers keep the upstream name on purpose, because changing them would break existing
-installs, updates, or paired devices:
+internal identifiers keep the upstream name on purpose:
 
-- app ID `com.openmausbot.app` and URL scheme `openmausbot://`
-- the `OMB_*` environment variables (aliased by `ASTER_*`)
-
-The data folder moved from `~/.openmausbot` to `~/.aster`; the app moves it on first launch
-and leaves `~/.openmausbot` as a link so paths saved in old chats keep working.
 - the preload bridge `window.ogb`
-- the well-known path `/.well-known/openmausbot/*`
-- the npm package name `openmausbot`, the Linux executable `openmausbot`, and the `omb` /
-  `control:omb` scripts
+- the Linux executable `openmausbot` and the `omb` / `control:omb` scripts
+- container and VPS labels and the Docker data folder `/data/.openmausbot`, so existing
+  containers and volumes are still found
+
+The desktop app is `com.aster.app`. On first launch after the rename it copies its old
+`~/Library/Application Support/openmausbot` folder, moves `~/Library/Logs/openmausbot`, and
+asks once to read the old `openmausbot Safe Storage` Keychain item so saved keys carry over;
+macOS also asks for microphone, screen and accessibility access again. The data folder moved
+from `~/.openmausbot` to `~/.aster`; the app moves it on first launch and leaves
+`~/.openmausbot` as a link so paths saved in old chats keep working.
 - the phone-credential HPKE context string, shared with the upstream mobile apps
 
 ## License
@@ -331,8 +332,8 @@ and leaves `~/.openmausbot` as a link so paths saved in old chats keep working.
 [Apache License 2.0](LICENSE). Copyright © 2026 ASTER contributors; derived from OpenMausBot,
 copyright © 2026 Milind Soni and OpenMausBot contributors. Attribution notices are in [NOTICE](NOTICE).
 
-ASTER does not include OpenMausBot's source-available enterprise layer; it is the open-source
+ASTER does not include ASTER's source-available enterprise layer; it is the open-source
 edition. See [LICENSING.md](LICENSING.md) for details.
 
 Vendored third-party components keep their own licenses; see [`third_party/`](third_party/).
-"OpenMausBot", "Grok" and other names are trademarks of their respective owners.
+"ASTER", "Grok" and other names are trademarks of their respective owners.

@@ -9,7 +9,7 @@
 # package — the Info.plist keys below are the part that is easy to miss.
 name: OpenMausCompanion
 options:
-  bundleIdPrefix: com.openmausbot
+  bundleIdPrefix: com.aster
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
@@ -55,10 +55,10 @@ targets:
       path: App/OpenMausCompanion.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.openmausbot.shared
+          - group.com.aster.shared
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.openmausbot.app
-          - $(AppIdentifierPrefix)group.com.openmausbot.shared
+          - $(AppIdentifierPrefix)group.com.aster.shared
     info:
       path: App/Info.plist
       properties:
@@ -72,14 +72,14 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
         ITSAppUsesNonExemptEncryption: false
-        OpenMausKeychainAccessGroup: $(AppIdentifierPrefix)group.com.openmausbot.shared
+        OpenMausKeychainAccessGroup: $(AppIdentifierPrefix)group.com.aster.shared
         # The bot's Live Activity — its face and ask in the Dynamic Island
         # and on the lock screen.
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
-          - CFBundleURLName: com.openmausbot.companion.pairing
+          - CFBundleURLName: com.aster.companion.pairing
             CFBundleURLSchemes:
-              - openmausbot
+              - aster
         # REQUIRED, and easy to lose. Without a launch screen iOS runs the
         # app in compatibility scaling: letterboxed inside black bars, with
         # everything drawn oversized, on every modern iPhone. An empty
@@ -113,7 +113,7 @@ targets:
           ASTER converts your speech into text so you can send it
           to a bot. Recognition runs on this phone when it can.
         NSBonjourServices:
-          - _openmausbot._tcp
+          - _aster._tcp
         # The companion listener is plain HTTP on a local address. ATS has
         # to be told, and this is the narrowest way to say it: local
         # networking only, not a blanket exception.
@@ -175,16 +175,16 @@ targets:
       path: ShareExtension/OpenMausShareExtension.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.openmausbot.shared
+          - group.com.aster.shared
         keychain-access-groups:
-          - $(AppIdentifierPrefix)group.com.openmausbot.shared
+          - $(AppIdentifierPrefix)group.com.aster.shared
     info:
       path: ShareExtension/Info.plist
       properties:
         CFBundleDisplayName: ASTER
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        OpenMausKeychainAccessGroup: $(AppIdentifierPrefix)group.com.openmausbot.shared
+        OpenMausKeychainAccessGroup: $(AppIdentifierPrefix)group.com.aster.shared
         # ATS is evaluated for URLSession work performed by the extension too.
         # Mirror the containing app's narrow local/Tailscale exceptions so a
         # share can reach the same already-paired routes. Local-network privacy
@@ -251,15 +251,15 @@ targets:
       path: Widgets/OpenMausCompanionWidgets.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.openmausbot.shared
+          - group.com.aster.shared
         keychain-access-groups:
-          - $(AppIdentifierPrefix)group.com.openmausbot.shared
+          - $(AppIdentifierPrefix)group.com.aster.shared
     info:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: ASTER
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        OpenMausKeychainAccessGroup: $(AppIdentifierPrefix)group.com.openmausbot.shared
+        OpenMausKeychainAccessGroup: $(AppIdentifierPrefix)group.com.aster.shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

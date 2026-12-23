@@ -36,7 +36,7 @@ describe("pairing devices from a hosted server's settings", () => {
     expect(pairingBlockedReason({ kind: "unauthenticated", error: "pair" })).toBeNull();
     const html = renderToStaticMarkup(createElement(ServerPairingCard, { initialSession: chatOnly }));
     expect(html).toContain("data-server-pairing-chat-only");
-    expect(html).toContain("openmausbot pair");
+    expect(html).toContain("aster pair");
     expect(html).not.toContain("Create pairing code");
     vi.stubEnv("DEV", false);
     try {
@@ -57,11 +57,11 @@ describe("pairing devices from a hosted server's settings", () => {
     expect(html).toContain("data-server-pairing-portal");
     expect(html).toContain("organization&#x27;s Admin");
     expect(html).not.toContain("Create pairing code");
-    expect(html).not.toMatch(/pairing code from|openmausbot pair/);
+    expect(html).not.toMatch(/pairing code from|aster pair/);
     expect(html).toContain("Signed-in devices");
     const member = renderToStaticMarkup(createElement(ServerPairingCard, { initialSession: { ...admin, scopes: ["client"] }, initialPairingCodes: false }));
     expect(member).toContain("data-server-pairing-chat-only");
-    expect(member).not.toContain("openmausbot pair");
+    expect(member).not.toContain("aster pair");
   });
 
   it("on an OMB Cloud home, which is personal, offers no chat-only choice, lists only the owner's devices, and says why in one line", () => {

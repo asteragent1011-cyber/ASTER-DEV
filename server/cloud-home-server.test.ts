@@ -1,6 +1,6 @@
 // The full server as an OMB Cloud home machine, over its real HTTP boundary,
 // with the settings an Admin from before Cloud Pro dropped included AI still
-// sent (OMB_HOSTED_*). Cloud Pro includes no AI: the machine boots, says once
+// sent (ASTER_HOSTED_*). Cloud Pro includes no AI: the machine boots, says once
 // that it ignores them, serves no gateway models, never hands them (or its
 // signing secret) to an engine, and tells the app it pairs that its first run
 // is the engine sign-in. It also carries Pro's included Boat computers, voice
@@ -23,23 +23,23 @@ import { freePortBlock } from "./testing/ports.ts";
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const HOST = "omb-t-0123456789ab.fly.dev";
 const secret = randomBytes(32).toString("base64url");
-const token = `omb_cloudai_${randomBytes(32).toString("base64url")}`;
+const token = `aster_cloudai_${randomBytes(32).toString("base64url")}`;
 const gateway = {
-  OMB_HOSTED_MODEL_URL: "https://cloud.example.test/api/cloud/gateway/g0123456789abcdef0123456789abcd",
-  OMB_HOSTED_MODEL_TOKEN: token,
-  OMB_HOSTED_MODELS: JSON.stringify({ anthropic: [], openai: ["gpt-fixture"], openrouter: ["anthropic/claude-fixture"] }),
+  ASTER_HOSTED_MODEL_URL: "https://cloud.example.test/api/cloud/gateway/g0123456789abcdef0123456789abcd",
+  ASTER_HOSTED_MODEL_TOKEN: token,
+  ASTER_HOSTED_MODELS: JSON.stringify({ anthropic: [], openai: ["gpt-fixture"], openrouter: ["anthropic/claude-fixture"] }),
 };
 // Cloud Pro's included Boat computers, voice and decisions (included-services.ts).
 const included = {
-  OMB_CLOUD_BOAT_URL: "https://cloud.example.test/api/cloud/services/boat/api/box/v1",
-  OMB_CLOUD_BOAT_TOKEN: `box_omb_${randomBytes(24).toString("base64url")}`,
-  OMB_CLOUD_VOICE_URL: "https://cloud.example.test/api/cloud/services/voice/v1",
-  OMB_CLOUD_VOICE_TOKEN: `omb_voice_${randomBytes(24).toString("base64url")}`,
-  OMB_TTS_DEFAULT_VOICE: "preset0voice0id",
-  OMB_CLOUD_DECIDER_URL: "https://cloud.example.test/api/cloud/services/decider",
-  OMB_CLOUD_DECIDER_TOKEN: `omb_decide_${randomBytes(32).toString("base64url")}`,
+  ASTER_CLOUD_BOAT_URL: "https://cloud.example.test/api/cloud/services/boat/api/box/v1",
+  ASTER_CLOUD_BOAT_TOKEN: `box_omb_${randomBytes(24).toString("base64url")}`,
+  ASTER_CLOUD_VOICE_URL: "https://cloud.example.test/api/cloud/services/voice/v1",
+  ASTER_CLOUD_VOICE_TOKEN: `aster_voice_${randomBytes(24).toString("base64url")}`,
+  ASTER_TTS_DEFAULT_VOICE: "preset0voice0id",
+  ASTER_CLOUD_DECIDER_URL: "https://cloud.example.test/api/cloud/services/decider",
+  ASTER_CLOUD_DECIDER_TOKEN: `aster_decide_${randomBytes(32).toString("base64url")}`,
 };
-const includedTokens = [included.OMB_CLOUD_BOAT_TOKEN, included.OMB_CLOUD_VOICE_TOKEN, included.OMB_CLOUD_DECIDER_TOKEN];
+const includedTokens = [included.ASTER_CLOUD_BOAT_TOKEN, included.ASTER_CLOUD_VOICE_TOKEN, included.ASTER_CLOUD_DECIDER_TOKEN];
 let home: string;
 let base: string;
 let child: ChildProcess;
@@ -94,7 +94,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   }));
   // The web UI's pages (a stand-in for the built app).
   mkdirSync(join(home, "web"));
-  writeFileSync(join(home, "web", "index.html"), "<!doctype html><title>OpenMausBot</title>");
+  writeFileSync(join(home, "web", "index.html"), "<!doctype html><title>ASTER</title>");
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
   const offlinePrelude = `data:text/javascript,${encodeURIComponent('globalThis.fetch = async () => new Response("offline fixture", { status: 503 });')}`;
@@ -104,9 +104,9 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: join(home, "web"),
-      OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
-      OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${HOST}`,
+      HOME: home, USERPROFILE: home, ASTER_DATA_DIR: dataDir, ASTER_PORT: String(port), ASTER_WEBHOOK_PORT: String(port + 1), ASTER_STATIC_DIR: join(home, "web"),
+      ASTER_CLOUD_ROLE: "home", ASTER_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", ASTER_CLOUD_ADMIN_URL: "https://cloud.example.test",
+      ASTER_CLOUD_BOOTSTRAP_SECRET: secret, ASTER_PUBLIC_URL: `https://${HOST}`,
       ...gateway,
       ...included,
     },
@@ -126,7 +126,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
 
 /** One of the owner's devices, paired the way the Admin pairs the app. */
 async function ownerPairing(): Promise<string> {
-  const body = JSON.stringify({ label: "OpenMausBot app (Cloud)", ttlSeconds: 300 });
+  const body = JSON.stringify({ label: "ASTER app (Cloud)", ttlSeconds: 300 });
   const timestamp = String(Math.floor(Date.now() / 1000)), nonce = randomBytes(16).toString("base64url");
   const granted = await api("POST", "/api/cloud/pairing", { remote: true, headers: {
     "content-type": "application/json", "x-omb-cloud-timestamp": timestamp, "x-omb-cloud-nonce": nonce,
@@ -141,7 +141,7 @@ afterAll(async () => {
 });
 
 it("boots with a gateway's settings, says once that it ignores them, and never logs them", () => {
-  expect(log.match(/cloud home: ignoring OMB_HOSTED_MODEL_URL, OMB_HOSTED_MODEL_TOKEN, OMB_HOSTED_MODELS: Cloud Pro includes no AI/g)).toHaveLength(1);
+  expect(log.match(/cloud home: ignoring ASTER_HOSTED_MODEL_URL, ASTER_HOSTED_MODEL_TOKEN, ASTER_HOSTED_MODELS: Cloud Pro includes no AI/g)).toHaveLength(1);
   expect(log).not.toContain(token);
   expect(log).not.toContain(secret);
   for (const includedToken of includedTokens) expect(log).not.toContain(includedToken);
@@ -161,7 +161,7 @@ it("offers the included computers, voice and decisions with no key, and never sh
 });
 
 it("pairs the app on a signed request and tells it its first run is the engine sign-in; no gateway models are served", async () => {
-  const body = JSON.stringify({ label: "OpenMausBot app (Cloud)", ttlSeconds: 300 });
+  const body = JSON.stringify({ label: "ASTER app (Cloud)", ttlSeconds: 300 });
   const timestamp = String(Math.floor(Date.now() / 1000)), nonce = randomBytes(16).toString("base64url");
   const granted = await api("POST", "/api/cloud/pairing", { remote: true, headers: {
     "content-type": "application/json", "x-omb-cloud-timestamp": timestamp, "x-omb-cloud-nonce": nonce,
@@ -191,7 +191,7 @@ async function mintBrowserSignIn(owner = "ada@example.test"): Promise<string> {
     "x-omb-cloud-signature": `v1=${cloudPairingSignature(secret, timestamp, nonce, body)}`,
   }, body: JSON.parse(body) });
   expect(granted.status, JSON.stringify(granted.body)).toBe(200);
-  expect(granted.body).toMatchObject({ purpose: "browser", credential: expect.stringMatching(/^omb_pair_/) });
+  expect(granted.body).toMatchObject({ purpose: "browser", credential: expect.stringMatching(/^aster_pair_/) });
   expect(granted.body).not.toHaveProperty("code");
   return granted.body.credential as string;
 }
@@ -292,8 +292,8 @@ console.log("dump-env 1.0.0");
   expect(probe.body, JSON.stringify(probe.body)).toMatchObject({ ok: true, version: "dump-env 1.0.0" });
   const env = JSON.parse(readFileSync(dump, "utf8"));
   // Proves the dump is the server's environment, not an empty one.
-  expect(env.OMB_TTS_DEFAULT_VOICE).toBe(included.OMB_TTS_DEFAULT_VOICE);
-  for (const key of ["OMB_CLOUD_BOAT_TOKEN", "OMB_CLOUD_VOICE_TOKEN", "OMB_CLOUD_DECIDER_TOKEN", "OMB_CLOUD_BOOTSTRAP_SECRET"]) expect(env).not.toHaveProperty(key);
+  expect(env.ASTER_TTS_DEFAULT_VOICE).toBe(included.ASTER_TTS_DEFAULT_VOICE);
+  for (const key of ["ASTER_CLOUD_BOAT_TOKEN", "ASTER_CLOUD_VOICE_TOKEN", "ASTER_CLOUD_DECIDER_TOKEN", "ASTER_CLOUD_BOOTSTRAP_SECRET"]) expect(env).not.toHaveProperty(key);
   for (const value of [...includedTokens, secret]) expect(JSON.stringify(env)).not.toContain(value);
 });
 
@@ -332,7 +332,7 @@ it("never hands a gateway's settings or the signing secret to an engine", async 
   await expect.poll(() => existsSync(dump), { timeout: 15_000 }).toBe(true);
   const { env } = JSON.parse(readFileSync(dump, "utf8"));
   expect(env.HOME).toBe(home);
-  for (const key of [...CLOUD_IGNORED_KEYS, "OMB_CLOUD_BOOTSTRAP_SECRET", "OMB_CLOUD_BOAT_TOKEN", "OMB_CLOUD_VOICE_TOKEN", "OMB_CLOUD_DECIDER_TOKEN"]) expect(env).not.toHaveProperty(key);
+  for (const key of [...CLOUD_IGNORED_KEYS, "ASTER_CLOUD_BOOTSTRAP_SECRET", "ASTER_CLOUD_BOAT_TOKEN", "ASTER_CLOUD_VOICE_TOKEN", "ASTER_CLOUD_DECIDER_TOKEN"]) expect(env).not.toHaveProperty(key);
   expect(JSON.stringify(env)).not.toContain(token);
   expect(JSON.stringify(env)).not.toContain(secret);
   for (const includedToken of includedTokens) expect(JSON.stringify(env)).not.toContain(includedToken);
@@ -382,12 +382,12 @@ it("offers its bots the browser and cloud computers only, and tells them they ca
     expect(systemPrompt).toContain("check list_shared_computers");
     expect(systemPrompt).not.toMatch(/Local VM is an isolated desktop|user's host|host desktop|select an available Local VM/);
     const agents = mcpConfig.mcpServers.agents;
-    expect(agents.env.OMB_CLOUD_HOME).toBe("1");
+    expect(agents.env.ASTER_CLOUD_HOME).toBe("1");
     const preview = (await api("GET", `/api/bots/${botId}/system-prompt`)).body.sections as Array<{ id: string; text: string }>;
     expect(preview.find((section) => section.id === "cloud-home")?.text).toBe(cloudHomePrompt(true));
     const select = (surface?: string) => fetch(`${base}/api/internal/computer/select`, {
       method: surface === undefined ? "GET" : "POST",
-      headers: { authorization: `Bearer ${agents.env.OMB_COMMS_TOKEN}`, ...(surface === undefined ? {} : { "content-type": "application/json" }) },
+      headers: { authorization: `Bearer ${agents.env.ASTER_COMMS_TOKEN}`, ...(surface === undefined ? {} : { "content-type": "application/json" }) },
       ...(surface === undefined ? {} : { body: JSON.stringify({ surface }) }),
     });
     const listed = await (await select()).json() as { canSelect: boolean; options: Array<{ surface: string }> };

@@ -14,7 +14,7 @@ ASTER checks for updates in the background and offers the download in a card at 
 Ubuntu packages are installed from the releases repository by hand, so the app hands you the exact line rather than guessing at a package handler:
 
 ```bash
-sudo apt-get install -y '/home/you/.cache/openmausbot-updater/pending/ASTER-<version>-amd64.deb'
+sudo apt-get install -y '/home/you/.cache/aster-updater/pending/ASTER-<version>-amd64.deb'
 ```
 
 Reopen ASTER once it finishes to be running the new version.
@@ -42,7 +42,7 @@ Open **App settings → General → Diagnostics → Export Diagnostics…**. Inc
 The install command is on your clipboard either way. Open a terminal yourself and paste it. If the clipboard was overwritten, the package is already downloaded and you can run:
 
 ```bash
-sudo apt-get install -y ~/.cache/openmausbot-updater/pending/ASTER-*-amd64.deb
+sudo apt-get install -y ~/.cache/aster-updater/pending/ASTER-*-amd64.deb
 ```
 
 Use `apt-get`, not `dpkg -i` — only `apt-get` resolves dependencies, and on Ubuntu 24.04 ours are satisfied through virtual packages that `dpkg` alone will not follow.

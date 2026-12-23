@@ -38,7 +38,7 @@ export function codexConfigMcpServerNames(env: Record<string, string | undefined
  * config already has a server by that name. */
 export function mountedMcpServerName(name: string, taken: ReadonlySet<string>): string {
   if (!taken.has(name)) return name;
-  let candidate = `${name}_openmausbot`;
-  for (let i = 2; taken.has(candidate); i++) candidate = `${name}_openmausbot${i}`;
+  let candidate = `${name}_aster`;
+  for (let i = 2; taken.has(candidate); i++) candidate = `${name}_aster${i}`;
   return candidate;
 }

@@ -3,7 +3,7 @@
 // decider.baseUrl) and the Admin's relay (/relay). With no key to paste,
 // rooms start on Auto and ask the relay; an own key wins and goes only to
 // Jev; clearing it falls back; an explicit off wins. The included token goes
-// only to <OMB_CLOUD_DECIDER_URL>/v1/systemone, only with the two requests
+// only to <ASTER_CLOUD_DECIDER_URL>/v1/systemone, only with the two requests
 // the relay accepts, and is never saved, shown, logged or handed to a child.
 // Disposable home; no network.
 import { randomBytes } from "node:crypto";
@@ -40,7 +40,7 @@ function relayTakes(raw: string, body: any): boolean {
   return ids.length === 1 && question?.type === "choice" && question.instructions === ROOM_INSTRUCTIONS &&
     Boolean(state) && typeof state === "object" && Object.keys(state).every((key) => ROOM_STATE_KEYS.includes(key));
 }
-const INCLUDED = `omb_decide_${randomBytes(32).toString("base64url")}`;
+const INCLUDED = `aster_decide_${randomBytes(32).toString("base64url")}`;
 const OWN = "tsk_own_person_key_5e1c";
 let stub: Server;
 let relayUrl = "";
@@ -116,9 +116,9 @@ beforeAll(async () => {
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_DATA_DIR: data, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
-      OMB_CLOUD_DECIDER_URL: relayUrl,
-      OMB_CLOUD_DECIDER_TOKEN: INCLUDED,
+      HOME: home, USERPROFILE: home, ASTER_DATA_DIR: data, ASTER_PORT: String(port), ASTER_WEBHOOK_PORT: String(port + 1),
+      ASTER_CLOUD_DECIDER_URL: relayUrl,
+      ASTER_CLOUD_DECIDER_TOKEN: INCLUDED,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -183,7 +183,7 @@ describe("Cloud Pro's included decision model", { timeout: 90_000 }, () => {
     expect((await api("PATCH", `/api/groups/${room.id}/setup`, { action: "complete", cwd: null, bulletin: "", defaultResponder: { kind: "auto" } })).status).toBe(200);
   });
 
-  it("asks the relay who answers, at exactly <OMB_CLOUD_DECIDER_URL>/v1/systemone with the included token", async () => {
+  it("asks the relay who answers, at exactly <ASTER_CLOUD_DECIDER_URL>/v1/systemone with the included token", async () => {
     pick = bots.Theo!.id;
     const reply = await round(room.id, "The signup button overlaps the footer on Safari.");
     expect(reply.from!.name).toBe("Theo");
@@ -250,7 +250,7 @@ describe("Cloud Pro's included decision model", { timeout: 90_000 }, () => {
     // An engine's environment.
     expect(existsSync(engineDump)).toBe(true);
     const engine = JSON.parse(readFileSync(engineDump, "utf8")).env;
-    expect(engine).not.toHaveProperty("OMB_CLOUD_DECIDER_TOKEN");
+    expect(engine).not.toHaveProperty("ASTER_CLOUD_DECIDER_TOKEN");
     expect(JSON.stringify(engine)).not.toContain(INCLUDED);
     // A tool started with a copy of the server's own environment, as it is:
     // the token is gone from it, not merely filtered on the way out.
@@ -265,10 +265,10 @@ console.log("dump-env 1.0.0");
     expect(probe.body, probe.text).toMatchObject({ ok: true, version: "dump-env 1.0.0" });
     const raw = JSON.parse(readFileSync(dump, "utf8"));
     // Proves the dump is the server's environment, not an empty one. Every
-    // OMB_CLOUD_* value, the relay URL included, is stripped from a probed CLI.
+    // ASTER_CLOUD_* value, the relay URL included, is stripped from a probed CLI.
     expect(raw.HOME).toBe(home);
-    expect(raw).not.toHaveProperty("OMB_CLOUD_DECIDER_URL");
-    expect(raw).not.toHaveProperty("OMB_CLOUD_DECIDER_TOKEN");
+    expect(raw).not.toHaveProperty("ASTER_CLOUD_DECIDER_URL");
+    expect(raw).not.toHaveProperty("ASTER_CLOUD_DECIDER_TOKEN");
     expect(JSON.stringify(raw)).not.toContain(INCLUDED);
   });
 });

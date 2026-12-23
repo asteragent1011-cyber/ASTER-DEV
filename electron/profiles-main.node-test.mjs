@@ -89,7 +89,7 @@ test("every profile IPC handler is gated to the local page", () => {
 });
 
 test("each profile's server gets its own folder, profile id and lease", () => {
-  assert.match(main, /ASTER_DATA_DIR: desktopDataDir\(\),\s*OMB_DATA_DIR: desktopDataDir\(\),/);
+  assert.match(main, /ASTER_DATA_DIR: desktopDataDir\(\),/);
   assert.match(main, /if \(activeProfileId\) childEnv\.ASTER_PROFILE_ID = activeProfileId;\s*else delete childEnv\.ASTER_PROFILE_ID;/);
   assert.match(main, /return explicitDesktopDataDir\(\) \|\| \(activeProfileId \? profileDir\(profilesRoot\(\), activeProfileId\) : profilesRoot\(\)\);/);
   assert.match(main, /acquireLease: \(id\) => \{\s*desktopDataDirLease = acquireDataDirLease\(profileDir\(profilesRoot\(\), id\), \{\}\);/);
@@ -143,7 +143,7 @@ test("Gmail sign-in only picks the profile folder and never weakens the PIN", ()
   // linking binds the open profile only
   assert.match(main, /await profileEmailSignIn\(\)\.link\(activeProfileId, email, code\);/);
   // the address never reaches the profile's server or its engines
-  const childEnv = main.slice(main.indexOf("  const childEnv = managedComposioChildEnvironment("), main.indexOf("  delete childEnv.OMB_BROWSER_CONNECTION;"));
+  const childEnv = main.slice(main.indexOf("  const childEnv = managedComposioChildEnvironment("), main.indexOf("  delete childEnv.ASTER_BROWSER_CONNECTION;"));
   assert.doesNotMatch(childEnv, /email|profileEmailSignIn|ASTER_ACCOUNTS_URL/i);
   const picker = readFileSync(new URL("./profile-picker-preload.cjs", import.meta.url), "utf8");
   assert.match(picker, /emailVerify: \(email, code\) => ipcRenderer\.invoke\("profile-picker:email-verify", email, code\)/);
@@ -155,7 +155,7 @@ test("the Supabase session stays encrypted in main and reaches only the profile'
   // sent over the private utility-process port on spawn, never in the child's env
   assert.match(main, /proc\.postMessage\(\{\s*type: "aster:supabase-session",/);
   // the child's environment is built only from these lines
-  const childEnv = main.slice(main.indexOf("  const childEnv = managedComposioChildEnvironment("), main.indexOf("  delete childEnv.OMB_BROWSER_CONNECTION;"));
+  const childEnv = main.slice(main.indexOf("  const childEnv = managedComposioChildEnvironment("), main.indexOf("  delete childEnv.ASTER_BROWSER_CONNECTION;"));
   assert.ok(childEnv.length > 200);
   assert.doesNotMatch(childEnv, /supabase|accessToken|refreshToken/i);
   // the page never receives a token: the session is cut from what IPC returns

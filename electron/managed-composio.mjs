@@ -23,14 +23,14 @@ export function managedComposioAccess(brokerUrl, credentials) {
 
 export function managedComposioChildEnvironment(brokerUrl, credentials, environment) {
   const next = { ...environment };
-  delete next.OMB_COMPOSIO_BROKER_URL;
-  delete next.OMB_COMPOSIO_BROKER_TOKEN;
+  delete next.ASTER_COMPOSIO_BROKER_URL;
+  delete next.ASTER_COMPOSIO_BROKER_TOKEN;
   // The address goes through even without a credential: it tells the server a
   // broker is expected here, so a missing one is an outage, not a setup step.
   const url = normalizeManagedComposioBrokerUrl(brokerUrl);
-  if (url) next.OMB_COMPOSIO_BROKER_URL = url;
+  if (url) next.ASTER_COMPOSIO_BROKER_URL = url;
   const access = managedComposioAccess(brokerUrl, credentials);
-  if (access) next.OMB_COMPOSIO_BROKER_TOKEN = access.token;
+  if (access) next.ASTER_COMPOSIO_BROKER_TOKEN = access.token;
   return next;
 }
 

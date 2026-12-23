@@ -20,10 +20,10 @@ describe("Dev Mode", () => {
 
   it("names the upstream CLI only in Dev Mode", () => {
     setLocale("en");
-    expect(browserUnavailableReason(notInstalled)).toContain("openmausbot browser install");
+    expect(browserUnavailableReason(notInstalled)).toContain("aster browser install");
     vi.stubEnv("DEV", false);
     const reason = browserUnavailableReason(notInstalled);
     expect(reason).toContain("Bot's computer → Browser");
-    expect(reason).not.toMatch(/openmausbot/i);
+    expect(reason).not.toMatch(/aster/i);
   });
 });

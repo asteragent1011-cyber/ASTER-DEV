@@ -10,7 +10,7 @@ const generatedPaths = [
   "electron/resources/ASTER Speech.app",
   "electron/resources/ASTER Dictation.app",
   "electron/dictation-helper/.build",
-  "electron/resources/OpenMausBot Speech.app",
+  "electron/resources/ASTER Speech.app",
 ];
 
 await Promise.all(

@@ -64,7 +64,7 @@ async function settledVersion(candidate, { attempts = 8, delayMs = 1500 } = {}) 
 }
 
 async function officialBinary() {
-  const cache = join(root, "node_modules", ".cache", "openmausbot", `cua-driver-${release.version}-win`);
+  const cache = join(root, "node_modules", ".cache", "aster", `cua-driver-${release.version}-win`);
   const cachedBinary = join(cache, "cua-driver.exe");
   if ((await binaryVersion(cachedBinary)) === expectedVersion) return cachedBinary;
 
@@ -73,7 +73,7 @@ async function officialBinary() {
   const url = `https://github.com/trycua/cua/releases/download/cua-driver-rs-v${release.version}/${release.file}`;
   console.log(`Downloading CUA Driver ${release.version} from the official release…`);
   const response = await fetch(url, {
-    headers: { "user-agent": "OpenMausBot-packager" },
+    headers: { "user-agent": "ASTER-packager" },
     signal: AbortSignal.timeout(120_000),
   });
   if (!response.ok) throw new Error(`CUA Driver download failed: HTTP ${response.status}`);
@@ -113,11 +113,11 @@ async function extractZip(archive, destination) {
   } else {
     said.push(`no ${tar}`);
   }
-  const env = { ...process.env, OMB_CUA_ARCHIVE: archive, OMB_CUA_EXTRACT: destination };
+  const env = { ...process.env, ASTER_CUA_ARCHIVE: archive, ASTER_CUA_EXTRACT: destination };
   for (const key of Object.keys(env)) if (key.toLowerCase() === "psmodulepath") delete env[key];
   try {
     const { stdout, stderr } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-      "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:OMB_CUA_ARCHIVE -DestinationPath $env:OMB_CUA_EXTRACT -Force"], {
+      "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:ASTER_CUA_ARCHIVE -DestinationPath $env:ASTER_CUA_EXTRACT -Force"], {
       env,
       timeout: 60_000,
       windowsHide: true,
@@ -206,7 +206,7 @@ await build({
       'export { EmbeddedCuaDriverHost } from "@trycua/cua-driver/embedded";',
     ].join("\n"),
     resolveDir: root,
-    sourcefile: "openmausbot-cua-entry.mjs",
+    sourcefile: "aster-cua-entry.mjs",
     loader: "js",
   },
   bundle: true,
@@ -214,14 +214,14 @@ await build({
   target: "node20",
   format: "esm",
   banner: {
-    js: 'import { createRequire as __openmausbotCreateRequire } from "node:module"; const require = __openmausbotCreateRequire(import.meta.url);',
+    js: 'import { createRequire as __asterCreateRequire } from "node:module"; const require = __asterCreateRequire(import.meta.url);',
   },
   outfile: bundle,
   logLevel: "silent",
 });
 // Same redirect as prepare-cua.mjs: the SDK resolves its native library
 // through @ubjs at runtime; patch the bundled resolver so
-// OPENMAUSBOT_CUA_SDK_LIBRARY (set by electron/cua.mjs to the staged DLL)
+// ASTER_CUA_SDK_LIBRARY (set by electron/cua.mjs to the staged DLL)
 // wins over the node_modules lookups that do not exist in the packaged app.
 const bundledSource = await readFile(bundle, "utf8");
 const resolverPattern = /function resolveLibPath\d*\(opts\) \{/g;
@@ -233,7 +233,7 @@ await writeFile(
   bundle,
   bundledSource.replace(
     resolverPattern,
-    `${resolvers[0]}\n      if (process.env.OPENMAUSBOT_CUA_SDK_LIBRARY) return resolveOverride(opts.crateName, process.env.OPENMAUSBOT_CUA_SDK_LIBRARY);`,
+    `${resolvers[0]}\n      if (process.env.ASTER_CUA_SDK_LIBRARY) return resolveOverride(opts.crateName, process.env.ASTER_CUA_SDK_LIBRARY);`,
   ),
 );
 

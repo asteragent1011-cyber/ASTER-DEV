@@ -80,6 +80,8 @@ import { APP_DISPLAY_NAME, buildApplicationMenu } from "./menu.mjs";
 import { createComputerSharing, validateSharedFolders } from "./computer-sharing.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { CHANNEL, channelEnvironment } from "./app-channel.mjs";
+import { convertLegacyCredentials, migrateIdentityFolders } from "./identity-migrate.mjs";
+import { decryptV10, legacyKey, readKeychainPassword } from "./legacy-safe-storage.mjs";
 import { copyReleaseData, requestReleaseCopy, wantsReleaseCopy } from "./dev-data-copy.mjs";
 import { DATA_DIR_NAME, defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
 import { createProfileSwitcher } from "./profile-switch.mjs";
@@ -121,6 +123,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // and Homebrew before anything spawns, so the forked server inherits them too.
 process.env.PATH = withHostBinDirs(process.env.PATH, app.getPath("home"), process.platform);
 Object.assign(process.env, channelEnvironment(CHANNEL, app.getPath("home")));
+// A build from before the app was renamed kept its folders under the old
+// name. Bring them over before anything (the single-instance lock first)
+// creates the new user-data folder; credentials follow once safeStorage works.
+let identityMigration = null;
+let identityMigrationError = null;
+try {
+  const logs = app.getPath("logs");
+  identityMigration = migrateIdentityFolders({
+    fromUserData: path.join(app.getPath("appData"), CHANNEL.legacyAppName),
+    toUserData: app.getPath("userData"),
+    ...(process.platform === "darwin" ? { fromLogs: path.join(path.dirname(logs), CHANNEL.legacyAppName), toLogs: logs } : {}),
+  });
+} catch (error) {
+  identityMigrationError = error instanceof Error ? error.message : String(error);
+}
 // 127.0.0.1 explicitly — vite binds IPv4; a bare "localhost" here can
 // resolve to ::1 and paint a black window
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
@@ -219,7 +236,7 @@ function applyUnreadBadge(win = mainWindow) {
 // intercepting input. This app is not graphics-heavy, so reliability wins.
 if (process.platform === "linux") {
   app.disableHardwareAcceleration();
-  app.setDesktopName("com.openmausbot.app.desktop");
+  app.setDesktopName("com.aster.app.desktop");
 }
 
 // One instance per user: without this lock a second launch forks a second
@@ -300,7 +317,7 @@ const trustedApprovalMode = createTrustedApprovalModeCoordinator({ randomId: ran
 // held. Read at request time by every header writer below.
 let desktopMutationToken = randomBytes(32).toString("base64url");
 // The local profile this desktop serves (electron/profiles.mjs). Null when a
-// data folder is chosen explicitly (ASTER_DATA_DIR / OMB_DATA_DIR) or before
+// data folder is chosen explicitly (ASTER_DATA_DIR) or before
 // the registry is read; the flat folder then behaves exactly as before.
 let activeProfileId = null;
 // The packaged desktop holds the profiles root's lease for its whole life,
@@ -351,15 +368,15 @@ const serverSupervisor = createServerSupervisor({
 function desktopDataDir() {
   // Match the historical desktop fallback for an unset or empty override,
   // then pass this exact resolved path to the utility child. server/config.ts
-  // intentionally treats an empty OMB_DATA_DIR differently, so inheriting it
+  // intentionally treats an empty ASTER_DATA_DIR differently, so inheriting it
   // without normalization would lease one directory and write another.
   return explicitDesktopDataDir() || (activeProfileId ? profileDir(profilesRoot(), activeProfileId) : profilesRoot());
 }
 
-/** ASTER_DATA_DIR (or the older OMB_DATA_DIR) pins one folder: a test rig or
+/** ASTER_DATA_DIR pins one folder: a test rig or
  * a deliberate choice. Profiles stay off then. */
 function explicitDesktopDataDir() {
-  return process.env.ASTER_DATA_DIR || process.env.OMB_DATA_DIR || "";
+  return process.env.ASTER_DATA_DIR || "";
 }
 
 function profilesRoot() {
@@ -410,7 +427,33 @@ const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
  * installation — keys off this rather than off an empty object. */
 let credentialStoreUnavailable = false;
 
+async function convertIdentityCredentials() {
+  const from = CHANNEL.legacyAppName;
+  if (identityMigrationError) slog(`could not carry data over from ${from}: ${identityMigrationError}`);
+  if (identityMigration?.copied.length || identityMigration?.logsMoved) {
+    slog(`carried over from ${from}: ${identityMigration.copied.join(", ") || "no files"}${identityMigration.logsMoved ? "; logs moved" : ""}`);
+  }
+  try {
+    const result = await convertLegacyCredentials({
+      userData: app.getPath("userData"),
+      decryptNative: (blob) => safeStorage.decryptStringAsync(blob),
+      // macOS asks once whether ASTER may read the old Keychain item.
+      decryptLegacy: process.platform === "darwin"
+        ? async (blob) => {
+          const password = await readKeychainPassword(from);
+          return password == null ? null : decryptV10(blob, legacyKey(password));
+        }
+        : null,
+      encrypt: (text) => safeStorage.encryptStringAsync(text),
+    });
+    if (result.status !== "none") slog(`saved keys from ${from}: ${result.status}`);
+  } catch (error) {
+    slog(`saved keys from ${from}: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
 async function loadSecureCredentials() {
+  await convertIdentityCredentials();
   const result = await readSecureCredentials({
     exists: () => fs.existsSync(CREDENTIALS_FILE),
     isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
@@ -509,12 +552,12 @@ async function secureWorkspaceConfig() {
 // ASTER ships no default connected-apps service: without an operator's own
 // broker the app registers nowhere, and people add their own Composio key.
 function composioBrokerUrl() {
-  return normalizeManagedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL);
+  return normalizeManagedComposioBrokerUrl(process.env.ASTER_COMPOSIO_BROKER_URL);
 }
 
 // The packaged app has no terminal: everything about the server child's life
-// goes to server.log in the OS log dir (~/Library/Logs/OpenMausBot on macOS,
-// Console.app-visible; %APPDATA%\OpenMausBot\logs on Windows), which is also
+// goes to server.log in the OS log dir (~/Library/Logs/ASTER on macOS,
+// Console.app-visible; %APPDATA%\ASTER\logs on Windows), which is also
 // why stdio is piped, not inherited — under a Finder/Explorer launch the
 // parent's stdio leads nowhere and a failed boot is otherwise undiagnosable.
 const LOG_DIR = app.getPath("logs");
@@ -1021,7 +1064,7 @@ function desktopReadHeaders(headers = {}) {
 function syncDesktopMutationToken(proc) {
   try {
     proc.postMessage({
-      type: "openmausbot:desktop-mutation-token",
+      type: "aster:desktop-mutation-token",
       token: desktopMutationToken,
       companionToken: companionMutationToken,
     });
@@ -1155,32 +1198,31 @@ async function startServerOn(port) {
     // server gets only a private capability that validates that same live
     // owner; fallback-port children must not race to replace the parent lease.
     ...desktopDataDirLease.utilityServerLeaseEnvironment(),
-    // Both names: the server prefers ASTER_DATA_DIR, so an inherited one
-    // must never point the child at a different folder than its lease.
+    // An inherited ASTER_DATA_DIR must never point the child at a
+    // different folder than its lease.
     ASTER_DATA_DIR: desktopDataDir(),
-    OMB_DATA_DIR: desktopDataDir(),
     // A packaged utility child must never fall back to a descriptor inherited
     // from the launching shell. It starts fail-closed until this exact main
     // process sends the private in-memory connection after spawn.
-    OMB_DESKTOP_PARENT: "1",
-    OMB_STATIC_DIR: path.join(process.resourcesPath, "ui"),
-    OMB_RESOURCES_PATH: process.resourcesPath,
-    OMB_SKILLS_DIR: path.join(process.resourcesPath, "skills"),
-    OMB_PORT: String(port),
+    ASTER_DESKTOP_PARENT: "1",
+    ASTER_STATIC_DIR: path.join(process.resourcesPath, "ui"),
+    ASTER_RESOURCES_PATH: process.resourcesPath,
+    ASTER_SKILLS_DIR: path.join(process.resourcesPath, "skills"),
+    ASTER_PORT: String(port),
     // the server advertises this to remote clients so version skew is visible
-    OMB_APP_VERSION: app.getVersion(),
-    OMB_USER_DATA: app.getPath("userData"),
+    ASTER_APP_VERSION: app.getVersion(),
+    ASTER_USER_DATA: app.getPath("userData"),
     ...(secureCredentials.composioApiKey
       ? { COMPOSIO_API_KEY: secureCredentials.composioApiKey }
       : {}),
     // "we could not read your keys" must not reach the UI as "you have none"
-    OMB_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
+    ASTER_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
     // one env var per stored workspace secret (xai/box/voice/OpenCode Go);
     // the server prefers these over config.json, whose plaintext fields
     // the boot migration has deleted
     ...workspaceCredentialEnv(secureCredentials),
   });
-  delete childEnv.OMB_BROWSER_CONNECTION;
+  delete childEnv.ASTER_BROWSER_CONNECTION;
   // The profile id turns on per-profile engine homes (server/engine-homes.ts).
   if (activeProfileId) childEnv.ASTER_PROFILE_ID = activeProfileId;
   else delete childEnv.ASTER_PROFILE_ID;
@@ -1289,7 +1331,7 @@ function syncManagedComposioCredentials() {
   if (!serverProc) return;
   try {
     serverProc.postMessage({
-      type: "openmausbot:managed-composio",
+      type: "aster:managed-composio",
       access: managedComposioAccess(composioBrokerUrl(), secureCredentials),
     });
   } catch (error) {
@@ -1419,7 +1461,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
       sandbox: true,
       // Keep provider cookies away from the app renderer and discard them on
       // app exit. The secret-bearing URL is sufficient to authenticate.
-      partition: "openmausbot-desktop-viewer",
+      partition: "aster-desktop-viewer",
     },
   });
   desktopViewerWindow = viewer;
@@ -1504,7 +1546,7 @@ function ensureDesktopWorkspace(owner) {
   const manager = createDesktopWorkspaceManager({
     owner,
     createView: (options) => new WebContentsView(options),
-    partitionPrefix: `openmausbot-desktop-workspace-${randomUUID()}`,
+    partitionPrefix: `aster-desktop-workspace-${randomUUID()}`,
     notify: (state) => {
       if (!owner.isDestroyed() && !owner.webContents.isDestroyed()) {
         owner.webContents.send("desktop-workspace:state", state);
@@ -2002,14 +2044,14 @@ function createWindow({ unlocked = false, ide = false } = {}) {
   // Packaged CI smoke hook. It validates the real renderer/preload bridge and
   // same-origin embedded server, then follows the normal window-close path.
   // No debugging port or sandbox override is needed.
-  if (process.env.OMB_SMOKE_TEST === "1") {
+  if (process.env.ASTER_SMOKE_TEST === "1") {
     win.webContents.once("did-finish-load", async () => {
       try {
         const result = await win.webContents.executeJavaScript(`
           (async () => {
             if (!window.ogb?.getCapabilities) throw new Error("desktop preload bridge is unavailable");
             let crashPromise = null;
-            if (${JSON.stringify(process.env.OMB_SMOKE_CUA === "1")}) {
+            if (${JSON.stringify(process.env.ASTER_SMOKE_CUA === "1")}) {
               crashPromise = new Promise((resolve, reject) => {
                 const timeout = setTimeout(() => {
                   unsubscribe?.();
@@ -2065,7 +2107,7 @@ function createWindow({ unlocked = false, ide = false } = {}) {
             `unexpected packaged renderer URL: ${result.location} (expected ${expectedLocation})`,
           );
         }
-        if (process.env.OMB_SMOKE_BUNDLED_CUA === "1") {
+        if (process.env.ASTER_SMOKE_BUNDLED_CUA === "1") {
           const connection = await cuaReady;
           const expectedDriver = path.join(
             process.resourcesPath,
@@ -2103,7 +2145,7 @@ function createWindow({ unlocked = false, ide = false } = {}) {
       } catch (error) {
         console.error(`[smoke] renderer-failed ${error?.stack ?? error}`);
       } finally {
-        if (process.env.OMB_SMOKE_KEEP_OPEN !== "1") win.close();
+        if (process.env.ASTER_SMOKE_KEEP_OPEN !== "1") win.close();
       }
     });
   }
@@ -2373,14 +2415,14 @@ ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnosti
   return result.filePath;
 }));
 
-// Bots hand users files as markdown links to paths inside the OpenMausBot
+// Bots hand users files as markdown links to paths inside the ASTER
 // home (workspaces, attachments). As plain anchors those resolved against the
 // page origin, so the click opened http://127.0.0.1:8799<path> in the default
 // browser and the server's SPA fallback answered with index.html — a second
 // copy of the chat UI instead of the file. Ask where to put it and copy it
 // there instead: a save dialog tells the user the file landed somewhere and
 // where, which a silent copy into ~/Downloads does not. The path is
-// renderer-controlled, so it must resolve inside ~/.openmausbot and be a
+// renderer-controlled, so it must resolve inside ~/.aster and be a
 // regular file — never a symlink escape or directory.
 ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event, rawPath) => {
   return withSavableFile(rawPath, { home: os.homedir() }, async ({ defaultName, copyTo }) => {
@@ -2443,7 +2485,7 @@ ipcMain.handle("desktop:open-external", localOnly("desktop:open-external", async
 
 // The Boat VNC viewer must be a top-level page for its token exchange. A
 // sandboxed modal BrowserWindow satisfies that requirement while keeping the
-// live desktop inside OpenMausBot instead of sending the person to a browser.
+// live desktop inside ASTER instead of sending the person to a browser.
 ipcMain.handle("desktop-viewer:open", localOnly("desktop-viewer:open", (event, rawUrl, title, contextId) => {
   const owner = BrowserWindow.fromWebContents(event.sender);
   return openDesktopViewer(owner, rawUrl, title, contextId);
@@ -3109,7 +3151,7 @@ const profileSwitcher = createProfileSwitcher({
     idePty.killAll();
     idePreview.closeAll();
     if (desktopViewerWindow && !desktopViewerWindow.isDestroyed()) desktopViewerWindow.destroy();
-    await session.fromPartition("openmausbot-desktop-viewer").clearStorageData().catch(() => {});
+    await session.fromPartition("aster-desktop-viewer").clearStorageData().catch(() => {});
     outgoingProfileWindows = BrowserWindow.getAllWindows()
       .filter((win) => !win.isDestroyed() && win.webContents.session === appSession());
     for (const win of outgoingProfileWindows) void win.loadURL(SWITCHING_PAGE).catch(() => {});
@@ -3148,7 +3190,7 @@ const profileSwitcher = createProfileSwitcher({
 
 function assertProfilesSwitchable() {
   const state = profilesState();
-  if (!state.enabled) throw new Error("Profiles are off while ASTER_DATA_DIR or OMB_DATA_DIR pins a data folder");
+  if (!state.enabled) throw new Error("Profiles are off while ASTER_DATA_DIR pins a data folder");
   if (!state.switchable) throw new Error("Switching profiles needs the installed app; in development restart the dev server instead");
 }
 
@@ -3297,7 +3339,7 @@ setCuaStateListener((connection) => {
 });
 
 app.whenReady().then(async () => {
-  // The About panel otherwise titles itself with app.name ("openmausbot").
+  // The About panel otherwise titles itself with app.name ("aster").
   app.setAboutPanelOptions({ applicationName: APP_DISPLAY_NAME });
   // Cached-before-the-fix attachment responses outlive `no-store`: entries
   // stored under the old one-year immutable policy can replay to a second
@@ -3338,7 +3380,7 @@ app.whenReady().then(async () => {
       // config.json. The parent retains ownership across utility-child port
       // fallbacks and restarts for the entire desktop process lifetime.
       // The default folder moves from ~/.openmausbot (or ~/.opengrokbot) to
-      // ~/.aster here, before anything opens it; an explicit OMB_DATA_DIR
+      // ~/.aster here, before anything opens it; an explicit ASTER_DATA_DIR
       // is left exactly where it points.
       if (explicitDesktopDataDir()) {
         desktopDataDirLease = acquireDataDirLease(explicitDesktopDataDir(), {});
@@ -3392,7 +3434,7 @@ app.whenReady().then(async () => {
   }
   if (app.isPackaged) {
     // Install links belong to the installed app.
-    if (CHANNEL.id === "release") app.setAsDefaultProtocolClient("openmausbot");
+    if (CHANNEL.id === "release") app.setAsDefaultProtocolClient("aster");
     // The desktop capability header is installed per app session in
     // configureAppSession(), below, once the profile is known.
   }

@@ -17,7 +17,7 @@ const MAX_WRITE_CHARS = 64 * 1024;
 /** Variables the editor's shell must not inherit: the app's own wiring and
  * anything that looks like a credential. The user's shell profile sets
  * whatever they want back. */
-const DROP_PREFIX = /^(?:ASTER_|OMB_|OPENMAUSBOT_|ELECTRON_|CHROME_|NODE_OPTIONS$|VSCODE_)/;
+const DROP_PREFIX = /^(?:ASTER_|ELECTRON_|CHROME_|NODE_OPTIONS$|VSCODE_)/;
 const SECRET_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ANON_KEY|PRIVATE_KEY|CREDENTIALS?)$/i;
 
 export function terminalEnv(source = process.env) {

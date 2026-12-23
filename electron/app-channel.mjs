@@ -13,7 +13,9 @@ export const CHANNELS = {
   release: {
     id: "release",
     displayName: "ASTER",
-    bundleId: "com.openmausbot.app",
+    bundleId: "com.aster.app",
+    // Electron's own folders and Keychain item before the app was renamed.
+    legacyAppName: "openmausbot",
     icon: "app-icon.png",
     // The harness also takes the next port up for webhooks.
     serverPorts: [8799, 18799, 28799],
@@ -23,7 +25,8 @@ export const CHANNELS = {
   dev: {
     id: "dev",
     displayName: "ASTER Dev",
-    bundleId: "com.openmausbot.app.dev",
+    bundleId: "com.aster.app.dev",
+    legacyAppName: "openmausbot-dev",
     icon: "app-icon-dev.png",
     serverPorts: [8899, 18899, 28899],
     companionPort: 8910,
@@ -40,7 +43,7 @@ export function readChannel(packageFile) {
 /** Settings this process and the servers it forks read to find their folders. */
 export function channelEnvironment(channel, home) {
   return channel.dataDirName
-    ? { ASTER_DATA_DIR_NAME: channel.dataDirName, OMB_COMPANION_DIR: join(home, channel.companionDirName) }
+    ? { ASTER_DATA_DIR_NAME: channel.dataDirName, ASTER_COMPANION_DIR: join(home, channel.companionDirName) }
     : {};
 }
 

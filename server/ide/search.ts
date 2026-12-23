@@ -39,7 +39,7 @@ export function ripgrepPath(): Promise<string | null> {
     const fromEnv = process.env.ASTER_RG_PATH;
     if (fromEnv && existsSync(fromEnv)) return fromEnv;
     // the packaged app: scripts/prepare-ide-natives.mjs stages it here
-    const resources = process.env.OMB_RESOURCES_PATH;
+    const resources = process.env.ASTER_RESOURCES_PATH;
     const staged = resources ? join(resources, "ide-native", process.platform === "win32" ? "rg.exe" : "rg") : null;
     if (staged && existsSync(staged)) return staged;
     try {

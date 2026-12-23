@@ -49,26 +49,26 @@ describe("managed Composio desktop registration", () => {
     expect(
       managedComposioChildEnvironment("http://broker.example", credentials, {
         PATH: "/usr/bin",
-        OMB_COMPOSIO_BROKER_URL: "http://attacker.example",
-        OMB_COMPOSIO_BROKER_TOKEN: "attacker-controlled",
+        ASTER_COMPOSIO_BROKER_URL: "http://attacker.example",
+        ASTER_COMPOSIO_BROKER_TOKEN: "attacker-controlled",
       }),
     ).toEqual({ PATH: "/usr/bin" });
     expect(
       managedComposioChildEnvironment("http://[::1]:8787", credentials, { PATH: "/usr/bin" }),
     ).toEqual({
       PATH: "/usr/bin",
-      OMB_COMPOSIO_BROKER_URL: "http://[::1]:8787",
-      OMB_COMPOSIO_BROKER_TOKEN: TOKEN,
+      ASTER_COMPOSIO_BROKER_URL: "http://[::1]:8787",
+      ASTER_COMPOSIO_BROKER_TOKEN: TOKEN,
     });
     expect(
       managedComposioChildEnvironment("https://broker.example", {}, { PATH: "/usr/bin" }),
-    ).toEqual({ PATH: "/usr/bin", OMB_COMPOSIO_BROKER_URL: "https://broker.example" });
+    ).toEqual({ PATH: "/usr/bin", ASTER_COMPOSIO_BROKER_URL: "https://broker.example" });
   });
 
   it("ships no default broker, so an unconfigured app contacts nobody", async () => {
     const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
     expect(main).not.toMatch(/workers\.dev/);
-    expect(main).toContain("return normalizeManagedComposioBrokerUrl(process.env.OMB_COMPOSIO_BROKER_URL);");
+    expect(main).toContain("return normalizeManagedComposioBrokerUrl(process.env.ASTER_COMPOSIO_BROKER_URL);");
     const fetchImpl = vi.fn();
     await ensureManagedComposioCredentials({ brokerUrl: "", credentials: {}, fetchImpl, saveCredentials: vi.fn() });
     expect(fetchImpl).not.toHaveBeenCalled();

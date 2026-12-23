@@ -8,7 +8,7 @@
 //   - otherwise a new, empty profile is created and bound to it.
 //
 // Off unless ASTER_ACCOUNTS_URL names an ASTER-owned service: the
-// control-plane client's packaged default is upstream OpenMausBot's account
+// control-plane client's packaged default is upstream ASTER's account
 // server, and a person's address must not go there by accident.
 //
 // The email only chooses which ~/.aster/profiles/<id> folder is opened. It

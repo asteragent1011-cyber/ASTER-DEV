@@ -105,7 +105,7 @@ export function createComputerSharing({ file, fetch: fetchImpl, environments, cu
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
     if (parsed?.version === 1 && parsed.records && typeof parsed.records === "object") {
-      // Older builds also saved grants to an OpenMausBot Cloud home. Nothing
+      // Older builds also saved grants to an ASTER Cloud home. Nothing
       // here verifies that account any more, so such a grant is never authority.
       records = Object.fromEntries(Object.entries(parsed.records).filter(([, grant]) => !grant?.cloud));
     }
@@ -154,7 +154,7 @@ export function createComputerSharing({ file, fetch: fetchImpl, environments, cu
   };
   const identity = async env => {
     await requireEnabled();
-    const [auth, descriptor] = await Promise.all([request(env, "/api/auth/session"), request(env, "/.well-known/openmausbot/environment")]);
+    const [auth, descriptor] = await Promise.all([request(env, "/api/auth/session"), request(env, "/.well-known/aster/environment")]);
     if (auth.kind !== "session" || !uuid(auth.id) || !uuid(descriptor.environmentId)) throw new Error("Complete server pairing or sign-in first");
     if (descriptor.capabilities?.sharedComputers !== true) throw new Error("Update this server to enable computer sharing");
     await requireEnabled();

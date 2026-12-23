@@ -13,7 +13,7 @@ import { isIP } from "node:net";
 import path from "node:path";
 
 export const DESKTOP_COMPANION_FIELD = "desktopCompanionRemote";
-const DEVICE_TOKEN = /^omb_[A-Za-z0-9_-]{43}$/;
+const DEVICE_TOKEN = /^aster_[A-Za-z0-9_-]{43}$/;
 const DEVICE_ID = /^[0-9a-f-]{36}$/i;
 const PAIRING_CODE = /^\d{6}$/;
 const MAX_ERROR_BYTES = 64 * 1024;
@@ -24,7 +24,7 @@ const MAX_ERROR_BYTES = 64 * 1024;
 export function desktopCompanionRendererArguments(localOrigin, remoteAccess) {
   return [
     `--omb-local-origin=${localOrigin}`,
-    ...(remoteAccess ? ["--openmausbot-remote-client"] : []),
+    ...(remoteAccess ? ["--aster-remote-client"] : []),
   ];
 }
 
@@ -49,11 +49,11 @@ const cleanLabel = (value, fallback) => {
 };
 
 /** Pairing tokens may travel through an HTTPS endpoint under the account
- * service's own domain (OMB_COMPANION_HOST_SUFFIX, none by default) or an
+ * service's own domain (ASTER_COMPANION_HOST_SUFFIX, none by default) or an
  * explicit Tailscale MagicDNS name. WireGuard protects cleartext HTTP on
  * the latter; accepting LAN IPs there would silently turn the long-lived
  * bearer into plaintext Wi-Fi traffic. */
-export function normalizeDesktopCompanionEndpoint(value, hostSuffix = process.env.OMB_COMPANION_HOST_SUFFIX) {
+export function normalizeDesktopCompanionEndpoint(value, hostSuffix = process.env.ASTER_COMPANION_HOST_SUFFIX) {
   const suffix = String(hostSuffix ?? "").trim().toLowerCase().replace(/^\.+/, "");
   let raw = String(value ?? "").trim();
   if (!raw) return "";

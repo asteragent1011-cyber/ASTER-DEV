@@ -16,7 +16,7 @@ function copyKey(id: string, part: "title" | "body"): LocaleKey {
 }
 
 export function FeatureReel({ onNext, setMascot }: BeatProps) {
-  // The terminal scene teaches the upstream `npx openmausbot` CLI: Dev Mode only.
+  // The terminal scene teaches the upstream `npx aster` CLI: Dev Mode only.
   const ids = devMode() ? REEL : REEL.filter((scene) => scene !== "terminal");
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(0);

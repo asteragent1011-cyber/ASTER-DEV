@@ -45,7 +45,7 @@ and the turn continues.
 
 For compatibility with direct driver embedders, an instance `fullAuto: true`
 adds `--force` (the CLI's documented auto-approve switch) only when a turn
-does not provide a bot approval level. OpenMausBot app turns always provide
+does not provide a bot approval level. ASTER app turns always provide
 one: both **Ask for approval** and **Approve for me** launch Cursor without
 `--force`, then ASTER handles its permission requests according to the
 bot's current level.

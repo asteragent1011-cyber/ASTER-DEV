@@ -136,7 +136,7 @@ Through the frontend, you can currently:
 
 - **Creation:** Agents are created via [NewBotDialog.tsx](../src/components/NewBotDialog.tsx) which calls `POST /api/bots`. Defaults are validated with Zod in [server/new-bot-defaults.ts](../server/new-bot-defaults.ts).
 
-- **Identity & Persona:** Each agent gets a name, a color/mascot, a private workspace folder (`~/.openmausbot/workspaces/<botId>/`), and a `SOUL.md` file that defines its standing instructions ([server/bot-folder.ts](../server/bot-folder.ts)).
+- **Identity & Persona:** Each agent gets a name, a color/mascot, a private workspace folder (`~/.aster/workspaces/<botId>/`), and a `SOUL.md` file that defines its standing instructions ([server/bot-folder.ts](../server/bot-folder.ts)).
 
 - **Selection:** When chatting in a 1-on-1 thread, the selected bot runs. In group rooms, selection occurs via @mentions or through the decision layer ([server/decider/room-routing.ts](../server/decider/room-routing.ts)).
 
@@ -216,7 +216,7 @@ What tools can agents actually execute?
 
 - **Markdown Notes Workspace:**
 
-  - `~/.openmausbot/workspaces/<botId>/MEMORY.md`: Core standing facts. The first 200 lines (or 24 KB) are injected into the agent's system prompt on every turn ([server/workspace.ts](../server/workspace.ts)).
+  - `~/.aster/workspaces/<botId>/MEMORY.md`: Core standing facts. The first 200 lines (or 24 KB) are injected into the agent's system prompt on every turn ([server/workspace.ts](../server/workspace.ts)).
 
   - `memory/<topic>.md`: Deep reference notes read on demand.
 
@@ -266,13 +266,13 @@ What tools can agents actually execute?
 
 - **Decider Scope:** The decider is currently used **only for room routing**. Envisioned tasks like UI element clicking and tool selection are not wired up to the decider.
 
-- **Vite Proxy Mismatch:** [vite.config.ts](../vite.config.ts#L63) proxies `/.well-known/aster/environment`, but the backend only handles `/.well-known/openmausbot/environment`.
+- **Vite Proxy Mismatch:** [vite.config.ts](../vite.config.ts#L63) proxies `/.well-known/aster/environment`, but the backend only handles `/.well-known/aster/environment`.
 
 - **`jevConfigured` Flag Bug:** In [server/decider/index.ts:137](../server/decider/index.ts#L137), `jevConfigured` is incorrectly set only when *both* Jev and Clef are configured.
 
 - **`isIdle` Thread Rendering Issue:** In [src/components/ChatView.tsx:709](../src/components/ChatView.tsx#L709), threads with bot messages but no user message can be hidden inadvertently.
 
-- **Rebrand Residuals:** Because ASTER was forked from OpenMausBot, internal directories (`~/.openmausbot`), environment variables (`OMB_*`), and IPC methods (`window.ogb`) intentionally retain old names for backward compatibility.
+- **Rebrand Residuals:** Because ASTER was forked from OpenMausBot, a few internal names keep the old spelling for compatibility: the IPC bridge (`window.ogb`), container and VPS labels, and a link from the old `~/.openmausbot` data folder to `~/.aster`. Environment variables are `ASTER_*`.
 
 ---
 

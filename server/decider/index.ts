@@ -1,4 +1,4 @@
-// The decision model: a fast classifier that picks among options OpenMausBot
+// The decision model: a fast classifier that picks among options ASTER
 // already knows (which bot answers a room message, and later which element
 // to click or which tools to mount) in a few hundred milliseconds, before
 // any engine turn starts. It never does the work itself.
@@ -48,7 +48,7 @@ const BACKENDS: Record<DeciderProvider, DeciderBackend> = { jev: jevBackend, "cl
 type DeciderConfig = NonNullable<AppConfig["decider"]>;
 
 export function deciderProvider(cfg: AppConfig): DeciderProvider | "off" {
-  const env = process.env.DECIDER_PROVIDER?.trim() || process.env.OMB_DECIDER_PROVIDER?.trim();
+  const env = process.env.DECIDER_PROVIDER?.trim() || process.env.ASTER_DECIDER_PROVIDER?.trim();
   const raw = env || cfg.decider?.provider || "jev";
   if (raw === "ollama") return "ollama";
   const provider = raw === "clef" || raw === "clef-flash" || raw === "cloudflare" ? "clef-flash" : raw;
@@ -242,7 +242,7 @@ export function deciderSavePatch(
         return { ok: false, error: "Save a Cloudflare Account ID and API token before turning on Clef-Flash." };
       }
     } else if (provider === "jev") {
-      const hasJev = Boolean(next.key || current?.key || included || process.env.OMB_JEV_API_KEY);
+      const hasJev = Boolean(next.key || current?.key || included || process.env.ASTER_JEV_API_KEY);
       if (!hasJev) {
         return { ok: false, error: "Save a Jev API key before turning on fast decisions." };
       }

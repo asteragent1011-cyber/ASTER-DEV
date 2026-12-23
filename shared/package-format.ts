@@ -1,4 +1,4 @@
-// The OpenMausBot package file ("openmaus.package"): one team, or a library
+// The ASTER package file ("openmaus.package"): one team, or a library
 // of skills and preset bots, as a single portable document.
 //
 // This module is the single validation gate for that file. The server, the

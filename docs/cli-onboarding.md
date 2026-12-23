@@ -38,8 +38,8 @@ Choose one connection method:
 
 After the connection is ready:
 
-- **iPhone/iPad:** scan the QR with Camera to open Safari. If you already have the OpenMausBot iOS app, use its pairing scanner or paste the full link there.
-- **Android:** the QR is an app link, so scan it inside the OpenMausBot app. To use a browser instead, open the web address printed above it and type the code.
+- **iPhone/iPad:** scan the QR with Camera to open Safari. If you already have the ASTER iOS app, use its pairing scanner or paste the full link there.
+- **Android:** the QR is an app link, so scan it inside the ASTER app. To use a browser instead, open the web address printed above it and type the code.
 
 Choose **Connect** on the phone. Scanning alone is not a successful pairing. The code is private, single-use, and expires after five minutes. Guided phone pairing grants client access for chat and approvals, not settings or pairing administration.
 
@@ -51,7 +51,7 @@ Run these from your ASTER checkout.
 
 | Command | Use |
 | --- | --- |
-| `openmausbot` | Set up once, then start with saved settings. |
+| `aster` | Set up once, then start with saved settings. |
 | `pnpm aster setup` | Revisit AI and optional phone setup, save, and exit without starting. This is not a reset. |
 | `pnpm aster --no-open` | Start without opening a browser. |
 | `pnpm aster --local` | Ignore saved remote access for this launch; keep the saved choice for next time. |

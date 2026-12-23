@@ -21,7 +21,7 @@ Closing the loading screen on macOS or Linux quits startup. Their existing main-
 3. Start the app once and wait for the local harness.
 4. If it still fails, inspect the desktop log.
 
-On macOS, packaged logs are under `~/Library/Logs/OpenMausBot`. On Windows they are under the ASTER log directory in `%APPDATA%`.
+On macOS, packaged logs are under `~/Library/Logs/ASTER`. On Windows they are under the ASTER log directory in `%APPDATA%`.
 
 ## Windows computer-control helper
 
@@ -33,8 +33,8 @@ console behavior.
 
 ## Development port overrides
 
-Use `OMB_PORT` for a source-run harness. A packaged desktop build owns its server lifecycle and may choose a fallback if the preferred port is unavailable.
+Use `ASTER_PORT` for a source-run harness. A packaged desktop build owns its server lifecycle and may choose a fallback if the preferred port is unavailable.
 
 ## Isolate a test profile
 
-Developers can set `OMB_DATA_DIR` to run against a clean ASTER data directory. This is useful for reproduction and screenshots without touching a real workspace.
+Developers can set `ASTER_DATA_DIR` to run against a clean ASTER data directory. This is useful for reproduction and screenshots without touching a real workspace.

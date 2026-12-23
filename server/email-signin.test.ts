@@ -106,14 +106,14 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
-      OMB_WEBHOOK_PORT: String(PORT + 1),
-      OMB_STATIC_DIR: staticDir,
-      OMB_PUBLIC_URL: `https://${HOST}`,
-      OMB_ENVIRONMENT_LABEL: "agentada",
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
-      OMB_CONTROL_PLANE_URL: stub.url,
-      OMB_SSE_HEARTBEAT_MS: "50",
+      ASTER_PORT: String(PORT),
+      ASTER_WEBHOOK_PORT: String(PORT + 1),
+      ASTER_STATIC_DIR: staticDir,
+      ASTER_PUBLIC_URL: `https://${HOST}`,
+      ASTER_ENVIRONMENT_LABEL: "agentada",
+      ASTER_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
+      ASTER_CONTROL_PLANE_URL: stub.url,
+      ASTER_SSE_HEARTBEAT_MS: "50",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -139,7 +139,7 @@ afterAll(async () => {
 
 describe("sign in with your email on a hosted server", () => {
   it("advertises the option in the public descriptor", async () => {
-    const descriptor = await call("/.well-known/openmausbot/environment");
+    const descriptor = await call("/.well-known/aster/environment");
     expect(descriptor.status).toBe(200);
     expect(descriptor.body.capabilities.emailSignIn).toBe(true);
   });
@@ -175,7 +175,7 @@ describe("sign in with your email on a hosted server", () => {
     expect(right.body.session).toMatchObject({ label: "Her iPad", scopes: ["admin", "client"], email: "her@example.test" });
     expect(right.body.environment.environmentId).toBeTruthy();
     const cookie = cookieOf(right);
-    expect(cookie).toMatch(/^omb_session_/);
+    expect(cookie).toMatch(/^aster_session_/);
     expect(String(right.headers["set-cookie"])).toMatch(/HttpOnly/);
 
     const me = await call("/api/auth/session", { headers: { cookie, origin: `https://${HOST}` } });

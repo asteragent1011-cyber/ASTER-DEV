@@ -1,6 +1,6 @@
 // Sign in with your email on a hosted server. The emailed code comes from the
-// control plane named by OMB_CONTROL_PLANE_URL (none by default; the desktop
-// companion and `openmausbot login` use the same one), and this server decides
+// control plane named by ASTER_CONTROL_PLANE_URL (none by default; the desktop
+// companion and `aster login` use the same one), and this server decides
 // who is welcome with an allow-list its owner controls. The result is an ordinary local
 // session, the same thing a pairing code produces, so every gate applies.
 //
@@ -19,8 +19,8 @@ export interface SignInAllowList {
   members: string[];
 }
 
-export const ADMIN_EMAILS_ENV = "OMB_SIGNIN_EMAILS";
-export const MEMBER_EMAILS_ENV = "OMB_SIGNIN_MEMBER_EMAILS";
+export const ADMIN_EMAILS_ENV = "ASTER_SIGNIN_EMAILS";
+export const MEMBER_EMAILS_ENV = "ASTER_SIGNIN_MEMBER_EMAILS";
 
 /** Commas, spaces or newlines between entries; case does not matter. */
 export function parseAllowList(value: string | undefined | null): string[] {

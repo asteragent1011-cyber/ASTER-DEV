@@ -38,7 +38,7 @@ describe("app channel", () => {
     expect(defaultDataDir("/home/me")).toBe(join("/home/me", ".aster-dev"));
     expect(sharedAuthDir("/home/me")).toBe(join("/home/me", ".aster-dev", "shared-auth"));
     expect(legacyDataDirs("/home/me")).toEqual([]);
-    expect(process.env.OMB_COMPANION_DIR).toBe(join("/home/me", ".aster-dev-companion"));
+    expect(process.env.ASTER_COMPANION_DIR).toBe(join("/home/me", ".aster-dev-companion"));
   });
 
   it("packages under its own identity, with no update feed and no install links", () => {

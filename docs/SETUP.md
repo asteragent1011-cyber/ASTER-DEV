@@ -207,7 +207,7 @@ program, and you simply allow it again.
 To reset the Speech Recognition answer and be asked again:
 
 ```sh
-tccutil reset SpeechRecognition com.openmausbot.app.speech-helper
+tccutil reset SpeechRecognition com.aster.app.speech-helper
 ```
 
 ### macOS troubleshooting
@@ -366,7 +366,7 @@ This updates the code only. The installed app updates from its own update messag
 stored on your machine and never shown again.
 
 Environment variables are for overrides. The server **does not read a `.env` file**: set variables in
-the terminal you start it from. Every `ASTER_*` name also accepts its older `OMB_*` form.
+the terminal you start it from. Every `ASTER_*` name also accepts its older `ASTER_*` form.
 
 | Variable | Purpose | Default |
 |---|---|---|
@@ -465,7 +465,7 @@ and ports, and it starts with nothing in it, as it does for a new user.
 3. Drag it to Applications and open it.
 
 To go through the first launch again, quit ASTER Dev and move `~/.aster-dev` and
-`~/Library/Application Support/openmausbot-dev` to the Trash.
+`~/Library/Application Support/aster-dev` to the Trash.
 
 Both apps use the same Claude, Codex and Kiro sign-ins from your Mac. ASTER Dev never
 updates itself; build it again. Install links always open ASTER.

@@ -29,13 +29,13 @@ function nvmBinDirs(): string[] {
 }
 
 /** A sealed test fixture finds CLIs only where it was granted them: its own
- * PATH, OMB_EXTRA_PATH, app-managed dirs, and install dirs under its own
+ * PATH, ASTER_EXTRA_PATH, app-managed dirs, and install dirs under its own
  * temporary home. The machine-wide install dirs and the login shell's PATH
  * would hand it this computer's real CLIs — a Homebrew `codex` made the
  * fixture's ChatGPT plan engine "available" on a developer Mac (#2035).
  * Only the verification launcher (scripts/control-omb.ts) sets it. */
 function sealedFixture(): boolean {
-  return process.env.OMB_TEST_SEALED_PATH === "1";
+  return process.env.ASTER_TEST_SEALED_PATH === "1";
 }
 
 function knownDirs(): string[] {
@@ -120,7 +120,7 @@ export function augmentedPath(): string {
   if (cached === null) {
     cached = mergePaths([
       ...registeredDirs.filter((d) => existsSync(d)),
-      ...(process.env.OMB_EXTRA_PATH ? process.env.OMB_EXTRA_PATH.split(delimiter) : []),
+      ...(process.env.ASTER_EXTRA_PATH ? process.env.ASTER_EXTRA_PATH.split(delimiter) : []),
       ...(process.env.PATH ? process.env.PATH.split(delimiter) : []),
       // Keep the last successful login-shell result while a rescan starts a
       // fresh asynchronous probe. Otherwise resetPathCache() would make
@@ -152,11 +152,11 @@ function probeLoginShellPath(): void {
   // shells read. A marker isolates $PATH from any rc-file noise.
   execFile(
     shell,
-    ["-l", "-i", "-c", 'printf "__OMB_PATH__%s" "$PATH"'],
+    ["-l", "-i", "-c", 'printf "__ASTER_PATH__%s" "$PATH"'],
     { timeout: 5000 },
     (err, stdout) => {
       if (err || !stdout) return;
-      const m = /__OMB_PATH__([^\n]*)/.exec(stdout);
+      const m = /__ASTER_PATH__([^\n]*)/.exec(stdout);
       if (!m || !m[1]) return;
       loginShellPath = m[1];
       cached = mergePaths([...(cached ?? "").split(delimiter), ...m[1].split(delimiter)]);

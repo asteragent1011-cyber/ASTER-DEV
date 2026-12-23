@@ -125,7 +125,7 @@ jobs:
             `sha256:${createHash("sha256").update(readFileSync(join("assets", name))).digest("hex")}`,
           ]));
           const inventory = JSON.parse(execFileSync("gh", ["release", "view", tag, "--repo", process.env.GITHUB_REPOSITORY, "--json", "assets"], { encoding: "utf8" })).assets;
-          const npmTarball = `openmausbot-${tag.slice(1)}.tgz`;
+          const npmTarball = `aster-${tag.slice(1)}.tgz`;
           const remote = inventory.filter((asset) => asset.name !== npmTarball);
           if (inventory.length - remote.length > 1) throw new Error(`duplicate canonical npm asset: ${npmTarball}`);
           if (remote.length !== expected.size) throw new Error(`canonical release has ${remote.length} assets but ${expected.size} downloaded`);

@@ -1,10 +1,10 @@
-appId: com.openmausbot.app
+appId: com.aster.app
 productName: ASTER
 artifactName: ASTER-${version}-${arch}.${ext}
 
 protocols:
   - name: ASTER package install
-    schemes: [openmausbot]
+    schemes: [aster]
 
 # In-app auto-update reads latest-mac.yml + the .zip (macOS) or latest.yml +
 # the NSIS .exe (Windows) from the releases of ASTER-Main, the PUBLIC repo that
@@ -236,8 +236,8 @@ linux:
       to: cloudflared/cloudflared
     - from: dist-native/browser/linux-x64
       to: browser-engine
-    - from: build/linux-openmausbot-browser.apparmor
-      to: openmausbot-browser.apparmor
+    - from: build/linux-aster-browser.apparmor
+      to: aster-browser.apparmor
   desktop:
     entry:
       Name: ASTER

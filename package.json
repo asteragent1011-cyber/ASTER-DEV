@@ -1,5 +1,5 @@
 {
-  "name": "openmausbot",
+  "name": "aster",
   "private": true,
   "version": "0.1.97",
   "description": "A local-first chat app for running a team of AI agents.",
@@ -13,7 +13,7 @@
     "email": "46266943+milind-soni@users.noreply.github.com"
   },
   "license": "Apache-2.0",
-  "desktopName": "com.openmausbot.app.desktop",
+  "desktopName": "com.aster.app.desktop",
   "type": "module",
   "main": "electron/main.mjs",
   "engines": {
@@ -27,12 +27,12 @@
     "check:contrast": "node scripts/check-skin-contrast.mjs",
     "i18n:check": "node scripts/generate-locale.mjs --check",
     "dev": "vite",
-    "docs:dev": "pnpm --filter @openmausbot/docs dev",
-    "docs:build": "pnpm --filter @openmausbot/docs build",
-    "docs:preview": "pnpm --filter @openmausbot/docs preview",
+    "docs:dev": "pnpm --filter @aster/docs dev",
+    "docs:build": "pnpm --filter @aster/docs build",
+    "docs:preview": "pnpm --filter @aster/docs preview",
     "companion": "node --experimental-strip-types companion/src/index.ts",
     "aster": "node --experimental-strip-types server/aster.ts",
-    "omb": "node --experimental-strip-types server/openmausbot.ts",
+    "omb": "node --experimental-strip-types server/aster.ts",
     "pair": "node --experimental-strip-types server/aster.ts pair",
     "dev:server": "node --experimental-strip-types server/index.ts",
     "mcp": "node --experimental-strip-types scripts/mcp-server.ts",
@@ -87,10 +87,10 @@
     "broker:check": "pnpm broker:types && tsc -p cloudflare/composio-broker/tsconfig.json",
     "broker:test": "vitest run --config cloudflare/composio-broker/vitest.config.ts",
     "broker:deploy": "wrangler deploy --config cloudflare/composio-broker/wrangler.jsonc",
-    "control-plane:types": "pnpm --filter @openmausbot/control-plane types",
-    "control-plane:check": "pnpm --filter @openmausbot/control-plane check",
-    "control-plane:test": "pnpm --filter @openmausbot/control-plane test",
-    "control-plane:dry-run": "pnpm --filter @openmausbot/control-plane dry-run"
+    "control-plane:types": "pnpm --filter @aster/control-plane types",
+    "control-plane:check": "pnpm --filter @aster/control-plane check",
+    "control-plane:test": "pnpm --filter @aster/control-plane test",
+    "control-plane:dry-run": "pnpm --filter @aster/control-plane dry-run"
   },
   "dependencies": {
     "@clack/prompts": "1.7.0",

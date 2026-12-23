@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
-  app: { name: "openmausbot" },
+  app: { name: "aster" },
   Menu: { buildFromTemplate: (template) => template },
 }));
 
