@@ -152,11 +152,11 @@ function probeLoginShellPath(): void {
   // shells read. A marker isolates $PATH from any rc-file noise.
   execFile(
     shell,
-    ["-l", "-i", "-c", 'printf "__OMB_PATH__%s" "$PATH"'],
+    ["-l", "-i", "-c", 'printf "__ASTER_PATH__%s" "$PATH"'],
     { timeout: 5000 },
     (err, stdout) => {
       if (err || !stdout) return;
-      const m = /__OMB_PATH__([^\n]*)/.exec(stdout);
+      const m = /__ASTER_PATH__([^\n]*)/.exec(stdout);
       if (!m || !m[1]) return;
       loginShellPath = m[1];
       cached = mergePaths([...(cached ?? "").split(delimiter), ...m[1].split(delimiter)]);
