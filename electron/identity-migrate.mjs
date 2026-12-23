@@ -12,6 +12,10 @@ export const LEGACY_CREDENTIALS = "credentials.openmausbot.bin";
 // Chromium's single-instance files belong to whichever process made them.
 const SKIP = new Set(["SingletonLock", "SingletonSocket", "SingletonCookie", "lockfile"]);
 
+function isMissingOrEmpty(dir, fsApi) {
+  return !fsApi.existsSync(dir) || fsApi.readdirSync(dir).length === 0;
+}
+
 /**
  * Copies the old user-data folder into the new one once, keeping anything the
  * new one already has, and moves the old macOS logs folder. credentials.bin
@@ -19,8 +23,11 @@ const SKIP = new Set(["SingletonLock", "SingletonSocket", "SingletonCookie", "lo
  */
 export function migrateIdentityFolders({ fromUserData, toUserData, fromLogs = null, toLogs = null, fsApi = fs }) {
   const result = { copied: [], logsMoved: false };
-  if (fromLogs && toLogs && fromLogs !== toLogs && fsApi.existsSync(fromLogs) && !fsApi.existsSync(toLogs)) {
+  // app.getPath("logs") creates the new folder on macOS, so an empty one
+  // counts as not there yet.
+  if (fromLogs && toLogs && fromLogs !== toLogs && fsApi.existsSync(fromLogs) && isMissingOrEmpty(toLogs, fsApi)) {
     fsApi.mkdirSync(path.dirname(toLogs), { recursive: true });
+    if (fsApi.existsSync(toLogs)) fsApi.rmdirSync(toLogs);
     fsApi.renameSync(fromLogs, toLogs);
     result.logsMoved = true;
   }
