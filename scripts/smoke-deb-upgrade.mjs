@@ -17,11 +17,11 @@ const candidate = path.resolve(process.argv[2] ?? "");
 if (!candidate.endsWith(".deb") || !fs.existsSync(candidate)) fail("pass the newly built DEB path");
 
 try {
-  const status = execFileSync("dpkg-query", ["-W", "-f=${db:Status-Abbrev}", "openmausbot"], {
+  const status = execFileSync("dpkg-query", ["-W", "-f=${db:Status-Abbrev}", "aster"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   }).trim();
-  if (status.startsWith("ii")) fail("refusing to replace a pre-existing OpenMausBot installation");
+  if (status.startsWith("ii")) fail("refusing to replace a pre-existing ASTER installation");
 } catch (error) {
   if (String(error?.message ?? error).includes("refusing to replace")) throw error;
 }
@@ -32,7 +32,7 @@ const legacyRoot = path.join(temporary, "legacy-package");
 const controlRoot = path.join(legacyRoot, "DEBIAN");
 const legacyApp = path.join(legacyRoot, "opt", "ASTER");
 const legacyResources = path.join(legacyApp, "resources");
-const legacyDeb = path.join(temporary, "openmausbot_0.1.7_amd64.deb");
+const legacyDeb = path.join(temporary, "aster_0.1.7_amd64.deb");
 
 try {
   fs.mkdirSync(controlRoot, { recursive: true, mode: 0o755 });
@@ -42,11 +42,11 @@ try {
   fs.writeFileSync(
     path.join(controlRoot, "control"),
     [
-      "Package: openmausbot",
+      "Package: aster",
       "Version: 0.1.7",
       "Architecture: amd64",
-      "Maintainer: OpenMausBot CI <ci@openmausbot.invalid>",
-      "Description: Legacy OpenMausBot directory-mode upgrade fixture",
+      "Maintainer: ASTER CI <ci@aster.invalid>",
+      "Description: Legacy ASTER directory-mode upgrade fixture",
       "",
     ].join("\n"),
     { mode: 0o644 },
@@ -100,7 +100,7 @@ try {
   ) {
     fail(`upgraded Chromium sandbox is not root:root 4755: ${chromiumSandbox}`);
   }
-  const installedVersion = execFileSync("dpkg-query", ["-W", "-f=${Version}", "openmausbot"], {
+  const installedVersion = execFileSync("dpkg-query", ["-W", "-f=${Version}", "aster"], {
     encoding: "utf8",
   }).trim();
   console.log(

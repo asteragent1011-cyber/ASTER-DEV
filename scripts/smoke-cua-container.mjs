@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 
 const runtime = process.env.ASTER_CUA_RUNTIME || "docker";
 const container = process.env.ASTER_CUA_CONTAINER;
-const socket = process.env.OMB_CUA_SOCKET || "/run/user/1000/openmausbot-cua.sock";
+const socket = process.env.ASTER_CUA_SOCKET || "/run/user/1000/openmausbot-cua.sock";
 if (!container || !/^[a-zA-Z0-9_.-]+$/.test(container)) {
   throw new Error("set ASTER_CUA_CONTAINER to the explicitly created smoke container name");
 }

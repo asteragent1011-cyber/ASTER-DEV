@@ -29,11 +29,11 @@ if (appImages.length !== 1) {
 const [appImage] = appImages;
 
 const executables = [
-  path.join(root, "release", "linux-unpacked", "openmausbot"),
+  path.join(root, "release", "linux-unpacked", "aster"),
   path.join(root, "release", appImage),
 ];
 if (process.env.ASTER_SMOKE_INSTALLED_DEB === "1") {
-  executables.push("/opt/ASTER/openmausbot");
+  executables.push("/opt/ASTER/aster");
 }
 
 for (const executable of executables) {
@@ -106,7 +106,7 @@ if (process.exitCode === undefined) {
         ...process.env,
         XDG_RUNTIME_DIR: runtimeDirectory,
         ASTER_SMOKE_HARD_DEATH: "1",
-        ASTER_SMOKE_EXECUTABLE: path.join(root, "release", "linux-unpacked", "openmausbot"),
+        ASTER_SMOKE_EXECUTABLE: path.join(root, "release", "linux-unpacked", "aster"),
       },
       stdio: "inherit",
     },

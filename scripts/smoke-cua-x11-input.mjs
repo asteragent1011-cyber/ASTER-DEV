@@ -27,7 +27,7 @@ mkdirSync(home, { mode: 0o700 });
 chmodSync(runtime, 0o700);
 chmodSync(home, 0o700);
 
-const title = `OpenMausBot CUA input safety ${process.pid}`;
+const title = `ASTER CUA input safety ${process.pid}`;
 const xev = spawn(
   "xev",
   ["-name", title, "-geometry", "320x180+40+40"],
@@ -225,7 +225,7 @@ try {
     if (!toolNames.has(required)) throw new Error(`Cua MCP did not expose ${required}`);
   }
 
-  const session = `openmausbot-x11-smoke-${process.pid}`;
+  const session = `aster-x11-smoke-${process.pid}`;
   assertToolResult(
     await rpc("tools/call", {
       name: "start_session",
