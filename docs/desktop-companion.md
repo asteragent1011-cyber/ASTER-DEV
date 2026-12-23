@@ -26,7 +26,7 @@ below. The two connection types intentionally do not share credentials.
 4. Enter the host's managed HTTPS companion address and the six-digit code.
 5. Choose **Pair and switch to client mode**. The client restarts and opens the host's bot UI.
 
-The HTTPS address uses the host's managed outbound tunnel. TLS is verified by the operating system, and the client does not need Tailscale. This route exists only with an account service (`OMB_CONTROL_PLANE_URL` on the host and its domain in `OMB_COMPANION_HOST_SUFFIX` on the client). HTTPS is intentionally restricted to that domain so a typo cannot redirect a paired-device token to an unrelated site.
+The HTTPS address uses the host's managed outbound tunnel. TLS is verified by the operating system, and the client does not need Tailscale. This route exists only with an account service (`ASTER_CONTROL_PLANE_URL` on the host and its domain in `ASTER_COMPANION_HOST_SUFFIX` on the client). HTTPS is intentionally restricted to that domain so a typo cannot redirect a paired-device token to an unrelated site.
 
 ## Pair over Tailscale
 

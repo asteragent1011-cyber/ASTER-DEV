@@ -71,7 +71,7 @@ server is still this page or the bot project's `.mcp.json`.
 
 The switch drops the CLI flag `--strict-mcp-config` (Claude Code 1.0.60+)
 while keeping `--setting-sources project` (1.0.122+). The environment variable
-`OMB_CLAUDE_INHERIT_USER_CONFIG=1` on the ASTER process remains the full
+`ASTER_CLAUDE_INHERIT_USER_CONFIG=1` on the ASTER process remains the full
 escape hatch back to the old launch: it restores everything, for every Claude
 bot, until you remove it. The harness also picks the session's compaction
 window with `--autocompact` (2.1.122+). ASTER reads `claude --version`
@@ -105,7 +105,7 @@ its engine list. Company Codex uses its own separate home, without your
 
 ## Advanced: edit the file
 
-The same registry lives in `~/.openmausbot/config.json`:
+The same registry lives in `~/.aster/config.json`:
 
 ```json
 {
@@ -161,7 +161,7 @@ servers gets the enabled tools on its next task.
   `https://` address with no credentials in it; header names must be valid
   HTTP field names and values a single line.
 - **The result gate covers commands.** Oversized tool results from a stdio
-  server are trimmed before they reach the model (`OMB_MCP_RESULT_BUDGET`).
+  server are trimmed before they reach the model (`ASTER_MCP_RESULT_BUDGET`).
   A URL server is contacted by the engine itself, so there is no process to
   stand between; its results arrive untrimmed.
 - `"enabled": false` parks an entry without deleting it.

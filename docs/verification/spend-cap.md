@@ -34,7 +34,7 @@ pnpm exec vitest run --no-file-parallelism server/spend-cap-api.test.ts
 ```
 
 The test launches the `control-omb` fixture with
-`OMB_TEST_FEATURES=billing,budgets` (`server/edition.ts`). It sets a
+`ASTER_TEST_FEATURES=billing,budgets` (`server/edition.ts`). It sets a
 $0.015 cap and a default price list, sends two turns that the fake engine
 books at $0.01 each, and checks the third is refused with 409 `spend_cap`,
 that `/api/usage` reports the cap exceeded, warned, and priced, that the CSV
@@ -46,7 +46,7 @@ It prints the fixture's server log path and removes its temporary homes.
 The memory regression also proves that one helper reaching the cap blocks
 the next step in that same upkeep pass, and that raising the cap resumes it.
 
-For the same by hand, launch a fixture with `OMB_TEST_FEATURES=billing,budgets`
+For the same by hand, launch a fixture with `ASTER_TEST_FEATURES=billing,budgets`
 set, then use the normal chat-turn commands.
 
 ## Unit regressions

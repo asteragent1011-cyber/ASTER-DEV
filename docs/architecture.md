@@ -2,8 +2,8 @@
 
 A snapshot of how ASTER is built today, which HTTP APIs the current
 (uncommitted) work changes, and the architectural decisions that hold the
-pieces together. ASTER is a fork of OpenMausBot; much of the internal naming
-(`OMB_*`, `ogb`, `~/.openmausbot`) still carries the old name on purpose — see
+pieces together. ASTER is a fork of OpenMausBot; a few internal names
+(`ogb`, container labels) still carry the old name on purpose — see
 [Rebrand](#rebrand-openmausbot--aster).
 
 > Snapshot of the working tree on `main` at `104fd17b` plus uncommitted
@@ -73,15 +73,15 @@ Requires Node ≥ 24 and pnpm 10.33.
 
 | | Dev | Packaged |
 |---|---|---|
-| UI | `pnpm dev` → Vite on `127.0.0.1:5199` (`ASTER_UI_PORT` / `OMB_UI_PORT`) | Built `dist/` served by the server from `Resources/ui` |
+| UI | `pnpm dev` → Vite on `127.0.0.1:5199` (`ASTER_UI_PORT`) | Built `dist/` served by the server from `Resources/ui` |
 | Server | `pnpm dev:server` (run it yourself) | `startServerOn(port)` forks `Resources/server/index.js` with `utilityProcess.fork`, trying 8799 → 18799 → 28799 |
 | Window URL | `ELECTRON_START_URL ?? http://127.0.0.1:5199` | `http://127.0.0.1:${SERVER_PORT}` |
-| Proxy | Vite forwards `/api` and `/.well-known/{aster,openmausbot}/environment` to `127.0.0.1:${ASTER_PORT‖8799}` | n/a |
+| Proxy | Vite forwards `/api` and `/.well-known/aster/environment` to `127.0.0.1:${ASTER_PORT‖8799}` | n/a |
 
 Server port resolution (`server/index.ts:582`):
-`ASTER_PORT || OMB_PORT || OGB_PORT || 8799`; the webhook listener defaults to
+`ASTER_PORT || OGB_PORT || 8799`; the webhook listener defaults to
 `PORT + 1`. An optional Unix-socket listener exists for tunnels
-(`OMB_TUNNEL_SOCKET`).
+(`ASTER_TUNNEL_SOCKET`).
 
 ---
 
@@ -91,7 +91,7 @@ Server port resolution (`server/index.ts:582`):
 
 - `server/index.ts` (~23.5k lines) is the HTTP server, built on plain
   `node:http` `createServer(handleRequest)`.
-- `server/aster.ts` and `server/openmausbot.ts` are 8-line wrappers around
+- `server/aster.ts` and `server/aster.ts` are 8-line wrappers around
   `main()` in `server/cli.ts`. That CLI runs the server and also handles
   `pair` and setup. npx, the container (`dist-server/cli.js`) and a source
   checkout all use it.
@@ -125,7 +125,7 @@ Helpers: `json` / `readBody` in `server/harness/http.ts`; the event bus is
 ### Persistence
 
 Everything lives under
-`DATA_DIR = ASTER_DATA_DIR ?? OMB_DATA_DIR ?? ~/.openmausbot`
+`DATA_DIR = ASTER_DATA_DIR ?? ~/.aster`
 (`server/config.ts:929`). A legacy `~/.opengrokbot` is migrated on first run.
 
 | File | Contents |
@@ -192,7 +192,7 @@ member) answers. Timeout: 1.5 s. Background: `docs/decision-model.md`.
   `malformed`.
 - **Backends** (`server/decider/index.ts:45`):
   `BACKENDS = { jev, "clef-flash": clefBackend }`.
-  - **Jev** (`jev.ts`, default): TypeSafe, `POST https://api.typesafe.ai/v1/systemone`, model `jev-latest`, Bearer key (`OMB_JEV_API_KEY` / desktop credential `jevApiKey`). Cloud Pro can supply it through an admin relay (`relay.ts`).
+  - **Jev** (`jev.ts`, default): TypeSafe, `POST https://api.typesafe.ai/v1/systemone`, model `jev-latest`, Bearer key (`ASTER_JEV_API_KEY` / desktop credential `jevApiKey`). Cloud Pro can supply it through an admin relay (`relay.ts`).
   - **Clef-Flash** (`clef.ts`, the `clef-flash` backend: request building, response validation, keep-alive connection pool): Cloudflare Workers AI, `POST {base}/client/v4/accounts/{accountId}/ai/run/@cf/cloudflare/clef-flash`.
     - Auth: Bearer token, `redirect: "error"`.
     - The base URL must be https (plain http is allowed only to loopback); the account id must match `^[a-zA-Z0-9_-]+$`.
@@ -208,7 +208,7 @@ member) answers. Timeout: 1.5 s. Background: `docs/decision-model.md`.
   Each call logs `timing: { requestMs, responseMs, parseMs }` to
   `decider-log/` (durations only).
 - **Provider selection**: `deciderProvider(cfg)` (`index.ts:49`). The
-  `DECIDER_PROVIDER` / `OMB_DECIDER_PROVIDER` env var **overrides** config.
+  `DECIDER_PROVIDER` / `ASTER_DECIDER_PROVIDER` env var **overrides** config.
   `clef` and `cloudflare` are aliases for `clef-flash`; an unknown value means
   `off`.
 - **Credential resolution for Clef** (`deciderAccount`, exported):
@@ -323,10 +323,10 @@ Client type: `src/state/store.tsx:641-648`.
 
 | Variable | Purpose |
 |---|---|
-| `DECIDER_PROVIDER` / `OMB_DECIDER_PROVIDER` | `jev` \| `clef-flash` \| `off`; overrides config |
+| `DECIDER_PROVIDER` / `ASTER_DECIDER_PROVIDER` | `jev` \| `clef-flash` \| `off`; overrides config |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Clef-Flash credentials (also in `WORKSPACE_CREDENTIAL_ENV`) |
 | `CLOUDFLARE_BASE_URL` | Operator override for the Workers AI base (not in `.env.example`) |
-| `ASTER_PORT`, `ASTER_WEBHOOK_PORT`, `ASTER_WEBHOOK_PUBLIC_URL`, `ASTER_STATIC_DIR`, `ASTER_DATA_DIR`, `ASTER_BRAND_FILE`, `ASTER_UI_PORT` | Rebrand names; each falls back to its `OMB_*` predecessor |
+| `ASTER_PORT`, `ASTER_WEBHOOK_PORT`, `ASTER_WEBHOOK_PUBLIC_URL`, `ASTER_STATIC_DIR`, `ASTER_DATA_DIR`, `ASTER_BRAND_FILE`, `ASTER_UI_PORT` | Ports, data and static folders, brand file |
 
 ### UI consumer
 
@@ -428,24 +428,25 @@ Strings: `decider.clef.*` in `src/locales/en.json`.
 
 ## Rebrand: OpenMausBot → ASTER
 
-The rebrand is deliberately surface-level so existing installs keep working.
-
 **Changed**
 - Product name, window, tray and startup-screen titles, and artifact names
   (`ASTER-${version}-${arch}.${ext}`).
 - GitHub publish target: `asteragent1011-cyber/ASTER-Main`.
 - `DEFAULT_BRAND.name = "ASTER"`.
-- New scripts `aster` and `control:aster`.
-- `ASTER_*` env names, each falling back to the old `OMB_*` name.
+- Environment variables are `ASTER_*` only; `OMB_*` is no longer read.
+- Wire names: `x-aster-*` headers, `/.well-known/aster/*`, the `aster://`
+  scheme, `_aster._tcp` mDNS, `aster_*` token prefixes and the phone
+  credential HPKE label. Phones and desktop must run matching builds.
+- Data dir `~/.aster`; the old `~/.openmausbot` is moved on first launch
+  and left as a link so saved paths still resolve.
 
 **Kept for compatibility**
-- `appId com.openmausbot.app` and the `openmausbot://` protocol (changing
-  them would break updates and deep links).
-- Data dir `~/.openmausbot`.
-- `OMB_*` credential env vars.
+- `appId com.openmausbot.app` (changing it would break updates).
 - `window.ogb`.
-- `/.well-known/openmausbot/*` routes.
-- The old `omb` and `control:omb` scripts.
+- Container and VPS labels (`com.openmausbot.*`, `openmausbot-computer`,
+  `openmausbot-vps-*`) and the Docker data dir `/data/.openmausbot`, so
+  existing containers and volumes are still found.
+- The `omb` and `control:omb` scripts.
 
 ---
 

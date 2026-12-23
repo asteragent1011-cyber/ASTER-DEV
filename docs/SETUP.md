@@ -366,7 +366,7 @@ This updates the code only. The installed app updates from its own update messag
 stored on your machine and never shown again.
 
 Environment variables are for overrides. The server **does not read a `.env` file**: set variables in
-the terminal you start it from. Every `ASTER_*` name also accepts its older `OMB_*` form.
+the terminal you start it from. Every `ASTER_*` name also accepts its older `ASTER_*` form.
 
 | Variable | Purpose | Default |
 |---|---|---|
