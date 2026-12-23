@@ -23,6 +23,7 @@ import { GeminiAgentDriver } from "./gemini.ts";
 import { KimiAgentDriver } from "./kimi.ts";
 import { DroidAgentDriver } from "./droid.ts";
 import { CursorAgentDriver } from "./cursor.ts";
+import { KiroAgentDriver } from "./kiro.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import * as procs from "../../procs.ts";
@@ -255,6 +256,7 @@ describe("ACP turns (fake CLI)", () => {
     delete process.env.FAKE_ACP_MODE;
     delete process.env.FAKE_ACP_DUMP;
     delete process.env.FAKE_ACP_RPC_DUMP;
+    delete process.env.FAKE_ACP_CLIENT_INFO_FILE;
     delete process.env.FAKE_ACP_RPC_APPEND_FILE;
     delete process.env.FAKE_ACP_RPC_FAILURE_FILE;
     delete process.env.FAKE_ACP_RPC_FAILURE_METHOD;
@@ -1300,6 +1302,19 @@ describe("ACP turns (fake CLI)", () => {
 
   // MOCA-260: a quiet `sleep` or build sends nothing while it runs, and the
   // guard used to stop the turn as if the agent had hung.
+  it.each([
+    [GrokAgentDriver, "aster"],
+    // Kiro lists models and accepts session/set_model only for this name.
+    [KiroAgentDriver, "openmausbot"],
+  ] as const)("introduces itself to $driverKind with the client name it needs", async (driver, name) => {
+    const file = join(scratch, "client-info.json");
+    process.env.FAKE_ACP_CLIENT_INFO_FILE = file;
+    await create(driver);
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-client-info", text: "Hello" });
+    await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ name, version: "0.0.0" });
+  });
+
   it.each([GrokAgentDriver, QwenAgentDriver])("does not expire $driverKind while a tool it started is still running", async (driver) => {
     process.env.OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS = "150";
     process.env.FAKE_ACP_TOOL_MS = "600";

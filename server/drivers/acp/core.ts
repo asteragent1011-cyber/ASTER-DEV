@@ -311,6 +311,8 @@ export interface AcpSupport {
   restartOnMcpChange?: boolean;
   /** Route workspace file access through ACP so edits retain approval cards. */
   clientFileSystem?: boolean;
+  /** ACP clientInfo.name sent at initialize; "aster" unless the agent needs another. */
+  clientName?: string;
   /** Do not retain stderr from providers that may place OAuth material there. */
   redactStderr?: boolean;
   /** Bound provider-native tool payloads before writing diagnostic logs. */
@@ -1591,7 +1593,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                   "initialize",
                   {
                     protocolVersion: 1,
-                    clientInfo: { name: "openmausbot", version: "0.0.0" },
+                    clientInfo: { name: support.clientName ?? "aster", version: "0.0.0" },
                     clientCapabilities: {
                       fs: {
                         readTextFile: support.clientFileSystem === true,

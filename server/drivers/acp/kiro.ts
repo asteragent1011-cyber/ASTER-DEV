@@ -63,7 +63,7 @@ function whoami(cli: string, env: Record<string, string | undefined>): Promise<b
 // Kiro's own selection until the account answers. Kiro CLI 3.x lists the
 // plan's models per session (3.13.0: auto, claude-sonnet-4.5,
 // claude-haiku-4.5, deepseek-3.2, minimax-m2.5, …). Which API it offers
-// depends on the client: to ACP's clientInfo "openmausbot" (what core.ts
+// depends on the client: to ACP's clientInfo "openmausbot" (what this driver
 // sends) it answers with `models.availableModels` and session/set_model;
 // to any other client with a "model" config option and
 // session/set_config_option. Both shapes are read; turns use set_model.
@@ -209,6 +209,11 @@ const support: AcpSupport = {
   driverKind: "kiroAgent",
   displayName: "Kiro",
   models: MODELS,
+  // Kiro CLI 3.13.0 lists the plan's models and accepts session/set_model only
+  // for clientInfo "openmausbot"; to "aster" or any other name it lists none
+  // and set_model fails with "Internal error". Keep the old name until Kiro
+  // answers every client the same way.
+  clientName: "openmausbot",
   defaultCli: CLI,
   nativeSource: "kiro.acp",
   loginNote: `Kiro CLI is not signed in — run \`${kiroSignInCommand()}\` in a terminal`,
