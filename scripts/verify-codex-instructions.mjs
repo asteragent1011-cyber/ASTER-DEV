@@ -66,7 +66,7 @@ async function start() {
             if (w.method === m.method)
                 w.resolve(m);
     } });
-    await rpc('initialize', { clientInfo: { name: 'omb-instruction-probe', version: '1' } });
+    await rpc('initialize', { clientInfo: { name: 'aster-instruction-probe', version: '1' } });
     child.stdin.write(JSON.stringify({ method: 'initialized' }) + '\n');
 }
 function rpc(method, params) { return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); child.stdin.write(JSON.stringify({ id, method, params }) + '\n'); }); }
