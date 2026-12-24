@@ -475,5 +475,5 @@ Workers AI model page). None are open.
 | `pnpm lint` | `oxlint --deny-warnings .` |
 | `pnpm test` | vitest → broker tests → `node --test electron/*.node-test.mjs` → packaged-server smoke |
 | `pnpm build` / `pnpm build:server` | UI to `dist/` / server bundle to `dist-server/` |
-| `pnpm package:mac\|win\|linux` | `package:prepare` then `electron-builder --publish never` into `release/` |
+| `pnpm package:mac\|win\|linux` | `package:prepare` then `electron-builder --publish never`. Mac and Windows build ASTER Dev into `release-dev/` unless `ASTER_RELEASE_BUILD=1` (`scripts/electron-builder.mjs`); Linux builds ASTER into `release/` |
 | `node --experimental-strip-types scripts/control-aster.ts launch` | Isolated fixture for verification (`ui launch` adds a headless browser) |

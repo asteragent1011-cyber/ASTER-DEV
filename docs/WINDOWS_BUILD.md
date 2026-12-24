@@ -27,8 +27,12 @@ git status --short   # must print nothing
 ```powershell
 Remove-Item -Recurse -Force release, dist, dist-server -ErrorAction SilentlyContinue
 pnpm install --frozen-lockfile
+$env:ASTER_RELEASE_BUILD = "1"
 if ($?) { pnpm package:win }
 ```
+
+Without `ASTER_RELEASE_BUILD=1` the build is ASTER Dev in `release-dev\`, which
+must never be uploaded to a release.
 
 `release\` now holds:
 

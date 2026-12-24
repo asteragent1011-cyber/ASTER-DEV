@@ -150,15 +150,19 @@ pnpm dev:desktop
 
 ### 5. Build the packaged app
 
+A build from this repository is always **[ASTER Dev](#aster-dev-a-second-app-for-testing)**: it
+installs beside the ASTER you download from the
+[releases page](https://github.com/asteragent1011-cyber/ASTER-Main/releases) and never replaces it.
+Only the release itself builds ASTER ([releasing.md](releasing.md)).
+
 For the Mac you are on, which is what you usually want:
 
 ```sh
 pnpm package:dmg
 ```
 
-It writes `release-next/ASTER-<version>-<arch>.dmg` and checks that nothing personal, such as keys or
-your bots, is inside. To try a build beside the ASTER you use every day, build
-[ASTER Dev](#aster-dev-a-second-app-for-testing) instead.
+It writes `release-dev/ASTER-Dev-<version>-<arch>.dmg` and checks that nothing personal, such as keys
+or your bots, is inside.
 
 To make a `.dmg` and a `.zip` for **both** Apple Silicon and Intel:
 
@@ -174,15 +178,15 @@ That runs, in order:
    as a universal (arm64 + x86_64) binary.
 3. `pnpm build:cua`: stages the computer-use driver. It uses `/Applications/CuaDriver.app` if that
    exact version is installed, otherwise it downloads the checksummed release.
-4. `electron-builder --mac`: writes the app, `.dmg` and `.zip` to `release/`.
+4. `electron-builder --mac`: writes the app, `.dmg` and `.zip` to `release-dev/`.
 
 ### 6. Launch the packaged app
 
 ```sh
-open release-next/ASTER-*.dmg     # release/ if you ran pnpm package:mac
+open release-dev/ASTER-Dev-*.dmg
 ```
 
-Drag ASTER to Applications and open it.
+Drag ASTER Dev to Applications and open it.
 
 Local builds are **not signed** with an Apple Developer ID. An app you built yourself opens normally.
 macOS blocks a build downloaded from someone else the first time: allow it under
@@ -291,10 +295,10 @@ to run anywhere else (`prepare-cua-win requires Windows x64`).
 pnpm package:win
 ```
 
-That runs `pnpm package:prepare`, then `pnpm build:cua:win`, then `electron-builder --win`, and writes to
-`release\`:
+That runs `pnpm package:prepare`, then `pnpm build:cua:win`, then `electron-builder --win`, and writes
+**ASTER Dev** to `release-dev\`:
 
-- `ASTER-Setup-<version>.exe`: the installer
+- `ASTER-Dev-Setup-<version>.exe`: the installer
 - a `.zip` of the same app, for a portable copy
 
 You can also build it without a Windows PC: the repository's `package-win.yml` GitHub Actions workflow
@@ -302,8 +306,9 @@ runs the same build on GitHub's Windows machines.
 
 ### 6. Launch the packaged app
 
-Double-click `release\ASTER-Setup-<version>.exe`. It installs for your user only (no administrator
-prompt) and creates an **ASTER** shortcut in the Start menu.
+Double-click `release-dev\ASTER-Dev-Setup-<version>.exe`. It installs for your user only (no
+administrator prompt), beside any ASTER you installed from the releases page, and creates an
+**ASTER Dev** shortcut in the Start menu.
 
 The installer is **not code-signed yet**, so Windows SmartScreen may say "Windows protected your PC"
 or "Unknown publisher". Make sure the file came from your own build or the official
@@ -415,7 +420,7 @@ documentation, or in an issue or chat.
 |---|---|
 | Work on ASTER's code | Development mode: `pnpm dev:server` + `pnpm dev` (+ `pnpm dev:desktop`) |
 | Check that the code builds | `pnpm typecheck`, `pnpm lint`, `pnpm build` (writes the production UI to `dist/`) |
-| Make an installable app | `pnpm package:dmg` on a Mac (output in `release-next/`) or `pnpm package:win` on Windows x64 (`release\`) |
+| Make an installable app | `pnpm package:dmg` on a Mac or `pnpm package:win` on Windows x64; both build ASTER Dev into `release-dev/` |
 | Use ASTER day to day | Install and open the packaged app; it runs its own server on port 8799 |
 | Point the development UI at a server that is already running | Start `pnpm dev` with that server's port, e.g. `ASTER_PORT=8799 pnpm dev` to use the packaged app's server and data in your browser at http://127.0.0.1:5199 |
 | Run the server without the app (a home server or another machine) | `pnpm aster setup`, then `pnpm aster serve`; `pnpm pair` mints a code to pair another device. Self-hosting and Docker: [`docs/self-hosting.md`](self-hosting.md) |
@@ -450,8 +455,9 @@ pnpm exec vitest run <files>   # run specific tests
 
 ## ASTER Dev: a second app for testing
 
-`pnpm package:dev` builds **ASTER Dev**, which installs beside ASTER and can be
-open at the same time. It has an orange icon and its own bots, settings, logs
+Every build from this repository (`pnpm package:dmg`, `package:dev`, `package:mac`,
+`package:win`) is **ASTER Dev**, which installs beside ASTER and can be
+open at the same time. Linux packages are still built as ASTER. It has an orange icon and its own bots, settings, logs
 and ports, and it starts with nothing in it, as it does for a new user.
 
 1. Build it. The `.dmg` lands in `release-dev/`.
