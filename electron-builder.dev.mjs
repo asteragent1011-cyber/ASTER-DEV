@@ -1,5 +1,7 @@
 // "ASTER Dev": the release app under its own identity, so both can be installed
-// and open at once. electron/app-channel.mjs holds what differs at run time.
+// and open at once. Every Mac and Windows build from the source repo uses it
+// unless ASTER_RELEASE_BUILD=1 (scripts/electron-builder.mjs). electron/app-channel.mjs
+// holds what differs at run time.
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { CHANNELS } from "./electron/app-channel.mjs";
@@ -17,4 +19,6 @@ export default {
   extraMetadata: { name: "aster-dev", asterChannel: id },
   mac: { ...release.mac, icon: "build/icon-dev.icns" },
   dmg: { ...release.dmg, title: displayName, artifactName },
+  win: { ...release.win, icon: "build/icon-dev-1024.png" },
+  nsis: { ...release.nsis, shortcutName: displayName, artifactName: "ASTER-Dev-Setup-${version}.${ext}" },
 };
