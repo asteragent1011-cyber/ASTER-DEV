@@ -40,7 +40,7 @@ function fixture(options = {}) {
   const tray = createSystemTray({ Tray, Menu: { buildFromTemplate: value => value },
     nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, iconPath,
     getWindow: () => active, onQuit: () => calls.push("quit") });
-  const splash = createStartupScreen({ BrowserWindow: Window, iconPath, platform: "win32",
+  const splash = createStartupScreen({ BrowserWindow: Window, iconPath, hidesToTray: true,
     isQuitting: () => false, onQuit: () => calls.push("quit"), onHide: win => tray.hide(win),
     isHidden: () => tray.isHidden(), onShow: win => tray.windowShown(win),
     onFinished: () => calls.push("finished"), ...options });
@@ -144,7 +144,7 @@ test("quit never reveals a waiting workspace", async () => {
 });
 
 test("without a Windows tray or on another platform splash close quits", async () => {
-  for (const options of [{ platform: "darwin" }, { onHide: undefined }]) {
+  for (const options of [{ hidesToTray: false }, { onHide: undefined }]) {
     const { splash, calls } = fixture(options); await splash.ready;
     splash.window.emit("close", { preventDefault() {} });
     assert.deepEqual(calls, ["quit"]); splash.dispose();

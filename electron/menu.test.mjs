@@ -6,31 +6,24 @@ vi.mock("electron", () => ({
 }));
 
 import { buildApplicationMenu } from "./menu.mjs";
+import { PLATFORM_FACTORIES } from "./platform/index.mjs";
+
+const createPlatform = (id) => PLATFORM_FACTORIES[id]();
 
 describe("buildApplicationMenu", () => {
-  const originalPlatform = process.platform;
-
-  function withPlatform(platform, fn) {
-    Object.defineProperty(process, "platform", { value: platform, configurable: true });
-    try {
-      return fn();
-    } finally {
-      Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
-    }
-  }
-
   const environments = [{ id: "x", name: "X", origin: "http://localhost" }];
-  const build = (platform, overrides = {}) =>
-    withPlatform(platform, () =>
-      buildApplicationMenu({
-        environments,
-        activeId: "x",
-        onSwitch: vi.fn(),
-        onAddFromClipboard: vi.fn(),
-        onForget: vi.fn(),
-        ...overrides,
-      }),
-    );
+  // Which platforms have the app menu is platform.window.hasAppMenu
+  // (platform/window.test.mjs); here, what the menu holds when it is there.
+  const build = (platformId, overrides = {}) =>
+    buildApplicationMenu({
+      environments,
+      activeId: "x",
+      onSwitch: vi.fn(),
+      onAddFromClipboard: vi.fn(),
+      onForget: vi.fn(),
+      hasAppMenu: createPlatform(platformId).window.hasAppMenu,
+      ...overrides,
+    });
 
   it("macOS app menu wires an explicit Preferences item to the settings callback", () => {
     const onOpenSettings = vi.fn();
