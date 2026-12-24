@@ -25,13 +25,7 @@ import { openBlankTerminal } from "./terminal-launch.mjs";
 import { createUpdaterCoordinator } from "./updater-coordinator.mjs";
 import { CHANNEL } from "./app-channel.mjs";
 import { createManualUpdater } from "./manual-updater.mjs";
-import {
-  downloadToFile,
-  isDeveloperIdSigned,
-  readBuildCommit,
-  runCommand,
-  swapApplication,
-} from "./update-fallback.mjs";
+import { downloadToFile, isDeveloperIdSigned } from "./update-fallback.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -125,7 +119,7 @@ export function startUpdater() {
   }
   if (process.platform === "darwin") {
     // Squirrel.Mac rejects every in-place update of an ad-hoc build, so do
-    // not even try: offer the release dmg or a build from the local clone.
+    // not even try: offer the release dmg.
     return developerIdSigned().then((signed) => {
       if (signed) return startCoordinator();
       active = manualUpdater();
@@ -180,7 +174,7 @@ function coordinatorState(patch) {
   setState(patch);
   if (process.platform !== "darwin" || patch.status !== "error" || dmgFallbackTried) return;
   dmgFallbackTried = true;
-  const fallback = manualUpdater({ sourceBuilds: false });
+  const fallback = manualUpdater();
   void fallback.check(true).then(() => {
     if (fallback.current()) active = fallback;
   });
@@ -200,33 +194,16 @@ function developerIdSigned() {
   });
 }
 
-function manualUpdater({ sourceBuilds = true } = {}) {
+function manualUpdater() {
   const logger = updaterLogger();
-  const running = bundlePath();
-  const target = running.startsWith("/Applications/") ? running : "/Applications/ASTER.app";
-  const git = (cwd, args) => runCommand("git", args, { cwd });
   return createManualUpdater({
     setState,
     currentVersion: app.getVersion(),
     arch: process.arch === "arm64" ? "arm64" : "x64",
-    buildCommit: readBuildCommit(app.getAppPath()),
-    git,
-    ...(sourceBuilds ? {} : { findClone: async () => null }),
-    runStep: (step, dir) => runCommand(step.command, step.args, { cwd: dir, log: (text) => logger.debug(text.trimEnd()) }),
-    swap: (built) => swapApplication(built, target, {
-      copy: (from, to) => runCommand("ditto", [from, to]),
-      verify: (path) => runCommand("codesign", ["--verify", "--deep", "--strict", path]),
-    }),
     download: downloadToFile,
     openPath: async (path) => {
       const error = await shell.openPath(path);
       if (error) throw new Error(error);
-    },
-    // app.quit runs the before-quit cleanup, which stops the profile server
-    // and waits for it before the process exits.
-    restart: () => {
-      app.relaunch();
-      app.quit();
     },
     log: (message) => logger.info(message),
   });

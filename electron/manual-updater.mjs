@@ -3,33 +3,17 @@
 // electron-updater coordinator, so the banner, the sidebar entry and
 // Settings drive it unchanged.
 //
-//   installMode "dmg":    available → downloading (percent) → downloaded
-//                         (dmgPath) → install opens the dmg
-//   installMode "source": available → building (step) → downloaded
-//                         → install restarts into the new app
-import {
-  downloadsPath,
-  findSourceClone,
-  latestRelease,
-  newerDmg,
-  runSourceUpdate,
-  sourceUpdate,
-} from "./update-fallback.mjs";
+//   installMode "dmg": available → downloading (percent) → downloaded
+//                      (dmgPath) → install opens the dmg
+import { downloadsPath, latestRelease, newerDmg } from "./update-fallback.mjs";
 
 export function createManualUpdater({
   setState,
   currentVersion,
   arch,
-  buildCommit,
   fetchImpl = fetch,
-  git,
-  runStep,
-  swap,
   download,
   openPath,
-  restart,
-  findClone = (options) => findSourceClone(options),
-  exists,
   log = () => {},
 }) {
   let offer = null;
@@ -52,22 +36,6 @@ export function createManualUpdater({
         setState({ status: "available", version: dmg.version, installMode: "dmg", message: undefined, percent: undefined });
         return;
       }
-      const dir = await findClone({ git });
-      const change = dir ? await sourceUpdate({ dir, buildCommit, git }).catch((error) => {
-        log(`source check failed: ${error.message}`);
-        return null;
-      }) : null;
-      if (change) {
-        offer = { kind: "source", dir, ...change };
-        setState({
-          status: "available",
-          version: change.short,
-          installMode: "source",
-          message: change.subject,
-          percent: undefined,
-        });
-        return;
-      }
       offer = null;
       setState({ status: "idle", installMode: undefined, message: undefined, ...(manual ? { checkedAt: Date.now() } : {}) });
     } catch (error) {
@@ -81,53 +49,35 @@ export function createManualUpdater({
     if (busy || !offer) return;
     busy = "download";
     try {
-      if (offer.kind === "dmg") {
-        setState({ status: "downloading", version: offer.version, percent: undefined, message: undefined });
-        const dest = downloadsPath(offer.name);
-        let last = -1;
-        await download({
-          url: offer.url,
-          dest,
-          expectedSize: offer.size,
-          fetchImpl,
-          onProgress: (percent) => {
-            const rounded = Math.floor(percent);
-            if (rounded === last) return;
-            last = rounded;
-            setState({ status: "downloading", percent });
-          },
-        });
-        offer = { ...offer, path: dest };
-        setState({ status: "downloaded", dmgPath: dest, percent: 100, message: "Update downloaded — drag ASTER to Applications" });
-        // Open it straight away: macOS mounts the dmg and shows the window.
-        await openPath(dest);
-        return;
-      }
-      await runSourceUpdate({
-        dir: offer.dir,
-        arch,
-        run: runStep,
-        swap,
-        ...(exists ? { exists } : {}),
-        onStep: (step) => setState({ status: "building", step: step.id, message: step.label }),
+      setState({ status: "downloading", version: offer.version, percent: undefined, message: undefined });
+      const dest = downloadsPath(offer.name);
+      let last = -1;
+      await download({
+        url: offer.url,
+        dest,
+        expectedSize: offer.size,
+        fetchImpl,
+        onProgress: (percent) => {
+          const rounded = Math.floor(percent);
+          if (rounded === last) return;
+          last = rounded;
+          setState({ status: "downloading", percent });
+        },
       });
-      setState({ status: "downloaded", step: undefined, message: "Ready to restart" });
+      offer = { ...offer, path: dest };
+      setState({ status: "downloaded", dmgPath: dest, percent: 100, message: "Update downloaded — drag ASTER to Applications" });
+      // Open it straight away: macOS mounts the dmg and shows the window.
+      await openPath(dest);
     } catch (error) {
       log(`update failed: ${error.stack ?? error.message}`);
-      setState({ status: "error", step: undefined, message: error.message, retryable: true });
+      setState({ status: "error", message: error.message, retryable: true });
     } finally {
       busy = null;
     }
   }
 
   async function install() {
-    if (!offer) return;
-    if (offer.kind === "dmg") {
-      if (offer.path) await openPath(offer.path);
-      return;
-    }
-    setState({ status: "installing", message: "Restarting into the new ASTER…" });
-    restart();
+    if (offer?.path) await openPath(offer.path);
   }
 
   return { check, download: startDownload, install, current: () => offer };
