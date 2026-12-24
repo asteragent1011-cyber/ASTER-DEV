@@ -5,7 +5,7 @@
 // open, an error) and for a few seconds around a check the user asked for
 // ("Checking GitHub…", then "up to date").
 import { useEffect, useState } from "react";
-import { ArrowDownToLine, Check, Hammer, HardDriveDownload, Loader2, PackageOpen, RefreshCw, Sparkles, X } from "lucide-react";
+import { ArrowDownToLine, Check, HardDriveDownload, Loader2, PackageOpen, RefreshCw, Sparkles, X } from "lucide-react";
 import { useUpdaterState, type UpdaterState } from "@/lib/updater";
 import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -90,11 +90,9 @@ export function UpdateBanner() {
   // while busy the card owns the moment: no dismissing, no second click
   const installing = s.status === "installing";
   const preparing = s.status === "preparing";
-  const building = s.status === "building";
-  const busy = s.status === "downloading" || preparing || installing || building;
-  // a dmg is opened by the user, a source build swaps the app and restarts
+  const busy = s.status === "downloading" || preparing || installing;
+  // a dmg is opened by the user rather than installed by a restart
   const dmg = s.installMode === "dmg";
-  const source = s.installMode === "source";
   const waitingOn = s.status === "downloaded" && !dmg ? restartWaitsFor(store.bots) : 0;
   // Ubuntu system packages can't be swapped under a running app, so the
   // command is copied and a terminal opens; the user finishes there.
@@ -102,16 +100,10 @@ export function UpdateBanner() {
   const handoff = s.installMode === "handoff";
 
   const title =
-    s.status === "available" && source
-      ? "New changes on GitHub"
-      : s.status === "available"
+    s.status === "available"
       ? `${brand().name} ${s.version} is available`
-      : building
-        ? s.message || "Updating…"
       : s.status === "downloaded" && dmg
         ? `${s.version ?? "Update"} downloaded`
-      : s.status === "downloaded" && source
-        ? "Update ready"
       : s.status === "downloading"
         ? `Downloading ${s.version ?? "update"}…`
         : preparing
@@ -126,14 +118,10 @@ export function UpdateBanner() {
                 ? "Finish in a terminal"
                 : "Update failed";
   const subtitle =
-    s.status === "available" && source
-      ? `${s.message ? `“${s.message}” · ` : ""}build ${s.version} from your clone and install it.`
-      : s.status === "available"
+    s.status === "available"
       ? dmg
         ? "Download the new .dmg from GitHub."
         : "A newer version is ready to download."
-      : building
-        ? "This takes a few minutes. You can keep using ASTER."
       : s.status === "downloaded" && dmg
         ? "Drag ASTER to Applications in the window that opened."
       : s.status === "downloaded" && waitingOn > 0
@@ -190,12 +178,6 @@ export function UpdateBanner() {
         </code>
       )}
 
-      {building && (
-        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-control">
-          <div className="h-full w-1/3 animate-pulse rounded-full bg-accent" />
-        </div>
-      )}
-
       {s.status === "downloading" && (
         <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-control">
           <div
@@ -237,15 +219,9 @@ export function UpdateBanner() {
                   <Loader2 size={13} className="animate-spin" /> Starting…
                 </>
               ) : (
-                source ? (
-                  <>
-                    <Hammer size={13} /> Build update
-                  </>
-                ) : (
-                  <>
-                    <ArrowDownToLine size={13} /> {dmg ? "Download .dmg" : "Download"}
-                  </>
-                )
+                <>
+                  <ArrowDownToLine size={13} /> {dmg ? "Download .dmg" : "Download"}
+                </>
               )}
             </button>
           )}

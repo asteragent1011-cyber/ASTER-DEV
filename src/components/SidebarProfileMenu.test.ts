@@ -97,13 +97,9 @@ describe("updateLabel", () => {
     );
   });
 
-  it("names the dmg and source-build paths of unsigned Mac builds", () => {
+  it("names the dmg path of unsigned Mac builds", () => {
     expect(updateLabel("available", state({ status: "available", version: "0.1.93", installMode: "dmg" }))).toBe("Version 0.1.93 available — download .dmg");
     expect(updateLabel("downloaded", state({ status: "downloaded", version: "0.1.93", installMode: "dmg" }))).toBe("Version 0.1.93 downloaded — open .dmg");
-    expect(updateLabel("available", state({ status: "available", version: "8e69479d", installMode: "source" }))).toBe("New changes on GitHub — build update");
-    expect(updateLabel("building", state({ status: "building", message: "Building new .dmg…" }))).toBe("Building new .dmg…");
-    expect(updateLabel("downloaded", state({ status: "downloaded", installMode: "source" }))).toBe("Update built — restart");
-    expect(updateBusy("building")).toBe(true);
   });
 
   it("defaults to the invitation to check", () => {

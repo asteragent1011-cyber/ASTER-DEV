@@ -417,8 +417,6 @@ export interface UpdaterState {
     | "installing"
     /** the command is on the clipboard; the user finishes in a terminal */
     | "handed-off"
-    /** building a new app from the local clone; `step` and `message` say where */
-    | "building"
     | "error";
   version?: string;
   percent?: number;
@@ -430,9 +428,7 @@ export interface UpdaterState {
    * "handoff" copies the install command and opens a terminal so the user
    * can finish — Ubuntu .deb (and rpm/pacman) builds use this.
    */
-  installMode?: "restart" | "handoff" | "dmg" | "source";
-  /** building: which step (branch, pull, install, build, swap) */
-  step?: string;
+  installMode?: "restart" | "handoff" | "dmg";
   /** dmg: where the downloaded disk image was saved */
   dmgPath?: string;
   /** when the user last asked for a check (the card shows "Checking…") */

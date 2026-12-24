@@ -89,22 +89,10 @@ describe("UpdateBanner", () => {
     expect(downloaded).not.toContain("Restart to update");
   });
 
-  it("walks a build from the local clone step by step", () => {
-    const available = render({ status: "available", version: "8e69479d", installMode: "source", message: "feat: tutorial" });
-    expect(available).toContain("New changes on GitHub");
-    expect(available).toContain("Build update");
-    const building = render({ status: "building", step: "pull", installMode: "source", message: "Pulling from GitHub…" });
-    expect(building).toContain("Pulling from GitHub…");
-    expect(building).not.toContain("Dismiss");
-    const ready = render({ status: "downloaded", installMode: "source", message: "Ready to restart" });
-    expect(ready).toContain("Update ready");
-    expect(ready).toContain("Restart to update");
-  });
-
   it("holds the restart while a bot is still replying", () => {
     expect(restartWaitsFor([{ busy: true }, { busy: false }, {}])).toBe(1);
     store.bots = [{ busy: true }, { busy: true }];
-    const html = render({ status: "downloaded", installMode: "source" });
+    const html = render({ status: "downloaded", installMode: "restart" });
     expect(html).toContain("Restart waits for 2 replies to finish.");
     expect(html).toMatch(/disabled=""[^>]*>.*Restart to update/s);
     store.bots = [];

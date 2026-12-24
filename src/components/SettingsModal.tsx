@@ -134,16 +134,10 @@ function UpdatesRow() {
   const label =
     s?.status === "checking"
       ? t("settings.updates.checking")
-      : s?.status === "building"
-        ? s.message || t("settings.updates.building")
-      : s?.status === "available" && s.installMode === "source"
-        ? t("settings.updates.sourceAvailable", { version: s.version ?? "" })
       : s?.status === "available" && s.installMode === "dmg"
         ? t("settings.updates.dmgAvailable", { version: s.version ?? "" })
       : s?.status === "downloaded" && s.installMode === "dmg"
         ? t("settings.updates.dmgReady", { version: s.version ?? "" })
-      : s?.status === "downloaded" && s.installMode === "source"
-        ? t("settings.updates.sourceReady")
       : s?.status === "idle" && s.checkedAt && Date.now() - s.checkedAt < 10_000
         ? t("settings.updates.upToDate")
       : s?.status === "available"
@@ -178,20 +172,16 @@ function UpdatesRow() {
         }}
         disabled={
           s?.status === "checking" || s?.status === "downloading" || s?.status === "preparing" ||
-          s?.status === "installing" || s?.status === "building" || s?.retryable === false
+          s?.status === "installing" || s?.retryable === false
         }
         className="ui-button"
       >
         {s?.retryable === false
           ? t("settings.updates.quitReopen")
-          : s?.status === "building"
-            ? t("settings.updates.building")
           : s?.status === "available"
-            ? s.installMode === "source"
-              ? t("settings.updates.buildUpdate")
-              : s.installMode === "dmg"
-                ? t("settings.updates.downloadDmg")
-                : t("settings.updates.download")
+            ? s.installMode === "dmg"
+              ? t("settings.updates.downloadDmg")
+              : t("settings.updates.download")
             : s?.status === "downloaded"
               ? s.installMode === "dmg"
                 ? t("settings.updates.openDmg")
