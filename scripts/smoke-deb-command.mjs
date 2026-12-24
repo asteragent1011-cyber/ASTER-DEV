@@ -72,7 +72,7 @@ const installed = inContainer(
     prepare,
     command,
     'dpkg-query -W -f="INSTALLED=\\${Version} \\${db:Status-Abbrev}\\n" aster',
-    'test -x /opt/ASTER/aster && echo "EXECUTABLE=yes"',
+    'test -x /opt/ASTER/openmausbot && echo "EXECUTABLE=yes"',
   ].join("\n"),
 );
 

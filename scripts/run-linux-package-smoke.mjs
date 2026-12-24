@@ -33,7 +33,7 @@ const executables = [
   path.join(root, "release", appImage),
 ];
 if (process.env.ASTER_SMOKE_INSTALLED_DEB === "1") {
-  executables.push("/opt/ASTER/aster");
+  executables.push("/opt/ASTER/openmausbot");
 }
 
 for (const executable of executables) {

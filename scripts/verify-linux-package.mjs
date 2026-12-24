@@ -399,7 +399,7 @@ function verifyCloudflaredResources(resources, label, { directoryMode = 0o755 } 
 const appImage = exactlyOne(".AppImage");
 const deb = exactlyOne(".deb");
 const unpacked = path.join(releaseDir, "linux-unpacked");
-const executable = path.join(unpacked, "aster");
+const executable = path.join(unpacked, "openmausbot");
 const resources = path.join(unpacked, "resources");
 
 requireExecutable(appImage);
@@ -472,7 +472,7 @@ try {
   const desktop = readFileSync(desktopFile, "utf8");
   for (const expected of [
     "Name=ASTER",
-    "Exec=/opt/ASTER/aster %U",
+    "Exec=/opt/ASTER/openmausbot %U",
     "Icon=aster",
     "StartupWMClass=com.aster.app",
     "Categories=Utility;",
