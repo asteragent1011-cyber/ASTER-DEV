@@ -1,7 +1,9 @@
-// Which ASTER this is. `pnpm package:dev` builds "ASTER Dev", a second app
-// that runs beside the installed one, for trying changes and first launches.
-// electron-builder.dev.mjs stamps asterChannel into its package.json; every
-// other build, and a run from source, is the release channel.
+// Which ASTER this is. A Mac or Windows build from the source repo is "ASTER
+// Dev", a second app that runs beside the installed one; only a build with
+// ASTER_RELEASE_BUILD=1 is ASTER itself (scripts/electron-builder.mjs).
+// electron-builder.dev.mjs stamps asterChannel into ASTER Dev's package.json;
+// a release build, a Linux package and a run from source are the release
+// channel.
 //
 // Its package name alone moves Electron's own folders (user data, logs,
 // Keychain entry, single-instance lock). Everything ASTER itself would share
