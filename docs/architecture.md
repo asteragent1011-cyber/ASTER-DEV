@@ -17,7 +17,7 @@ pieces together. ASTER is a fork of OpenMausBot; a few internal names
 |---|---|
 | `src/` | React 19 + Vite 7 + Tailwind 4 renderer: `components/`, `state/`, `lib/`, `locales/`, `pair/`, `types/ogb.d.ts`, `styles.css` |
 | `server/` | Node harness server, run as TypeScript via `node --experimental-strip-types`: `drivers/`, `decider/`, `routes/`, `harness/`, `hooks/`, `tts/`, `model-catalog/`, `testing/` |
-| `electron/` | Desktop shell: `main.mjs` (main process), `preload.cjs`, updater, tray, computer-use, cloud, credential helpers |
+| `electron/` | Desktop shell: `main.mjs` (main process), `preload.cjs`, updater, tray, computer-use, cloud, credential helpers; `platform/` holds everything that differs between macOS, Windows and Linux |
 | `shared/` | Types and pure helpers used by both server and client (`wire.ts`, `approval-mode.ts`, `routines.ts`, `runtime-events.ts`, …) |
 | `companion/` | Sidecar process — the only part of the app that listens off the machine (mDNS, paired devices) |
 | `apps/docs/` | Next.js docs site (workspace package) |
@@ -357,6 +357,19 @@ Strings: `decider.clef.*` in `src/locales/en.json`.
    through proxies and tunnels with no upgrade handling.
 5. **Remote pages get a reduced bridge.** `preload.cjs` exposes only
    `REMOTE_SAFE` methods to non-local origins.
+6. **OS differences live in one module per OS.** `electron/platform/`
+   (`mac.mjs`, `win.mjs`, `linux.mjs`) export the same members, grouped by
+   concern: `updater`, `paths`, `files`, `credentials`, `window`, `speech`,
+   `computerUse`, `screen`, `terminal`. `index.mjs` picks one by
+   `process.platform` at startup and exports it frozen as `platform`; shared
+   files call `platform.<concern>.<member>()` instead of branching. A platform
+   without a feature still has the member (a no-op, `false` or a reason).
+   Each module takes its system calls as an argument, so all three are
+   tested on any OS. `platform.test.mjs` holds them to one shape, and
+   `guard.test.mjs` fails on a new `process.platform` check outside the folder
+   (its allow-list: the data-dir lease and migration, shared with the headless
+   server; three CommonJS defaults; the sandboxed preload).
+   See `electron/platform/README.md`.
 
 ### Server design
 
