@@ -17,12 +17,10 @@ import { join } from "node:path";
  * A marker present in BOTH artifacts would silently route the AppImage to the
  * hand-off; scripts/verify-linux-package.mjs guards the packaging side. */
 export function linuxPackageType({
-  platform = process.platform,
   resourcesPath = process.resourcesPath,
   appImage = process.env.APPIMAGE,
   readMarker,
 } = {}) {
-  if (platform !== "linux") return null;
   // Electron always defines resourcesPath; without it there is no marker to
   // read, and joining undefined would throw into the catch below and reach the
   // same answer by accident. Say so instead.

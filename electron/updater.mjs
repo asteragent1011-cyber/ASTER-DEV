@@ -10,13 +10,10 @@
 // the packaged app ships no node_modules.
 import { app, clipboard, ipcMain, shell } from "electron";
 import localOriginModule from "./local-origin.cjs";
-import { execFile } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import {
-  HAND_OFF_PACKAGE_TYPES,
-  linuxPackageType,
   packageInstallCommand,
   stagedInstallFile,
 } from "./package-install-command.mjs";
@@ -24,7 +21,8 @@ import { openBlankTerminal } from "./terminal-launch.mjs";
 import { createUpdaterCoordinator } from "./updater-coordinator.mjs";
 import { CHANNEL } from "./app-channel.mjs";
 import { createManualUpdater } from "./manual-updater.mjs";
-import { downloadToFile, isDeveloperIdSigned } from "./update-fallback.mjs";
+import { platform } from "./platform/index.mjs";
+import { downloadToFile } from "./update-fallback.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -54,12 +52,11 @@ function updaterLogger() {
   return Object.fromEntries(["debug", "info", "warn", "error"].map((level) => [level, (...values) => write(level, values)]));
 }
 
-// A system package is the distro's to install, not ours. Left to
-// electron-updater, a .deb update raises a polkit root prompt out of a chat
-// app, runs `dpkg -i` (which resolves no dependencies) and replaces
-// /opt/ASTER while this very process is still running.
-const HAND_OFF_TYPES = new Set(HAND_OFF_PACKAGE_TYPES);
-
+// A system package is the distro's to install, not ours (platform.updater
+// says which build is one). Left to electron-updater, a .deb update raises a
+// polkit root prompt out of a chat app, runs `dpkg -i` (which resolves no
+// dependencies) and replaces /opt/ASTER while this very process is still
+// running.
 // Do what this app already does for engine installs: put the exact command on
 // the clipboard and open a blank terminal to paste it into. The command is
 // never executed for the user, so nothing here becomes a process argument.
@@ -116,17 +113,14 @@ export function startUpdater() {
     setState({ status: "idle" });
     return;
   }
-  if (process.platform === "darwin") {
-    // Squirrel.Mac rejects every in-place update of an ad-hoc build, so do
-    // not even try: offer the release dmg.
-    return developerIdSigned().then((signed) => {
-      if (signed) return startCoordinator();
-      active = manualUpdater();
-      setState({ installMode: undefined });
-      scheduleChecks();
-    });
-  }
-  return startCoordinator();
+  // A build electron-updater cannot replace (an ad-hoc Mac build) does not
+  // even try: it is offered the release dmg.
+  return platform.updater.canUpdateInPlace().then((inPlace) => {
+    if (inPlace) return startCoordinator();
+    active = manualUpdater();
+    setState({ installMode: undefined });
+    scheduleChecks();
+  });
 }
 
 function startCoordinator() {
@@ -139,20 +133,16 @@ function startCoordinator() {
     return;
   }
   autoUpdater.autoDownload = false; // button-driven download
-  // Squirrel.Mac has a second, native staging pass after the ZIP download.
-  // Start it immediately so "Restart to update" never has to begin that slow
-  // pass and wait indefinitely. Windows keeps the explicit installer click.
-  autoUpdater.autoInstallOnAppQuit = process.platform === "darwin";
+  autoUpdater.autoInstallOnAppQuit = platform.updater.stagesOnDownload;
   autoUpdater.logger = updaterLogger();
 
   // Broadcast the install flavour before the first check so the banner never
   // offers a restart it cannot deliver.
-  const packageType = linuxPackageType({ readMarker: (file) => (existsSync(file) ? readFileSync(file, "utf8") : null) });
-  const handOff = HAND_OFF_TYPES.has(packageType);
-  setState({ installMode: handOff ? "handoff" : "restart" });
+  const { mode, packageType } = platform.updater.installMode();
+  setState({ installMode: mode });
   updaterCoordinator = createUpdaterCoordinator(autoUpdater, coordinatorState, {
-    handOffInstall: handOff ? handOffDownloadedPackage(packageType) : null,
-    nativeStaging: process.platform === "darwin",
+    handOffInstall: mode === "handoff" ? handOffDownloadedPackage(packageType) : null,
+    nativeStaging: platform.updater.stagesOnDownload,
   });
   active = updaterCoordinator;
   scheduleChecks();
@@ -166,30 +156,16 @@ function scheduleChecks() {
   setInterval(() => void active?.check(), 60 * 60 * 1000).unref?.();
 }
 
-// If Squirrel.Mac still refuses a signed build's update, fall back to the
-// release dmg rather than leave the user with an error and no way forward.
+// When the in-place update fails where the platform has a dmg to fall back
+// to, offer that rather than an error with no way forward.
 let dmgFallbackTried = false;
 function coordinatorState(patch) {
   setState(patch);
-  if (process.platform !== "darwin" || patch.status !== "error" || dmgFallbackTried) return;
+  if (!platform.updater.fallsBackToDmg || patch.status !== "error" || dmgFallbackTried) return;
   dmgFallbackTried = true;
   const fallback = manualUpdater();
   void fallback.check(true).then(() => {
     if (fallback.current()) active = fallback;
-  });
-}
-
-function bundlePath() {
-  // …/ASTER.app/Contents/MacOS/ASTER → …/ASTER.app
-  return join(app.getPath("exe"), "..", "..", "..");
-}
-
-/** codesign writes its details to stderr; any failure reads as unsigned. */
-function developerIdSigned() {
-  return new Promise((resolve) => {
-    execFile("codesign", ["-dv", "--verbose=2", bundlePath()], { encoding: "utf8", timeout: 10_000 }, (_error, stdout, stderr) => {
-      resolve(isDeveloperIdSigned(`${stderr ?? ""}${stdout ?? ""}`));
-    });
   });
 }
 

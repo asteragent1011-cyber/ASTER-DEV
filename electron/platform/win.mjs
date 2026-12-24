@@ -8,5 +8,12 @@ export function createWindowsPlatform(system = {}) {
   return {
     id: "win32",
     name: "Windows",
+    updater: {
+      canUpdateInPlace: async () => true,
+      // The NSIS installer runs only when the person clicks to install.
+      stagesOnDownload: false,
+      installMode: () => ({ mode: "restart", packageType: null }),
+      fallsBackToDmg: false,
+    },
   };
 }
