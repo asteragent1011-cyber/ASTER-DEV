@@ -14,6 +14,7 @@ export function createLinuxPlatform(system = {}) {
   return {
     id: "linux",
     name: "Linux",
+    companionPlatform: "linux",
     updater: {
       canUpdateInPlace: async () => true,
       stagesOnDownload: false,
@@ -78,6 +79,7 @@ export function createLinuxPlatform(system = {}) {
       alwaysEmbedded: false,
       adoptsStandaloneDaemon: false,
       requestsPermissions: false,
+      relaunchesForPermissions: false,
     },
     screen: {
       handlesDisplayMedia: true,

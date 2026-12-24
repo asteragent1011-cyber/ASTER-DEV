@@ -962,12 +962,7 @@ function ensureCompanionAccountService() {
     updateCredentials: updateSecureCredentialDocument,
     identity: {
       name: installationDisplayName(),
-      platform:
-        process.platform === "win32"
-          ? "windows"
-          : process.platform === "darwin"
-            ? "darwin"
-            : "linux",
+      platform: platform.companionPlatform,
       appVersion: app.getVersion().slice(0, 64),
     },
     newClientInstanceId: randomUUID,
@@ -998,7 +993,7 @@ async function gatherDiagnostics() {
   return buildDiagnosticsReport({
     appInfo: {
       version: app.getVersion(),
-      platform: process.platform,
+      platform: platform.id,
       arch: process.arch,
       electron: process.versions.electron,
       node: process.versions.node,
@@ -2528,7 +2523,7 @@ ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pa
 }));
 
 ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
-  if (process.platform !== "darwin") return false;
+  if (!platform.computerUse.relaunchesForPermissions) return false;
   requireMainWindowSender(event);
   relaunchAfterDesktopRemoteChange();
   return true;

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import localOriginModule from "./local-origin.cjs";
+import { platform as hostPlatform } from "./platform/index.mjs";
 
 const execFileAsync = promisify(execFile);
 const STATUS_TTL_MS = 750;
@@ -31,7 +32,7 @@ function executableName(platform) {
 }
 
 export function resolveAdbBinary({
-  platform = process.platform,
+  platform = hostPlatform.id,
   env = process.env,
   homeDir = os.homedir(),
   resourcesPath = process.resourcesPath,

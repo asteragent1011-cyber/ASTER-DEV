@@ -7,6 +7,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { platform as hostPlatform } from "./platform/index.mjs";
 
 export const MANAGED_COMPANION_ORIGIN_HOST = "127.0.0.1";
 export const MANAGED_COMPANION_ORIGIN_PORT = 8812;
@@ -20,7 +21,7 @@ const currentUserId = () => {
   return Number.isSafeInteger(uid) && uid >= 0 ? uid : undefined;
 };
 
-export function validCompanionOriginTarget(target, platform = process.platform) {
+export function validCompanionOriginTarget(target, platform = hostPlatform.id) {
   if (!Number.isSafeInteger(target?.pid) || target.pid <= 0) return false;
   if (Object.prototype.toString.call(target?.socketPath) !== "[object String]") return false;
   if (platform === "win32") {
@@ -37,7 +38,7 @@ export function validCompanionOriginTarget(target, platform = process.platform) 
 
 /** Allocate a private, unguessable address for one sidecar launch. */
 export function createCompanionOriginEndpoint({
-  platform = process.platform,
+  platform = hostPlatform.id,
   fileSystem = fs,
   processId = process.pid,
   identifier = randomUUID,
@@ -82,7 +83,7 @@ export function createCompanionOriginEndpoint({
 /** Clean only the exact socket/directory allocated above. */
 export function cleanupCompanionOriginEndpoint(
   endpoint,
-  { platform = process.platform, fileSystem = fs, currentUid = currentUserId() } = {},
+  { platform = hostPlatform.id, fileSystem = fs, currentUid = currentUserId() } = {},
 ) {
   if (platform === "win32" || !endpoint?.directory) return;
   const directory = endpoint.directory;

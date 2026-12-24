@@ -1,9 +1,12 @@
 // What macOS and Linux do alike: POSIX file modes and O_NOFOLLOW. mac.mjs and
 // linux.mjs spread these in; win.mjs has its own.
 import * as nodeFs from "node:fs";
+import { userInfo } from "node:os";
 
 export function posixFiles(fs = nodeFs) {
   return {
+    hasPosixModes: true,
+    ownerUid: () => process.getuid?.() ?? userInfo().uid,
     // Refuses to open through a symlink planted where the file should be.
     noFollowFlag: fs.constants.O_NOFOLLOW ?? 0,
     restrictToOwner: (handle) => fs.fchmodSync(handle, 0o600),

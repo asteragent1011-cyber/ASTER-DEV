@@ -95,6 +95,7 @@ function ensureLinuxRuntime() {
         }
       }
       linuxRuntime = createLinuxCuaRuntime({
+        platform: platform.id,
         getUserData: () => app.getPath("userData"),
         connectionStore,
         bundledDriverPath,

@@ -10,6 +10,7 @@ export function createWindowsPlatform(system = {}) {
   return {
     id: "win32",
     name: "Windows",
+    companionPlatform: "windows",
     updater: {
       canUpdateInPlace: async () => true,
       // The NSIS installer runs only when the person clicks to install.
@@ -28,6 +29,12 @@ export function createWindowsPlatform(system = {}) {
       // NTFS has no O_NOFOLLOW and no POSIX modes; O_EXCL still makes a first
       // creation race-safe.
       noFollowFlag: 0,
+      hasPosixModes: false,
+      // Node reports synthetic, non-matching uid values for Windows directory
+      // stats and os.userInfo(). ACLs on Electron's per-user data directory
+      // are the ownership boundary there; a Unix uid comparison would reject
+      // every valid Windows runtime directory.
+      ownerUid: () => undefined,
       restrictToOwner: () => {},
       writePrivateFile: (path, content) => (system.fs ?? nodeFs).writeFileSync(path, content, { mode: 0o600 }),
       copyTree: (from, to, fs) => fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true }),
@@ -85,6 +92,7 @@ export function createWindowsPlatform(system = {}) {
       alwaysEmbedded: true,
       adoptsStandaloneDaemon: false,
       requestsPermissions: false,
+      relaunchesForPermissions: false,
     },
     screen: {
       handlesDisplayMedia: false,

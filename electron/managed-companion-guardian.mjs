@@ -7,6 +7,7 @@
 // expose whatever process happens to bind a reusable local port later.
 import { spawn } from "node:child_process";
 import path from "node:path";
+import { platform as hostPlatform } from "./platform/index.mjs";
 
 import {
   createCompanionOriginGateway,
@@ -27,7 +28,7 @@ const copyEnvironmentValue = (source, target, names) => {
  * variable without relying on an inevitably incomplete blocklist. */
 export function minimalCloudflaredEnvironment(
   environment = process.env,
-  platform = process.platform,
+  platform = hostPlatform.id,
 ) {
   const minimal = {};
   copyEnvironmentValue(environment, minimal, ["PATH"]);
@@ -41,7 +42,7 @@ export function minimalCloudflaredEnvironment(
  * in Node mode. It is just as narrow as the connector environment. */
 export function minimalGuardianEnvironment(
   environment = process.env,
-  platform = process.platform,
+  platform = hostPlatform.id,
 ) {
   return {
     ...minimalCloudflaredEnvironment(environment, platform),
@@ -118,7 +119,7 @@ export async function runManagedCompanionGuardian({
   target,
   originPort = MANAGED_COMPANION_ORIGIN_PORT,
   environment = process.env,
-  platform = process.platform,
+  platform = hostPlatform.id,
   ownerInput = process.stdin,
   signalSource = process,
   spawnProcess = spawn,

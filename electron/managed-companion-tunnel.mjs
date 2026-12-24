@@ -7,7 +7,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import {
@@ -15,6 +14,7 @@ import {
   validCompanionOriginTarget,
 } from "./companion-origin-gateway.mjs";
 import { minimalGuardianEnvironment } from "./managed-companion-guardian.mjs";
+import { platform as hostPlatform } from "./platform/index.mjs";
 
 export const MANAGED_COMPANION_ENDPOINT_FIELD = "managedCompanionEndpointUrl";
 export const MANAGED_COMPANION_TOKEN_FIELD = "managedCompanionConnectorToken";
@@ -109,7 +109,7 @@ export function resolveCloudflaredBinary({
   isPackaged,
   resourcesPath,
   appPath,
-  platform = process.platform,
+  platform = hostPlatform.id,
   arch = process.arch,
   environment = process.env,
   exists = fs.existsSync,
@@ -167,12 +167,8 @@ function processIsAlive(pid) {
   }
 }
 
-// Node reports synthetic, non-matching uid values for Windows directory
-// stats and os.userInfo(). ACLs on Electron's per-user data directory are the
-// ownership boundary there; applying the Unix uid comparison would reject
-// every valid Windows runtime directory.
-const currentUserId = () =>
-  process.platform === "win32" ? undefined : (process.getuid?.() ?? os.userInfo().uid);
+// No uid on Windows, where Node's are synthetic (platform.files.ownerUid).
+const currentUserId = () => hostPlatform.files.ownerUid();
 
 /** Remove only token files created by a dead ASTER process. Suspicious
  * paths are preserved instead of broadening cleanup around a secret. */
@@ -204,7 +200,7 @@ export function cleanupStaleManagedCompanionTokens(
         !stat.isFile() ||
         stat.isSymbolicLink() ||
         (currentUid !== undefined && stat.uid !== currentUid) ||
-        (process.platform !== "win32" && (stat.mode & 0o077) !== 0)
+        (hostPlatform.files.hasPosixModes && (stat.mode & 0o077) !== 0)
       ) {
         continue;
       }

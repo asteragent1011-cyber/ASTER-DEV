@@ -4,6 +4,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 import { defaultDataDir } from "./data-dir-migrate.mjs";
+import { platform as hostPlatform } from "./platform/index.mjs";
 
 function normalizeSourcePath(rawPath) {
   if (typeof rawPath !== "string" || !rawPath.trim()) {
@@ -69,7 +70,7 @@ async function resolveSource(rawPath, { home, fsp, platform }) {
 // Kept as a narrow validation seam for callers and tests that only need the
 // canonical path. The save flow uses withSavableFile so it cannot forget to
 // close the stable source handle.
-export async function resolveSavablePath(rawPath, { home, fsp = fs.promises, platform = process.platform } = {}) {
+export async function resolveSavablePath(rawPath, { home, fsp = fs.promises, platform = hostPlatform.id } = {}) {
   return (await resolveSource(rawPath, { home, fsp, platform })).filePath;
 }
 
@@ -94,7 +95,7 @@ async function openSavableFile(rawPath, { home, fsp, platform }) {
 // handle. This keeps validation, stable copying, and cleanup at one seam.
 export async function withSavableFile(
   rawPath,
-  { home, fsp = fs.promises, platform = process.platform } = {},
+  { home, fsp = fs.promises, platform = hostPlatform.id } = {},
   operation,
 ) {
   const { handle, filePath } = await openSavableFile(rawPath, { home, fsp, platform });

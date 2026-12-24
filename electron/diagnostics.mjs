@@ -7,6 +7,7 @@
 // disk — so a future collector mistake still cannot leak a credential.
 //
 import fs from "node:fs";
+import { platform as hostPlatform } from "./platform/index.mjs";
 
 // CREDENTIAL_ENV_NAMES mirrors WORKSPACE_CREDENTIAL_ENV (server/config.ts).
 // Duplicated because the desktop shell cannot import TypeScript; a test
@@ -124,7 +125,7 @@ export function decodeLogTail(buffer, truncated = false) {
 /** Read a bounded regular-file tail without following a replaced log-path
  * symlink into unrelated user data. The pre/post-open identity check closes
  * the Windows gap where O_NOFOLLOW is unavailable; POSIX uses both. */
-export function readSafeLogTail(logPath, maxBytes = 256 * 1024, platform = process.platform) {
+export function readSafeLogTail(logPath, maxBytes = 256 * 1024, platform = hostPlatform.id) {
   let handle = null;
   try {
     const before = fs.lstatSync(logPath);

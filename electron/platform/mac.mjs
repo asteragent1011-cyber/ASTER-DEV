@@ -15,6 +15,8 @@ export function createMacPlatform(system = {}) {
   return {
     id: "darwin",
     name: "macOS",
+    // How the companion account service names this platform.
+    companionPlatform: "darwin",
     updater: {
       // Squirrel.Mac replaces only a Developer ID–signed app; it rejects every
       // update of an ad-hoc build, which gets the release dmg instead.
@@ -107,6 +109,9 @@ export function createMacPlatform(system = {}) {
       // Accessibility and Screen Recording are asked for from Electron main,
       // so macOS attributes them to ASTER.
       requestsPermissions: true,
+      // macOS applies new Accessibility and Screen Recording grants only to a
+      // relaunched app; the permission card offers the relaunch.
+      relaunchesForPermissions: true,
     },
     screen: {
       // getDisplayMedia goes through the app's own picker.
