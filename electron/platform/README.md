@@ -9,8 +9,28 @@ never read `process.platform` themselves.
 | `mac.mjs` | `createMacPlatform(system)` |
 | `win.mjs` | `createWindowsPlatform(system)` |
 | `linux.mjs` | `createLinuxPlatform(system)` |
-| `index.mjs` | picks one by `process.platform` at startup and exports it, frozen, as `platform` |
+| `posix.mjs` | what macOS and Linux share: POSIX file modes, `O_NOFOLLOW`, login shells, process groups |
+| `index.mjs` | picks one by `process.platform` at startup and exports it, frozen, as `platform`; `SYSTEM` holds the real system calls |
 | `platform.test.mjs` | the contract: all three modules have the same members, of the same kinds |
+| `guard.test.mjs` | fails when a platform check appears outside this folder, apart from its allow-list |
+| `<concern>.test.mjs` | each concern on every platform, with fake system calls |
+
+## The concerns
+
+| Member | Holds |
+|---|---|
+| `id`, `name`, `companionPlatform` | `darwin`/`win32`/`linux`, the name people read, the companion account's name for it |
+| `updater` | in-place updates (the Mac Developer ID check), staging, install mode (Linux packages hand off), dmg fallback |
+| `paths` | install folders added to `PATH`, macOS home aliases, the old app's logs folder |
+| `files` | `O_NOFOLLOW`, owner-only modes and uids, private-file writes, tree copies (APFS clones on a Mac) |
+| `credentials` | the old Mac app's Keychain-sealed credentials |
+| `window` | `BrowserWindow` chrome, pre-ready setup, skin-sync wait, tray, unread badge, Dock icon, app menu, quit on last window |
+| `speech` | native recognition and Parakeet support |
+| `computerUse` | the driver runtime, file names and install locations, embedding, daemon adoption, macOS permissions and relaunch |
+| `screen` | `getDisplayMedia` handling, capture host, X11 primary display, main-process frames |
+| `terminal` | default and piped shells, node-pty's spawn helper, a blank terminal, process-tree kill, a lent computer's shell |
+
+Electron ships for these three only; any other Unix gets the Linux module.
 
 ## The contract
 
@@ -31,6 +51,10 @@ never read `process.platform` themselves.
    lack it get the explicit no-op or unsupported result.
 2. If it needs the machine, add the call to `system` and pass the real one in
    `index.mjs`.
-3. Test each module with fake `system` calls, beside the contract test.
+3. Test each module with fake `system` calls in `<concern>.test.mjs`.
 4. Call `platform.<concern>.<member>` from the shared file and delete its
-   `process.platform` branch.
+   `process.platform` branch. `guard.test.mjs` fails until it is gone.
+
+A member whose value has a different shape on each platform (an options
+object, a string on one and `null` on another) is a function returning it, so
+the contract test can compare the modules.
