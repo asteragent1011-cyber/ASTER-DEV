@@ -7,9 +7,15 @@ import { fileURLToPath } from "node:url";
 const electronDirectory = fileURLToPath(new URL("../electron/", import.meta.url));
 const require = createRequire(import.meta.url);
 const electronExecutable = require("electron");
-const modules = readdirSync(electronDirectory, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && /\.(?:cjs|mjs)$/.test(entry.name))
-  .map((entry) => path.join(electronDirectory, entry.name))
+// The shell's own folders; vendor/, fixtures/ and the native helpers are not
+// shell code.
+const shellDirectories = [electronDirectory, path.join(electronDirectory, "platform")];
+const modules = shellDirectories
+  .flatMap((directory) =>
+    readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(?:cjs|mjs)$/.test(entry.name))
+      .map((entry) => path.join(directory, entry.name)),
+  )
   .sort();
 
 if (modules.length === 0) throw new Error("No Electron modules were found to syntax-check");
