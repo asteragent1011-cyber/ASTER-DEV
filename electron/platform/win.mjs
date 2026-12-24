@@ -3,8 +3,9 @@
 //
 // `system` carries every call that touches the machine, so this file runs and
 // is tested on any OS. index.mjs passes the real ones.
+import * as nodeFs from "node:fs";
+
 export function createWindowsPlatform(system = {}) {
-  void system;
   return {
     id: "win32",
     name: "Windows",
@@ -23,7 +24,16 @@ export function createWindowsPlatform(system = {}) {
       legacyLogsFolder: () => null,
     },
     files: {
+      // NTFS has no O_NOFOLLOW and no POSIX modes; O_EXCL still makes a first
+      // creation race-safe.
+      noFollowFlag: 0,
+      restrictToOwner: () => {},
+      writePrivateFile: (path, content) => (system.fs ?? nodeFs).writeFileSync(path, content, { mode: 0o600 }),
       copyTree: (from, to, fs) => fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true }),
+    },
+    credentials: {
+      // Only the Mac build sealed credentials with an app-named key.
+      legacyDecrypt: () => null,
     },
   };
 }

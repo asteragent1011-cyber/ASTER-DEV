@@ -5,7 +5,9 @@
 // is tested on any OS. index.mjs passes the real ones.
 import { join, posix } from "node:path";
 import { withPosixDirs } from "../host-path.mjs";
+import { decryptV10, legacyKey, readKeychainPassword } from "../legacy-safe-storage.mjs";
 import { isDeveloperIdSigned } from "../update-fallback.mjs";
+import { posixFiles } from "./posix.mjs";
 
 const DATA_VOLUME = "/System/Volumes/Data";
 
@@ -46,9 +48,18 @@ export function createMacPlatform(system = {}) {
       legacyLogsFolder: (logs, legacyAppName) => posix.join(posix.dirname(logs), legacyAppName),
     },
     files: {
+      ...posixFiles(system.fs),
       // APFS clones: instant, and no extra space until a file changes. Links
       // stay links.
       copyTree: (from, to) => system.execFileSync("/bin/cp", ["-cRp", from, to]),
+    },
+    credentials: {
+      // The old app's credentials.bin was sealed with its own Keychain item;
+      // macOS asks once whether ASTER may read it.
+      legacyDecrypt: (appName) => async (blob) => {
+        const password = await readKeychainPassword(appName, system.execFile);
+        return password == null ? null : decryptV10(blob, legacyKey(password));
+      },
     },
   };
 }

@@ -5,6 +5,7 @@
 // is tested on any OS. index.mjs passes the real ones.
 import { posix } from "node:path";
 import { withPosixDirs } from "../host-path.mjs";
+import { posixFiles } from "./posix.mjs";
 import { HAND_OFF_PACKAGE_TYPES, linuxPackageType } from "../package-install-command.mjs";
 
 const HAND_OFF_TYPES = new Set(HAND_OFF_PACKAGE_TYPES);
@@ -37,7 +38,12 @@ export function createLinuxPlatform(system = {}) {
       legacyLogsFolder: () => null,
     },
     files: {
+      ...posixFiles(system.fs),
       copyTree: (from, to, fs) => fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true }),
+    },
+    credentials: {
+      // Only the Mac build sealed credentials with an app-named key.
+      legacyDecrypt: () => null,
     },
   };
 }

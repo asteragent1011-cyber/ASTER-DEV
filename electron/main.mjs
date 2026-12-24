@@ -81,7 +81,6 @@ import { createComputerSharing, validateSharedFolders } from "./computer-sharing
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { CHANNEL, channelEnvironment } from "./app-channel.mjs";
 import { convertLegacyCredentials, migrateIdentityFolders } from "./identity-migrate.mjs";
-import { decryptV10, legacyKey, readKeychainPassword } from "./legacy-safe-storage.mjs";
 import { copyReleaseData, requestReleaseCopy, wantsReleaseCopy } from "./dev-data-copy.mjs";
 import { DATA_DIR_NAME, defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
 import { createProfileSwitcher } from "./profile-switch.mjs";
@@ -438,13 +437,7 @@ async function convertIdentityCredentials() {
     const result = await convertLegacyCredentials({
       userData: app.getPath("userData"),
       decryptNative: (blob) => safeStorage.decryptStringAsync(blob),
-      // macOS asks once whether ASTER may read the old Keychain item.
-      decryptLegacy: process.platform === "darwin"
-        ? async (blob) => {
-          const password = await readKeychainPassword(from);
-          return password == null ? null : decryptV10(blob, legacyKey(password));
-        }
-        : null,
+      decryptLegacy: platform.credentials.legacyDecrypt(from),
       encrypt: (text) => safeStorage.encryptStringAsync(text),
     });
     if (result.status !== "none") slog(`saved keys from ${from}: ${result.status}`);
@@ -654,7 +647,7 @@ function recordDesktopCrash(event) {
     const flags =
       fs.constants.O_WRONLY |
       fs.constants.O_APPEND |
-      (process.platform === "win32" ? 0 : fs.constants.O_NOFOLLOW);
+      platform.files.noFollowFlag;
     let before = null;
     try {
       before = fs.lstatSync(DESKTOP_CRASH_LOG);
@@ -683,7 +676,7 @@ function recordDesktopCrash(event) {
     // The diagnostics export reads only a bounded tail, so dropping older
     // crash metadata here preserves the useful part of the record.
     if (stats.size >= DESKTOP_CRASH_LOG_MAX_BYTES) fs.ftruncateSync(handle, 0);
-    if (process.platform !== "win32") fs.fchmodSync(handle, 0o600);
+    platform.files.restrictToOwner(handle);
     fs.writeFileSync(handle, `[${new Date().toISOString()}] ${record}\n`, "utf8");
   } catch {
     /* crash diagnostics must never change app lifecycle */
@@ -2401,18 +2394,7 @@ ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnosti
     filters: [{ name: "Text", extensions: ["txt"] }],
   });
   if (result.canceled || !result.filePath) return null;
-  if (process.platform === "win32") {
-    fs.writeFileSync(result.filePath, report, { mode: 0o600 });
-  } else {
-    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW;
-    const handle = fs.openSync(result.filePath, flags, 0o600);
-    try {
-      fs.fchmodSync(handle, 0o600);
-      fs.writeFileSync(handle, report, "utf8");
-    } finally {
-      fs.closeSync(handle);
-    }
-  }
+  platform.files.writePrivateFile(result.filePath, report);
   return result.filePath;
 }));
 
