@@ -12,11 +12,6 @@ const ALLOWED = {
   // shell's platform modules.
   "data-dir-lease.mjs": 4,
   "data-dir-migrate.mjs": 1,
-  // CommonJS defaults for direct callers (scripts/verify-server-connection.mjs,
-  // scripts/cua-linux-release.mjs, tests); the shell passes platform.id.
-  "capabilities.cjs": 1,
-  "cua-linux.cjs": 1,
-  "cua-linux-runtime.cjs": 1,
   // The sandboxed preload cannot import modules; it hands the id to the
   // renderer as window.ogb.platform.
   "preload.cjs": 1,

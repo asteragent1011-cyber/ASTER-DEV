@@ -89,7 +89,9 @@ function localComputerReady(platform, connection) {
 }
 
 function desktopCapabilities({
-  platform = process.platform,
+  // Required: the caller names the OS (electron/platform), so the answer
+  // never depends on the machine running a test.
+  platform,
   env = process.env,
   packaged = false,
   localConnection = null,

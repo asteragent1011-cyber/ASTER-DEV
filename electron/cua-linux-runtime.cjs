@@ -501,7 +501,7 @@ function createLinuxCuaRuntime({
   getUserData,
   connectionStore,
   preferenceStore = createLinuxCuaPreferenceStore({ getUserData }),
-  platform = process.platform,
+  platform,
   arch = process.arch,
   env = process.env,
   bundledDriverPath,

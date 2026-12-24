@@ -619,7 +619,7 @@ function validateDoctor(report, { session = "x11" } = {}) {
 }
 
 async function inspectLinuxCuaDriver({
-  platform = process.platform,
+  platform,
   arch = process.arch,
   env = process.env,
   homeDir = os.homedir(),
