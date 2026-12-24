@@ -254,11 +254,13 @@ pnpm build:server              # bundled server → dist-server/
 pnpm docs:build                # documentation site
 ```
 
-Desktop packages (output in `release/`):
+Desktop packages. On macOS and Windows a build from this repository is **ASTER Dev** (in
+`release-dev/`), which installs beside the released ASTER; only the release sets
+`ASTER_RELEASE_BUILD=1`. Linux packages go to `release/`.
 
 ```sh
-pnpm package:mac      # DMG + ZIP (needs Swift/Xcode tools)
-pnpm package:win      # NSIS installer + ZIP
+pnpm package:mac      # ASTER Dev DMG + ZIP (needs Swift/Xcode tools)
+pnpm package:win      # ASTER Dev NSIS installer + ZIP
 pnpm package:linux    # Ubuntu x64 .deb + AppImage
 ```
 
