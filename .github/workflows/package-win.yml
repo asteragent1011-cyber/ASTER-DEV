@@ -20,6 +20,11 @@ on:
         required: false
         type: string
 
+# The installer handed over for the release is ASTER itself; any other build
+# from this repo is ASTER Dev (scripts/electron-builder.mjs).
+env:
+  ASTER_RELEASE_BUILD: "1"
+
 jobs:
   package:
     name: NSIS installer
