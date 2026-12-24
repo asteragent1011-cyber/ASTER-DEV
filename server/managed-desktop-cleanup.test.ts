@@ -232,13 +232,14 @@ it("reattaches rebuilt personal providers before a Company restore failure", asy
       instances: () => [personal],
     },
     providerConfigs: () => ({ personal: { driver: "fake" } }), decorateHostedProvider: undefined,
+    refreshAccountModels: async () => { order.push("refresh-models"); },
     managedDesktop: { restore: async () => { order.push("restore-company"); throw new Error("Fixture Company restore failure"); } },
   });
   vm.runInContext(reloadProvidersCode, context, { filename: "index.ts (provider reload fixture)" });
 
   await expect(context.reloadProviders()).rejects.toThrow("Fixture Company restore failure");
   expect(order).toEqual([
-    "clear-auth", "revoke-capabilities", "detach", "dispose", "load-personal", "attach:personal", "restore-company",
+    "clear-auth", "revoke-capabilities", "detach", "dispose", "load-personal", "refresh-models", "attach:personal", "restore-company",
   ]);
   expect(context.providerFleetReloading).toBe(false);
 });
