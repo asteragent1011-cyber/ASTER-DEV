@@ -67,3 +67,7 @@ describe("platform.screen", () => {
     expect(win.screen.usesPrimaryDisplay("x11")).toBe(false);
   });
 });
+
+it("offers a relaunch for new permission grants only on macOS", () => {
+  expect([mac, win, linux].map((module) => module.computerUse.relaunchesForPermissions)).toEqual([true, false, false]);
+});

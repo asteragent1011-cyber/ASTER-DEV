@@ -81,3 +81,18 @@ describe("platform.credentials.legacyDecrypt", () => {
     expect(createLinuxPlatform().credentials.legacyDecrypt("openmausbot")).toBeNull();
   });
 });
+
+describe("platform.files ownership", () => {
+  it.runIf(process.platform !== "win32")("compares POSIX uids and modes on macOS and Linux", () => {
+    for (const module of [createMacPlatform(), createLinuxPlatform()]) {
+      expect(module.files.hasPosixModes).toBe(true);
+      expect(module.files.ownerUid()).toBe(process.getuid());
+    }
+  });
+
+  it("skips Node's synthetic Windows uids and modes", () => {
+    const { files } = createWindowsPlatform();
+    expect(files.hasPosixModes).toBe(false);
+    expect(files.ownerUid()).toBeUndefined();
+  });
+});

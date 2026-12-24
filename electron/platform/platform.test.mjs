@@ -40,6 +40,10 @@ describe("platform modules", () => {
     for (const id of Object.keys(modules)) expect(frozen(selectPlatform(id))).toBe(true);
   });
 
+  it("names itself to the companion account service", () => {
+    expect(Object.values(modules).map((module) => module.companionPlatform)).toEqual(["darwin", "windows", "linux"]);
+  });
+
   it("gives any other Unix the Linux module", () => {
     expect(selectPlatform("freebsd").id).toBe("linux");
   });
