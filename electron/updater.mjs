@@ -5,8 +5,7 @@
 // Only runs in the packaged app; in dev it's a no-op so the browser/dev shell
 // is unaffected. A Mac build without a Developer ID signature (every local
 // and ad-hoc build) cannot be updated in place by Squirrel.Mac, so it gets
-// the manual updater instead: the release dmg, or a build from the local
-// clone (electron/manual-updater.mjs).
+// the manual updater instead: the release dmg (electron/manual-updater.mjs).
 // electron-updater is vendored (electron/vendor/electron-updater.cjs) because
 // the packaged app ships no node_modules.
 import { app, clipboard, ipcMain, shell } from "electron";
