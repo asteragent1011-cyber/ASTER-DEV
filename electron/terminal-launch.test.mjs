@@ -1,7 +1,14 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 
+import { createLinuxPlatform } from "./platform/linux.mjs";
+import { createMacPlatform } from "./platform/mac.mjs";
+import { createWindowsPlatform } from "./platform/win.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
+
+const mac = createMacPlatform();
+const win = createWindowsPlatform();
+const linux = createLinuxPlatform();
 
 function launcher(outcomes) {
   const calls = [];
@@ -22,7 +29,7 @@ function launcher(outcomes) {
 describe("blank terminal launcher", () => {
   it("opens Terminal on macOS without a command argument", async () => {
     const fake = launcher(["spawn"]);
-    await expect(openBlankTerminal("darwin", fake.run)).resolves.toBe(true);
+    await expect(openBlankTerminal(fake.run, mac.terminal)).resolves.toBe(true);
     expect(fake.calls).toEqual([
       {
         executable: "osascript",
@@ -34,7 +41,7 @@ describe("blank terminal launcher", () => {
 
   it("opens a blank PowerShell window on Windows", async () => {
     const fake = launcher(["spawn"]);
-    await expect(openBlankTerminal("win32", fake.run)).resolves.toBe(true);
+    await expect(openBlankTerminal(fake.run, win.terminal)).resolves.toBe(true);
     // The terminal must not be the launcher's own child: that child reads and
     // writes pipes back to the app and never gets a window to type into.
     expect(fake.calls).toEqual([
@@ -48,7 +55,7 @@ describe("blank terminal launcher", () => {
 
   it("tries the next Linux terminal after an asynchronous launch error", async () => {
     const fake = launcher(["throw", "spawn"]);
-    await expect(openBlankTerminal("linux", fake.run)).resolves.toBe(true);
+    await expect(openBlankTerminal(fake.run, linux.terminal)).resolves.toBe(true);
     expect(fake.calls.map((call) => call.executable)).toEqual([
       "x-terminal-emulator",
       "gnome-terminal",
@@ -58,13 +65,13 @@ describe("blank terminal launcher", () => {
 
   it("returns false when no Linux terminal launches", async () => {
     const fake = launcher(["throw", "throw", "throw", "throw"]);
-    await expect(openBlankTerminal("linux", fake.run)).resolves.toBe(false);
+    await expect(openBlankTerminal(fake.run, linux.terminal)).resolves.toBe(false);
   });
 
   it("returns false when the launcher throws synchronously", async () => {
     const run = () => {
       throw new Error("launch failed");
     };
-    await expect(openBlankTerminal("darwin", run)).resolves.toBe(false);
+    await expect(openBlankTerminal(run, mac.terminal)).resolves.toBe(false);
   });
 });

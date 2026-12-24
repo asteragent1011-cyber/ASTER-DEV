@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MAX_SESSIONS_PER_OWNER, createIdePtyHost, defaultShell, loadNodePty, terminalEnv } from "./ide-pty.mjs";
+import { MAX_SESSIONS_PER_OWNER, createIdePtyHost, loadNodePty, terminalEnv } from "./ide-pty.mjs";
 
 const dirs = [];
 const hosts = [];
@@ -36,12 +36,6 @@ describe("terminal env and shell", () => {
   it("drops the app's wiring and credential-looking variables", () => {
     const env = terminalEnv({ PATH: "/bin", HOME: "/h", ASTER_DATA_DIR: "/d", ASTER_DESKTOP_PARENT: "1", GITHUB_TOKEN: "t", OPENAI_API_KEY: "k", ASTER_SUPABASE_ANON_KEY: "a", ELECTRON_RUN_AS_NODE: "1", LANG: "en" });
     expect(env).toEqual({ PATH: "/bin", HOME: "/h", LANG: "en", TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "ASTER" });
-  });
-
-  it("starts the person's login shell, PowerShell on Windows", () => {
-    expect(defaultShell("darwin", { SHELL: "/bin/fish" })).toEqual({ file: "/bin/fish", args: ["-l"] });
-    expect(defaultShell("darwin", {})).toEqual({ file: "/bin/zsh", args: ["-l"] });
-    expect(defaultShell("win32", {})).toEqual({ file: "powershell.exe", args: ["-NoLogo"] });
   });
 });
 
