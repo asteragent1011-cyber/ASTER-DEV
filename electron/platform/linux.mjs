@@ -69,5 +69,23 @@ export function createLinuxPlatform(system = {}) {
       unsupportedReason: () => "unsupported-platform",
       parakeetUnsupportedReason: () => "unsupported-platform",
     },
+    computerUse: {
+      runtime: "linux-supervised",
+      driverExecutable: "cua-driver",
+      sdkLibrary: "",
+      driverCandidates: () => [],
+      backgroundDriver: () => null,
+      alwaysEmbedded: false,
+      adoptsStandaloneDaemon: false,
+      requestsPermissions: false,
+    },
+    screen: {
+      handlesDisplayMedia: true,
+      // X11 or Wayland, from the session.
+      captureHost: (session) => session,
+      // X11 lists every monitor as one screen; pick the primary display's.
+      usesPrimaryDisplay: (host) => host === "x11",
+      servesFrames: false,
+    },
   };
 }

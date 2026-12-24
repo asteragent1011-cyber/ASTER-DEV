@@ -4,6 +4,7 @@
 // `system` carries every call that touches the machine, so this file runs and
 // is tested on any OS. index.mjs passes the real ones.
 import * as nodeFs from "node:fs";
+import { join } from "node:path";
 
 export function createWindowsPlatform(system = {}) {
   return {
@@ -64,6 +65,32 @@ export function createWindowsPlatform(system = {}) {
       // The speech helpers are macOS apps; the renderer uses its own speech.
       unsupportedReason: () => "unsupported-platform",
       parakeetUnsupportedReason: () => "unsupported-platform",
+    },
+    computerUse: {
+      runtime: "embedded",
+      driverExecutable: "cua-driver.exe",
+      sdkLibrary: "cua_driver_sdk.dll",
+      // From source: the staged build first, then where cua-driver installs
+      // itself under the user profile (the packages directory holds the
+      // versioned releases; the installer's own folder is the fallback).
+      // `home` and `appPath` are getters: only this platform reads them.
+      driverCandidates: ({ home, appPath }) => [
+        join(appPath(), "dist-native", "cua-win32-x64", "cua-driver.exe"),
+        join(home(), ".cua-driver", "packages", "current", "cua-driver.exe"),
+        join(home(), "AppData", "Local", "Programs", "CuaDriver", "cua-driver.exe"),
+      ],
+      backgroundDriver: () => "cua-driver-background.exe",
+      // Always the host-owned embedded driver, never an unrelated daemon on
+      // the shared pipe.
+      alwaysEmbedded: true,
+      adoptsStandaloneDaemon: false,
+      requestsPermissions: false,
+    },
+    screen: {
+      handlesDisplayMedia: false,
+      captureHost: (session) => session,
+      usesPrimaryDisplay: () => false,
+      servesFrames: false,
     },
   };
 }

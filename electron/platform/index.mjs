@@ -1,8 +1,8 @@
 // The one place the desktop shell asks which OS it runs on. Everything that
 // differs between macOS, Windows and Linux is a member of `platform`; shared
 // files call it instead of reading process.platform. See README.md.
-import { execFile, execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import * as childProcess from "node:child_process";
+import * as fs from "node:fs";
 import { createLinuxPlatform } from "./linux.mjs";
 import { createMacPlatform } from "./mac.mjs";
 import { createWindowsPlatform } from "./win.mjs";
@@ -21,15 +21,15 @@ function deepFreeze(value) {
   return value;
 }
 
-// The real machine. Read lazily: process.resourcesPath exists only inside
-// Electron, and tests build the modules without it.
+// The real machine, looked up only when called: process.resourcesPath exists
+// only inside Electron, and a test's module mock applies whenever it is set.
 export const SYSTEM = Object.freeze({
-  execFile,
-  execFileSync,
+  execFile: (...args) => childProcess.execFile(...args),
+  execFileSync: (...args) => childProcess.execFileSync(...args),
   env: () => process.env,
   exePath: () => process.execPath,
   resourcesPath: () => process.resourcesPath,
-  readMarker: (file) => (existsSync(file) ? readFileSync(file, "utf8") : null),
+  readMarker: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null),
 });
 
 /** Builds the module for `id`. Electron ships for these three only; any other

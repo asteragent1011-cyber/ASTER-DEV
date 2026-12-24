@@ -103,7 +103,7 @@ import {
 } from "./profiles.mjs";
 
 const { desktopCapabilities, nativeDesktopActions } = capabilitiesModule;
-const nativeActions = nativeDesktopActions(process.platform);
+const nativeActions = nativeDesktopActions(platform.id);
 const require = createRequire(import.meta.url);
 const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource } = require(
   "./screen-preview.cjs",
@@ -1094,7 +1094,7 @@ function receivePhoneSecretSave(proc, rawMessage) {
 }
 
 function installDisplayMediaHandler(ses) {
-  if (process.platform === "darwin" || process.platform === "linux") {
+  if (platform.screen.handlesDisplayMedia) {
     ses.setDisplayMediaRequestHandler(
       (request, callback) => {
         displayMediaRequestCount += 1;
@@ -1104,12 +1104,11 @@ function installDisplayMediaHandler(ses) {
         }
 
         const capabilities = desktopCapabilities({
-          platform: process.platform,
+          platform: platform.id,
           env: process.env,
           packaged: app.isPackaged,
         });
-        const captureHost =
-          process.platform === "darwin" ? "darwin" : capabilities.host.session;
+        const captureHost = platform.screen.captureHost(capabilities.host.session);
         if (!capabilities.screenPreview.available) {
           respondToDisplayMediaRequest(callback, {});
           return;
@@ -1121,10 +1120,9 @@ function installDisplayMediaHandler(ses) {
             const source = selectCaptureSource({
               sources,
               host: captureHost,
-              primaryDisplayId:
-                process.platform === "linux" && captureHost === "x11"
-                  ? screen.getPrimaryDisplay().id
-                  : null,
+              primaryDisplayId: platform.screen.usesPrimaryDisplay(captureHost)
+                ? screen.getPrimaryDisplay().id
+                : null,
             });
             if (!source) {
               console.warn(
@@ -2251,7 +2249,7 @@ async function unlockGatedWindow(win) {
 // Local-control screen preview — served from the main process so the Screen
 // Recording permission prompt attributes to the app, never the server
 ipcMain.handle("screen:frame", localOnly("screen:frame", async () => {
-  if (process.platform !== "darwin") return null;
+  if (!platform.screen.servesFrames) return null;
   const sources = await desktopCapturer.getSources({
     types: ["screen"],
     thumbnailSize: { width: 1280, height: 800 },
@@ -2753,7 +2751,7 @@ ipcMain.handle("workspaces:menu", workspaceOnly(async () => {
 ipcMain.handle("desktop:capabilities", async (event) =>
   desktopCapabilities({
     remote: !senderIsLocal(event),
-    platform: process.platform,
+    platform: platform.id,
     env: process.env,
     packaged: app.isPackaged,
     localConnection: await cuaReady,
@@ -3287,7 +3285,7 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
 async function broadcastDesktopCapabilities() {
   const localConnection = await cuaReady;
   const build = (remote) =>
-    desktopCapabilities({ remote, platform: process.platform, env: process.env, packaged: app.isPackaged, localConnection });
+    desktopCapabilities({ remote, platform: platform.id, env: process.env, packaged: app.isPackaged, localConnection });
   const local = build(false);
   let redacted = null;
   for (const window of BrowserWindow.getAllWindows()) {
@@ -3447,8 +3445,9 @@ app.whenReady().then(async () => {
   // Start the CUA daemon before the window so the harness can pick up the
   // connection descriptor on first render. Never blocks window creation on
   // failure — computer use degrades to "unavailable", the rest still works.
+  // Every desktop platform has a computer-use runtime (platform.computerUse).
   cuaReady =
-    !desktopRemoteAccess && (process.platform === "darwin" || process.platform === "linux" || process.platform === "win32")
+    !desktopRemoteAccess
       ? startCua().catch((e) => {
           console.error("[cua] start failed:", e);
           return { mode: "unavailable", reason: String(e) };

@@ -25,6 +25,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { CHANNEL } from "./app-channel.mjs";
 import localOriginModule from "./local-origin.cjs";
+import { platform } from "./platform/index.mjs";
 
 // Local control answers only the local server's UI (electron/local-origin.cjs).
 const { localOnly } = localOriginModule;
@@ -43,7 +44,6 @@ const {
 } = require("./cua-linux-bundle.cjs");
 const { linuxLocalControlSupport } = require("./capabilities.cjs");
 
-const INSTALLED_DRIVER = "/Applications/CuaDriver.app/Contents/MacOS/cua-driver";
 const STANDALONE_SOCKET = path.join(
   app.getPath("home"),
   "Library/Caches/cua-driver/cua-driver.sock",
@@ -53,13 +53,6 @@ const CUA_ENV = { CUA_DRIVER_RS_TELEMETRY_ENABLED: "0" };
 const execFileAsync = promisify(execFile);
 process.env.CUA_DRIVER_RS_TELEMETRY_ENABLED ??= "0";
 
-// Where cua-driver installs itself on Windows: under the user profile, with
-// the packages directory holding the versioned releases. The installer's own
-// directory is kept as a fallback for machines where the layout differs.
-const WIN_INSTALLED_DRIVERS = [
-  path.join(app.getPath("home"), ".cua-driver", "packages", "current", "cua-driver.exe"),
-  path.join(app.getPath("home"), "AppData", "Local", "Programs", "CuaDriver", "cua-driver.exe"),
-];
 let embeddedHost = null; // EmbeddedCuaDriverHost | null
 let startupAbort = null;
 let lifecycleGeneration = 0;
@@ -73,7 +66,7 @@ const connectionStore = createCuaConnectionStore({
 
 function ensureLinuxRuntime() {
   if (!linuxRuntime) {
-    const support = linuxLocalControlSupport(process.platform, process.env);
+    const support = linuxLocalControlSupport(platform.id, process.env);
     if (!support.available) {
       linuxRuntime = createUnavailableLinuxRuntime({
         connectionStore,
@@ -128,31 +121,26 @@ function persistAndNotify(next) {
   return connection;
 }
 
-export function resolveWindowsDriver() {
-  for (const candidate of WIN_INSTALLED_DRIVERS) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return null;
+/** The first installed driver this platform knows of (platform.computerUse). */
+function installedDriver() {
+  const candidates = platform.computerUse.driverCandidates({ home: () => app.getPath("home"), appPath: () => app.getAppPath() });
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 }
 
 export function resolveDriverBinary() {
   if (process.env.CUA_DRIVER_PATH) return process.env.CUA_DRIVER_PATH;
   if (app.isPackaged) {
-    const bundled = path.join(process.resourcesPath, "cua-driver" + (process.platform === "win32" ? ".exe" : ""));
+    const bundled = path.join(process.resourcesPath, platform.computerUse.driverExecutable);
     if (fs.existsSync(bundled)) return bundled;
   }
-  if (process.platform === "darwin" && fs.existsSync(INSTALLED_DRIVER)) return INSTALLED_DRIVER;
-  if (process.platform === "win32") {
-    const staged = path.join(app.getAppPath(), "dist-native", "cua-win32-x64", "cua-driver.exe");
-    return fs.existsSync(staged) ? staged : resolveWindowsDriver();
-  }
-  return null;
+  return installedDriver();
 }
 
 export function resolveEmbeddedDriverBinary(binary) {
-  if (process.platform !== "win32" || !app.isPackaged || process.env.CUA_DRIVER_PATH ||
-      binary !== path.join(process.resourcesPath, "cua-driver.exe")) return binary;
-  const background = path.join(process.resourcesPath, "cua-driver-background.exe");
+  const backgroundName = platform.computerUse.backgroundDriver();
+  if (!backgroundName || !app.isPackaged || process.env.CUA_DRIVER_PATH ||
+      binary !== path.join(process.resourcesPath, platform.computerUse.driverExecutable)) return binary;
+  const background = path.join(process.resourcesPath, backgroundName);
   if (!fs.existsSync(background)) throw new Error("Packaged background CUA driver is missing; reinstall ASTER");
   return background;
 }
@@ -176,27 +164,26 @@ function socketAlive(sockPath) {
 
 async function loadEmbeddedSdk() {
   if (!app.isPackaged) {
-    if (process.platform === "win32") return import("@trycua/cua-driver/embedded");
+    if (!platform.computerUse.requestsPermissions) return import("@trycua/cua-driver/embedded");
     const [embedded, permissions] = await Promise.all([
       import("@trycua/cua-driver/embedded"),
       import("@trycua/cua-driver/electron"),
     ]);
     return { ...embedded, ...permissions };
   }
-  const isWindows = process.platform === "win32";
   process.env.ASTER_CUA_SDK_LIBRARY = path.join(
     process.resourcesPath,
     "cua-sdk",
     "native",
-    isWindows ? "cua_driver_sdk.dll" : "libcua_driver_sdk.dylib",
+    platform.computerUse.sdkLibrary,
   );
   return import(pathToFileURL(path.join(process.resourcesPath, "cua-sdk", "cua-sdk.mjs")).href);
 }
 
 async function attachStandalone(signal) {
   // Windows must stay on the owned embedded host, never an unrelated daemon.
-  if (process.platform !== "darwin") return null;
-  const driver = fs.existsSync(INSTALLED_DRIVER) ? INSTALLED_DRIVER : null;
+  if (!platform.computerUse.adoptsStandaloneDaemon) return null;
+  const driver = installedDriver();
   if (!driver) return null;
   if (!(await socketAlive(STANDALONE_SOCKET))) {
     signal.throwIfAborted();
@@ -237,7 +224,7 @@ async function startEmbedded(binary, signal) {
   // CUA's embedding contract requires grants before the child daemon starts;
   // these SDK calls execute in Electron main so macOS attributes them to
   // ASTER rather than to a terminal or helper process.
-  if (process.platform === "darwin") {
+  if (platform.computerUse.requestsPermissions) {
     const permissionStatus = sdk.requestMacOSPermissions();
     if (!sdk.hasRequiredMacOSPermissions(permissionStatus)) {
       const missing = [
@@ -271,8 +258,12 @@ async function startEmbedded(binary, signal) {
   }
 }
 
+// Linux runs the supervised X11 runtime (cua-linux-runtime.cjs); macOS and
+// Windows an embedded host.
+const supervisedRuntime = () => platform.computerUse.runtime === "linux-supervised";
+
 export async function startCua() {
-  if (process.platform === "linux") return ensureLinuxRuntime().initialize();
+  if (supervisedRuntime()) return ensureLinuxRuntime().initialize();
   lifecycleGeneration++;
   startupAbort?.abort();
   startupAbort = new AbortController();
@@ -286,7 +277,7 @@ export async function startCua() {
   }
 
   const wantEmbedded =
-    process.platform === "win32" || app.isPackaged || process.env.ASTER_CUA_EMBEDDED === "1";
+    platform.computerUse.alwaysEmbedded || app.isPackaged || process.env.ASTER_CUA_EMBEDDED === "1";
   let nextConnection;
 
   if (wantEmbedded) {
@@ -310,7 +301,7 @@ export async function startCua() {
         };
       }
     }
-  } else if (process.platform === "darwin" && (await socketAlive(STANDALONE_SOCKET))) {
+  } else if (platform.computerUse.adoptsStandaloneDaemon && (await socketAlive(STANDALONE_SOCKET))) {
     // Dev machine with the platform CuaDriver daemon already running. Windows
     // is deliberately excluded: there the shared pipe belongs to whatever
     // driver the user happens to have, so it is never adopted implicitly.
@@ -381,12 +372,12 @@ export function registerCuaIpc() {
   ipcMain.handle("cua:connection", localOnly("cua:connection", () => connectionStore.get()));
   ipcMain.handle("cua:permissions", localOnly("cua:permissions", () => cuaPermissionsStatus()));
   ipcMain.handle("cua:linux-status", localOnly("cua:linux-status", () =>
-    process.platform === "linux"
+    supervisedRuntime()
       ? ensureLinuxRuntime().getStatus()
       : { enabled: false, status: "unavailable", reasonCode: "unsupported-platform" },
   ));
   ipcMain.handle("cua:linux-enable", localOnly("cua:linux-enable", async () => {
-    if (process.platform !== "linux") {
+    if (!supervisedRuntime()) {
       return { enabled: false, status: "unavailable", reasonCode: "unsupported-platform" };
     }
     try {
@@ -397,7 +388,7 @@ export function registerCuaIpc() {
     return ensureLinuxRuntime().getStatus();
   }));
   ipcMain.handle("cua:linux-disable", localOnly("cua:linux-disable", async () => {
-    if (process.platform !== "linux") {
+    if (!supervisedRuntime()) {
       return { enabled: false, status: "unavailable", reasonCode: "unsupported-platform" };
     }
     try {
@@ -408,10 +399,11 @@ export function registerCuaIpc() {
     return ensureLinuxRuntime().getStatus();
   }));
   ipcMain.handle("cua:linux-retry", localOnly("cua:linux-retry", async () => {
-    if (process.platform === "darwin" || process.platform === "win32") {
-      // Concurrent IPC requests share the whole stop/start sequence. A later
-      // explicit Stop (including quit) or startup cancels its delayed restart.
-      const platformLabel = process.platform === "darwin" ? "macOS" : "Windows";
+    if (!supervisedRuntime()) {
+      // An embedded host restarts. Concurrent IPC requests share the whole
+      // stop/start sequence. A later explicit Stop (including quit) or
+      // startup cancels its delayed restart.
+      const platformLabel = platform.name;
       macRetry ??= (async () => {
         try {
           const stopping = stopCua();
@@ -437,9 +429,6 @@ export function registerCuaIpc() {
         }
       })().finally(() => { macRetry = null; });
       return macRetry;
-    }
-    if (process.platform !== "linux") {
-      return { enabled: false, status: "unavailable", reasonCode: "unsupported-platform" };
     }
     try {
       await ensureLinuxRuntime().retry();

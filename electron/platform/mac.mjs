@@ -87,5 +87,35 @@ export function createMacPlatform(system = {}) {
         return null;
       },
     },
+    computerUse: {
+      // How the driver runs: an embedded host the app owns, or (Linux) the
+      // supervised X11 runtime.
+      runtime: "embedded",
+      driverExecutable: "cua-driver",
+      sdkLibrary: "libcua_driver_sdk.dylib",
+      // Where an installed driver lives when the app bundles none (a run from
+      // source): CuaDriver.app.
+      driverCandidates: () => ["/Applications/CuaDriver.app/Contents/MacOS/cua-driver"],
+      // A packaged Windows app runs a separate windowless driver binary.
+      backgroundDriver: () => null,
+      // Embedded in a packaged app (TCC grants then name ASTER); from source
+      // only when ASTER_CUA_EMBEDDED=1.
+      alwaysEmbedded: false,
+      // A dev machine's own CuaDriver.app daemon may be adopted, with its own
+      // TCC identity.
+      adoptsStandaloneDaemon: true,
+      // Accessibility and Screen Recording are asked for from Electron main,
+      // so macOS attributes them to ASTER.
+      requestsPermissions: true,
+    },
+    screen: {
+      // getDisplayMedia goes through the app's own picker.
+      handlesDisplayMedia: true,
+      captureHost: () => "darwin",
+      usesPrimaryDisplay: () => false,
+      // The local-control preview's frames come from the main process, so the
+      // Screen Recording prompt names the app.
+      servesFrames: true,
+    },
   };
 }
