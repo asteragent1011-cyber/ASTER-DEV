@@ -20,7 +20,7 @@ import {
   installDesktopCrashListeners,
   readSafeLogTail,
 } from "./diagnostics.mjs";
-import { migrateWorkspaceCredentials, workspaceCredentialEnv } from "./workspace-credentials.mjs";
+import { workspaceCredentialEnv } from "./workspace-credentials.mjs";
 import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs";
 import { activateExistingWindow, releaseSingleInstanceLock } from "./single-instance.mjs";
 import { pollServerIdentity } from "./server-boot-probe.mjs";
@@ -45,7 +45,7 @@ import {
   resolveCloudflaredBinary,
   resolveManagedCompanionGuardian,
 } from "./managed-companion-tunnel.mjs";
-import { createSecureCredentialState } from "./secure-credential-state.mjs";
+import { createCredentialVault } from "./credential-vault.mjs";
 import {
   createPhoneSecretSaveCoordinator,
   createPhoneSecretIdentity,
@@ -63,7 +63,6 @@ import {
   withoutDesktopCompanionAccess,
 } from "./desktop-companion-client.mjs";
 import { isKnownSkin, skinChrome } from "./skin-overlay.cjs";
-import { readSecureCredentials } from "./secure-credentials.mjs";
 import { createControlPlaneClient } from "./control-plane-client.mjs";
 import {
   companionAccountCleanupPending,
@@ -291,8 +290,6 @@ app.on("second-instance", (_event, commandLine) => {
 // our API shape, not just a 200).
 let serverProc = null;
 let serverReady = !app.isPackaged;
-let secureCredentials = {};
-let secureCredentialState = null;
 let desktopDataDirLease = null;
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
@@ -404,14 +401,6 @@ let phoneSecretIdentity = null;
 let desktopRemoteAccess = null;
 let desktopCompanionRelay = null;
 
-const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
-
-/** Set once per launch: true when the store could not be READ, which is not
- * the same as the user having saved nothing. Everything downstream — the
- * server's view of "configured", and whether we may register a fresh
- * installation — keys off this rather than off an empty object. */
-let credentialStoreUnavailable = false;
-
 async function convertIdentityCredentials() {
   const from = CHANNEL.legacyAppName;
   if (identityMigrationError) slog(`could not carry data over from ${from}: ${identityMigrationError}`);
@@ -431,102 +420,21 @@ async function convertIdentityCredentials() {
   }
 }
 
-async function loadSecureCredentials() {
-  await convertIdentityCredentials();
-  const result = await readSecureCredentials({
-    exists: () => fs.existsSync(CREDENTIALS_FILE),
+/** credentials.bin: the one source of truth for saved keys (see
+ * credential-vault.mjs). Opened once at launch, before any writer runs. */
+const credentialVault = createCredentialVault({
+  file: path.join(app.getPath("userData"), "credentials.bin"),
+  encryption: {
     isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
-    readFile: () => fs.readFileSync(CREDENTIALS_FILE),
-    decrypt: (buffer) => safeStorage.decryptStringAsync(buffer),
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  });
-  credentialStoreUnavailable = result.status === "unavailable";
-  if (credentialStoreUnavailable) {
-    // Deliberately loud. A silent {} here is what made a keychain hiccup
-    // look like "your connected apps are gone".
-    slog(`credential store unreadable after retries (${result.error}); saved keys are not loaded this launch`);
-  }
-  return result.credentials;
-}
+    encrypt: (text) => safeStorage.encryptStringAsync(text),
+    decrypt: (blob) => safeStorage.decryptStringAsync(blob),
+  },
+  beforeOpen: convertIdentityCredentials,
+  log: (line) => slog(line),
+});
 
-async function saveSecureCredentials(credentials) {
-  // A failed read means we do not know what the existing encrypted document
-  // contains. Never derive a replacement from that incomplete view: boot
-  // migrations must leave plaintext in place so a later launch can retry.
-  if (credentialStoreUnavailable) {
-    throw new Error("The operating-system credential store could not be read this launch");
-  }
-  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-    throw new Error("The operating-system credential store is unavailable");
-  }
-  fs.mkdirSync(path.dirname(CREDENTIALS_FILE), { recursive: true });
-  const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(credentials));
-  const temporary = `${CREDENTIALS_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, encrypted, { mode: 0o600 });
-  fs.renameSync(temporary, CREDENTIALS_FILE);
-}
-
-async function secureComposioConfig() {
-  const dataDir = desktopDataDir();
-  const configPath = path.join(dataDir, "config.json");
-  try {
-    const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    if (!config?.composio || typeof config.composio !== "object") return;
-    let changed = false;
-    const apiKey = config?.composio?.apiKey;
-    if (typeof apiKey === "string" && apiKey.trim().startsWith("ak_")) {
-      if (!secureCredentials.composioApiKey) {
-        secureCredentials.composioApiKey = apiKey.trim();
-        await saveSecureCredentials(secureCredentials);
-      }
-      config.composio.apiKey = "";
-      changed = true;
-    } else if (typeof apiKey === "string" && apiKey.trim()) {
-      config.composio.apiKey = "";
-      changed = true;
-    }
-    // These were the old Connect credential and endpoint. They are no longer
-    // read; remove them during the upgrade so an unused secret is not left in
-    // plaintext indefinitely.
-    for (const field of ["key", "url"]) {
-      if (Object.hasOwn(config.composio, field)) {
-        delete config.composio[field];
-        changed = true;
-      }
-    }
-    if (!changed) return;
-    const temporary = `${configPath}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(config, null, 2), { mode: 0o600 });
-    fs.renameSync(temporary, configPath);
-  } catch (error) {
-    if (error?.code !== "ENOENT") slog(`credential migration failed: ${error?.message ?? error}`);
-  }
-}
-
-// The remaining workspace credentials (xai/box/voice/OpenCode keys) get
-// the same at-rest treatment as the Composio key above. New packaged-app
-// saves go straight through credential:set below; this boot-time sweep also
-// migrates plaintext left by older versions or direct development clients.
-// See workspace-credentials.mjs for the exact rules.
-async function secureWorkspaceConfig() {
-  const dataDir = desktopDataDir();
-  const configPath = path.join(dataDir, "config.json");
-  try {
-    const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    const migrated = migrateWorkspaceCredentials(config, secureCredentials);
-    // credentials.bin first: if the OS store cannot take the secrets, the
-    // plaintext stays put and the next boot retries — losing the only copy
-    // is the one unacceptable outcome
-    if (migrated.credentialsChanged) await saveSecureCredentials(migrated.credentials);
-    secureCredentials = migrated.credentials;
-    if (!migrated.configChanged) return;
-    const temporary = `${configPath}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(migrated.config, null, 2), { mode: 0o600 });
-    fs.renameSync(temporary, configPath);
-  } catch (error) {
-    if (error?.code !== "ENOENT") slog(`credential migration failed: ${error?.message ?? error}`);
-  }
-}
+/** Plaintext keys in the open profile's config.json move into the vault. */
+const secureProfileConfig = () => credentialVault.migrateConfig(path.join(desktopDataDir(), "config.json"));
 
 // ASTER ships no default connected-apps service: without an operator's own
 // broker the app registers nowhere, and people add their own Composio key.
@@ -696,28 +604,15 @@ let companionDesiredThisLaunch = false;
 let companionLaunchGeneration = 0;
 let advertisementTransition = Promise.resolve();
 
-/** The one serialized credential mutation hook. Account onboarding and every
- * other runtime credential writer share this state, so persisting a tunnel
- * token can never overwrite an API key saved at the same time (or vice
- * versa). */
-async function updateSecureCredentialDocument(derive, afterPersist) {
-  if (!secureCredentialState) throw new Error("Secure credentials are not ready");
-  try {
-    return await secureCredentialState.update(derive, afterPersist);
-  } finally {
-    secureCredentials = secureCredentialState.read();
-  }
-}
-
 async function ensurePhoneSecretIdentity() {
-  const existing = readPhoneSecretIdentity(secureCredentialState?.read() ?? secureCredentials);
+  const existing = readPhoneSecretIdentity(credentialVault.read());
   if (existing) {
     phoneSecretIdentity = existing;
     return existing;
   }
   try {
     const created = await createPhoneSecretIdentity();
-    await updateSecureCredentialDocument((credentials) =>
+    await credentialVault.update((credentials) =>
       withPhoneSecretIdentity(credentials, created),
     );
     phoneSecretIdentity = created;
@@ -737,7 +632,7 @@ function accountServiceConfigured() {
 }
 
 function publicManagedCompanionState() {
-  const access = accountServiceConfigured() ? managedCompanionTunnelAccess(secureCredentials) : null;
+  const access = accountServiceConfigured() ? managedCompanionTunnelAccess(credentialVault.read()) : null;
   const status = managedCompanionConnector?.getStatus();
   if (status) {
     const publicState = {
@@ -832,10 +727,10 @@ async function startManagedCompanionConnection({ waitForVerification = true } = 
   // Without an account service, a tunnel saved by an older build stays down:
   // nothing here could renew or release it.
   if (!accountServiceConfigured()) return publicManagedCompanionState();
-  if (companionAccountCleanupPending(secureCredentials)) {
+  if (companionAccountCleanupPending(credentialVault.read())) {
     return publicManagedCompanionState();
   }
-  const access = managedCompanionTunnelAccess(secureCredentials);
+  const access = managedCompanionTunnelAccess(credentialVault.read());
   if (!access) return publicManagedCompanionState();
   const target = companionOriginTarget();
   if (!target) return publicManagedCompanionState();
@@ -933,8 +828,8 @@ function ensureCompanionAccountService() {
   }
   companionAccountService = createCompanionAccountService({
     client,
-    readCredentials: () => secureCredentialState?.read() ?? secureCredentials,
-    updateCredentials: updateSecureCredentialDocument,
+    readCredentials: () => credentialVault.read(),
+    updateCredentials: (derive, afterPersist) => credentialVault.update(derive, afterPersist),
     identity: {
       name: installationDisplayName(),
       platform: platform.companionPlatform,
@@ -1141,7 +1036,8 @@ function configureAppSession(ses) {
 async function startServerOn(port) {
   if (desktopShutdownStarted) return { proc: null, abort: true };
   const entry = path.join(process.resourcesPath, "server", "index.js");
-  const childEnv = managedComposioChildEnvironment(composioBrokerUrl(), secureCredentials, {
+  const credentials = credentialVault.read();
+  const childEnv = managedComposioChildEnvironment(composioBrokerUrl(), credentials, {
     ...process.env,
     // The desktop parent owns the durable data-directory lease. Each utility
     // server gets only a private capability that validates that same live
@@ -1161,15 +1057,15 @@ async function startServerOn(port) {
     // the server advertises this to remote clients so version skew is visible
     ASTER_APP_VERSION: app.getVersion(),
     ASTER_USER_DATA: app.getPath("userData"),
-    ...(secureCredentials.composioApiKey
-      ? { COMPOSIO_API_KEY: secureCredentials.composioApiKey }
+    ...(credentials.composioApiKey
+      ? { COMPOSIO_API_KEY: credentials.composioApiKey }
       : {}),
     // "we could not read your keys" must not reach the UI as "you have none"
-    ASTER_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
+    ASTER_CREDENTIAL_STORE: credentialVault.unavailable ? "unavailable" : "ok",
     // one env var per stored workspace secret (xai/box/voice/OpenCode Go);
     // the server prefers these over config.json, whose plaintext fields
     // the boot migration has deleted
-    ...workspaceCredentialEnv(secureCredentials),
+    ...workspaceCredentialEnv(credentials),
   });
   delete childEnv.ASTER_BROWSER_CONNECTION;
   // The profile id turns on per-profile engine homes (server/engine-homes.ts).
@@ -1281,7 +1177,7 @@ function syncManagedComposioCredentials() {
   try {
     serverProc.postMessage({
       type: "aster:managed-composio",
-      access: managedComposioAccess(composioBrokerUrl(), secureCredentials),
+      access: managedComposioAccess(composioBrokerUrl(), credentialVault.read()),
     });
   } catch (error) {
     slog(`connected-apps credential sync failed: ${error?.message ?? error}`);
@@ -2599,14 +2495,14 @@ ipcMain.handle("desktop-remote:pair", localOnly("desktop-remote:pair", async (ev
     code,
     deviceName: `${installationDisplayName()} desktop`,
   });
-  await updateSecureCredentialDocument((credentials) => withDesktopCompanionAccess(credentials, access));
+  await credentialVault.update((credentials) => withDesktopCompanionAccess(credentials, access));
   desktopRemoteAccess = access;
   relaunchAfterDesktopRemoteChange();
   return publicDesktopRemoteState();
 }));
 ipcMain.handle("desktop-remote:disconnect", localOnly("desktop-remote:disconnect", async (event) => {
   requireMainWindowSender(event);
-  await updateSecureCredentialDocument(withoutDesktopCompanionAccess);
+  await credentialVault.update(withoutDesktopCompanionAccess);
   desktopRemoteAccess = null;
   relaunchAfterDesktopRemoteChange();
   return { active: false };
@@ -2773,7 +2669,7 @@ async function saveWorkspaceCredential(name, value) {
   // Commit the encrypted value before the server makes it live. The shared
   // state rolls credentials.bin back if validation/reload fails, while also
   // keeping concurrent account and provider updates serialized.
-  return updateSecureCredentialDocument(
+  return credentialVault.update(
     (credentials) => {
       if (secret) credentials[name] = secret;
       else delete credentials[name];
@@ -2836,7 +2732,7 @@ const SUPABASE_REFRESH_EARLY_MS = 5 * 60_000;
 let supabaseRefreshTimer = null;
 
 function storedSupabaseSession(profileId) {
-  const session = secureCredentials?.supabaseSessions?.[profileId];
+  const session = credentialVault.read().supabaseSessions?.[profileId];
   if (!session || typeof session !== "object") return null;
   const { accessToken, refreshToken, userId, email, expiresAt } = session;
   if (typeof accessToken !== "string" || typeof refreshToken !== "string" || typeof userId !== "string" || !Number.isFinite(expiresAt)) return null;
@@ -2844,7 +2740,7 @@ function storedSupabaseSession(profileId) {
 }
 
 async function saveSupabaseSession(profileId, session) {
-  await updateSecureCredentialDocument((credentials) => {
+  await credentialVault.update((credentials) => {
     const sessions = { ...credentials.supabaseSessions };
     if (session) {
       sessions[profileId] = {
@@ -3107,8 +3003,7 @@ const profileSwitcher = createProfileSwitcher({
   async prepareProfile() {
     desktopMutationToken = randomBytes(32).toString("base64url");
     configureAppSession(appSession());
-    await secureComposioConfig();
-    await secureWorkspaceConfig();
+    await secureProfileConfig();
   },
   startServer: () => startServerPackaged(),
   async restoreRendererState() {
@@ -3230,7 +3125,7 @@ ipcMain.handle("profiles:set-shared-claude-token", localOnly("profiles:set-share
   if (app.isPackaged && !(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error("The operating-system credential store is unavailable");
   }
-  await updateSecureCredentialDocument((credentials) => {
+  await credentialVault.update((credentials) => {
     if (token) credentials.claudeSharedOAuthToken = token;
     else delete credentials.claudeSharedOAuthToken;
     return credentials;
@@ -3377,32 +3272,14 @@ app.whenReady().then(async () => {
     // configureAppSession(), below, once the profile is known.
   }
   platform.window.setDockIcon(app, APP_ICON);
-  secureCredentials = await loadSecureCredentials();
-  // The AssemblyAI key only fed the removed Teach a skill recorder, and its
-  // set/clear handler went with it; drop the orphaned secret rather than
-  // keep a third-party key at rest with no way to remove it.
-  if (secureCredentials && Object.hasOwn(secureCredentials, "assemblyAiApiKey") && !credentialStoreUnavailable) {
-    try {
-      const { assemblyAiApiKey: _removed, ...rest } = secureCredentials;
-      await saveSecureCredentials(rest);
-      secureCredentials = rest;
-    } catch (error) {
-      slog(`orphaned AssemblyAI key not removed: ${error?.message ?? error}`);
-    }
-  }
+  // Every later account/API-key writer goes through the vault's serialized
+  // state; an unreadable store must not become a WRITE of an empty document.
+  await credentialVault.open();
   if (app.isPackaged) {
-    await secureComposioConfig();
-    await secureWorkspaceConfig();
+    await secureProfileConfig();
+    await ensurePhoneSecretIdentity();
   }
-  // Boot migrations above are deliberately sequential. From this point on,
-  // every account/API-key writer must use the shared serialized state.
-  // An unreadable store must not become a WRITE of an empty document.
-  secureCredentialState = createSecureCredentialState(secureCredentials, saveSecureCredentials, {
-    writable: !credentialStoreUnavailable,
-  });
-  secureCredentials = secureCredentialState.read();
-  if (app.isPackaged) await ensurePhoneSecretIdentity();
-  desktopRemoteAccess = desktopCompanionAccess(secureCredentials);
+  desktopRemoteAccess = desktopCompanionAccess(credentialVault.read());
   const hostedAccount = desktopRemoteAccess || !accountServiceConfigured() ? null : ensureCompanionAccountService();
   // Display capture remains user-initiated. The renderer first sends a
   // short-lived one-shot intent, then calls getDisplayMedia in the same click.
@@ -3474,11 +3351,11 @@ app.whenReady().then(async () => {
   // Registering while the store is unreadable would mint a SECOND installation
   // identity for a user who already has one — the first thing they would
   // notice is every connected app gone, permanently.
-  if (credentialStoreUnavailable) {
+  if (credentialVault.unavailable) {
     slog("skipping connected-apps registration: the credential store was unreadable this launch");
   }
-  if (!desktopRemoteAccess && app.isPackaged && composioBrokerUrl() && !credentialStoreUnavailable) {
-    void updateSecureCredentialDocument(async (credentials) => {
+  if (!desktopRemoteAccess && app.isPackaged && composioBrokerUrl() && !credentialVault.unavailable) {
+    void credentialVault.update(async (credentials) => {
       await ensureManagedComposioCredentials({
         brokerUrl: composioBrokerUrl(),
         credentials,
