@@ -1,9 +1,12 @@
 // Build a shareable macOS .dmg for THIS Mac's architecture and prove nothing
 // personal rode along.
 //
-//   pnpm package:dmg            # host arch (arm64 on Apple silicon)
+//   pnpm package:dmg            # "ASTER Dev" for this Mac's arch, installable beside ASTER
 //   pnpm package:dmg --arch x64
-//   pnpm package:dev            # "ASTER Dev", installable beside ASTER
+//   pnpm package:dmg --release  # ASTER itself (also ASTER_RELEASE_BUILD=1)
+//
+// A build from the source repo is ASTER Dev unless the release is asked for:
+// scripts/publish-release.mjs builds ASTER through buildMac directly.
 //
 // Unlike `pnpm package:mac` (the release build: arm64 + x64, dmg + zip into
 // release/), this is the local one-arch build: it stages only this arch's
@@ -17,6 +20,7 @@ import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, 
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { DEV_CONFIG, DEV_OUTPUT_DIR, isReleaseBuild } from "./electron-builder.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 export const OUTPUT_DIR = "release-next";
@@ -24,7 +28,7 @@ export const OUTPUT_DIR = "release-next";
 /** The two apps this builds. ASTER Dev has its own folder, so it can never be
  * mistaken for a build to publish. */
 const RELEASE_APP = { name: "ASTER", artifact: "ASTER", outputDir: OUTPUT_DIR };
-const DEV_APP = { name: "ASTER Dev", artifact: "ASTER-Dev", outputDir: "release-dev", config: "electron-builder.dev.mjs" };
+const DEV_APP = { name: "ASTER Dev", artifact: "ASTER-Dev", outputDir: DEV_OUTPUT_DIR, config: DEV_CONFIG };
 
 /** File names that must never ship: local secrets, per-person data, and
  * source maps or tests, which would publish source from a private repo. */
@@ -44,13 +48,14 @@ const FORBIDDEN_NAMES = [
 /** Folder names that only exist in someone's data directory. */
 const FORBIDDEN_DIRS = [/^\.aster$/, /^\.openmausbot$/, /^engine-homes$/];
 
-export function parseArgs(argv, { arch = process.arch } = {}) {
+export function parseArgs(argv, { arch = process.arch, env = process.env } = {}) {
   let chosen = arch;
-  let product = RELEASE_APP;
+  let product = isReleaseBuild(env) ? RELEASE_APP : DEV_APP;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--arch") chosen = argv[++i];
     else if (argv[i].startsWith("--arch=")) chosen = argv[i].slice("--arch=".length);
     else if (argv[i] === "--dev") product = DEV_APP;
+    else if (argv[i] === "--release") product = RELEASE_APP;
     else throw new Error(`unknown argument: ${argv[i]}`);
   }
   if (chosen !== "arm64" && chosen !== "x64") throw new Error(`--arch must be arm64 or x64, got ${JSON.stringify(chosen)}`);

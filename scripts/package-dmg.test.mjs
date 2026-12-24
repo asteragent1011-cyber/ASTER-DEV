@@ -21,7 +21,7 @@ function writeAsar(file, header) {
 
 describe("package:dmg", () => {
   it("builds for the host arch unless told otherwise, and only arm64 or x64", () => {
-    expect(parseArgs([], { arch: "arm64" })).toMatchObject({ arch: "arm64", product: { name: "ASTER" } });
+    expect(parseArgs([], { arch: "arm64", env: {} })).toMatchObject({ arch: "arm64" });
     expect(parseArgs(["--arch", "x64"], { arch: "arm64" })).toMatchObject({ arch: "x64" });
     expect(parseArgs(["--arch=x64"], { arch: "arm64" })).toMatchObject({ arch: "x64" });
     expect(() => parseArgs([], { arch: "ia32" })).toThrow("--arch must be arm64 or x64");
@@ -37,6 +37,14 @@ describe("package:dmg", () => {
     expect(dmgPath("0.1.92", "arm64", "/repo")).toBe(join("/repo", "release-next", "ASTER-0.1.92-arm64.dmg"));
     expect(appPath("arm64", "/repo")).toBe(join("/repo", "release-next", "mac-arm64", "ASTER.app"));
     expect(appPath("x64", "/repo")).toBe(join("/repo", "release-next", "mac", "ASTER.app"));
+  });
+
+  it("builds ASTER Dev from the source repo unless the release is asked for", () => {
+    expect(parseArgs([], { arch: "arm64", env: {} }).product.name).toBe("ASTER Dev");
+    expect(parseArgs(["--dev"], { arch: "arm64", env: { ASTER_RELEASE_BUILD: "1" } }).product.name).toBe("ASTER Dev");
+    expect(parseArgs(["--release"], { arch: "arm64", env: {} }).product.name).toBe("ASTER");
+    expect(parseArgs([], { arch: "arm64", env: { ASTER_RELEASE_BUILD: "1" } }).product.name).toBe("ASTER");
+    expect(parseArgs([], { arch: "arm64", env: { ASTER_RELEASE_BUILD: "true" } }).product.name).toBe("ASTER Dev");
   });
 
   it("builds ASTER Dev from its own config into its own folder", () => {
