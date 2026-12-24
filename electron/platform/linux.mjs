@@ -64,5 +64,10 @@ export function createLinuxPlatform(system = {}) {
       setDockIcon: () => {},
       quitsWithLastWindow: true,
     },
+    speech: {
+      // The speech helpers are macOS apps; the renderer uses its own speech.
+      unsupportedReason: () => "unsupported-platform",
+      parakeetUnsupportedReason: () => "unsupported-platform",
+    },
   };
 }

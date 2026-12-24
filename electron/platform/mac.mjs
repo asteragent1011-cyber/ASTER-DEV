@@ -74,5 +74,18 @@ export function createMacPlatform(system = {}) {
       // The app stays in the Dock with no window open.
       quitsWithLastWindow: false,
     },
+    speech: {
+      // ASTER Speech.app (Apple Speech) and ASTER Dictation.app are macOS
+      // helpers; null means native recognition can start.
+      unsupportedReason: () => null,
+      /** Why this Mac cannot run Parakeet, or null when it can. */
+      parakeetUnsupportedReason: ({ arch, darwinRelease, helperPresent }) => {
+        if (arch !== "arm64") return "needs-apple-silicon";
+        // Darwin 23 is macOS 14, FluidAudio's floor.
+        if (Number.parseInt(String(darwinRelease), 10) < 23) return "needs-macos-14";
+        if (!helperPresent) return "helper-missing";
+        return null;
+      },
+    },
   };
 }

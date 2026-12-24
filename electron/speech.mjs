@@ -24,6 +24,7 @@ import {
 } from "./build-speech-helper.mjs";
 import { cleanDictation } from "./dictation-cleanup.mjs";
 import { speechEngineForSession } from "./dictation.mjs";
+import { platform } from "./platform/index.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(__dirname, "resources", "speech-helper.swift");
@@ -57,8 +58,9 @@ function sendEnd(win, info) {
  */
 export function startSpeech(win, options = {}) {
   stopSpeech();
-  if (process.platform !== "darwin") {
-    sendEnd(win, { code: 2, reason: "unsupported-platform" });
+  const unsupported = platform.speech.unsupportedReason();
+  if (unsupported) {
+    sendEnd(win, { code: 2, reason: unsupported });
     return;
   }
   const requested = Number(options?.endpointMs);

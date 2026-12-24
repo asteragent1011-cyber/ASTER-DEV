@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import os from "node:os";
 import path from "node:path";
 import { app } from "electron";
+import { platform } from "./platform/index.mjs";
 
 import { dictationHelperBinary as devBinary, dictationHelperBundle as devBundle } from "./build-dictation-helper.mjs";
 
@@ -38,16 +39,6 @@ export function parakeetModelDir(userData = app.getPath("userData")) {
 
 export function parakeetModelInstalled(dir = parakeetModelDir()) {
   return PARAKEET_MODEL_FILES.every((file) => existsSync(path.join(dir, file)));
-}
-
-/** Why this Mac cannot run Parakeet, or null when it can. Pure for tests. */
-export function parakeetUnsupportedReason({ platform, arch, darwinRelease, helperPresent }) {
-  if (platform !== "darwin") return "unsupported-platform";
-  if (arch !== "arm64") return "needs-apple-silicon";
-  // Darwin 23 is macOS 14, FluidAudio's floor.
-  if (Number.parseInt(String(darwinRelease), 10) < 23) return "needs-macos-14";
-  if (!helperPresent) return "helper-missing";
-  return null;
 }
 
 const DEFAULTS = Object.freeze({ engine: "apple", cleanup: true });
@@ -101,8 +92,7 @@ function notify() {
 
 export function dictationStatus() {
   const settings = readDictationSettings();
-  const unsupported = parakeetUnsupportedReason({
-    platform: process.platform,
+  const unsupported = platform.speech.parakeetUnsupportedReason({
     arch: process.arch,
     darwinRelease: os.release(),
     helperPresent: existsSync(dictationHelperBinaryPath()),
