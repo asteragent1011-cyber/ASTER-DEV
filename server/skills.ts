@@ -47,7 +47,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 
-import { writeFileAtomic } from "./atomic.ts";
+import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { LEARN_SOURCE_PREFIX } from "./skill-learn.ts";
@@ -964,7 +964,7 @@ function publishReviewedRevision(
       if (!learnedSkillDirectoryMatches(temporary, sha256)) {
         throw new Error("the protected reviewed bytes do not match the approval card");
       }
-      renameSync(temporary, prepared);
+      renameWithRetry(temporary, prepared);
     } catch (error) {
       rmSync(temporary, { recursive: true, force: true });
       throw error;
@@ -996,7 +996,7 @@ function publishReviewedRevision(
     throw new Error("the workspace skills path changed during update");
   }
 
-  renameSync(prepared, target);
+  renameWithRetry(prepared, target);
   if (
     !sameDirectoryIdentity(root, rootIdentity) ||
     !sameDirectoryIdentity(revisions, revisionsIdentity) ||
@@ -1030,7 +1030,7 @@ function commitNewSkillFiles(
     if (directoryEntryState(root) !== "directory" || entryExistsWithoutFollowing(target)) {
       throw new Error("the workspace skills path changed during installation");
     }
-    renameSync(staged, target);
+    renameWithRetry(staged, target);
     published = true;
     commitManifest();
   } catch (error) {
