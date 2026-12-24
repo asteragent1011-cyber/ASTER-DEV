@@ -48,6 +48,11 @@ on:
 permissions:
   contents: read
 
+# These builds are the released ASTER; any other build from this repo is
+# ASTER Dev (scripts/electron-builder.mjs).
+env:
+  ASTER_RELEASE_BUILD: "1"
+
 jobs:
   prepare:
     name: Pin the release commit
