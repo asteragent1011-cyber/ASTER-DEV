@@ -26,6 +26,7 @@ function deepFreeze(value) {
 export const SYSTEM = Object.freeze({
   execFile: (...args) => childProcess.execFile(...args),
   execFileSync: (...args) => childProcess.execFileSync(...args),
+  spawn: (...args) => childProcess.spawn(...args),
   env: () => process.env,
   exePath: () => process.execPath,
   resourcesPath: () => process.resourcesPath,

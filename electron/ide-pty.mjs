@@ -9,6 +9,7 @@ import { accessSync, chmodSync, constants, existsSync, statSync } from "node:fs"
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { platform } from "./platform/index.mjs";
 
 export const MAX_SESSIONS_PER_OWNER = 6;
 const FLUSH_MS = 16;
@@ -32,22 +33,13 @@ export function terminalEnv(source = process.env) {
   return env;
 }
 
-/** The person's shell, started as a login shell so their PATH is theirs. */
-export function defaultShell(platform = process.platform, env = process.env) {
-  if (platform === "win32") {
-    return { file: env.ASTER_IDE_SHELL || "powershell.exe", args: ["-NoLogo"] };
-  }
-  const file = env.ASTER_IDE_SHELL || env.SHELL || (platform === "darwin" ? "/bin/zsh" : "/bin/bash");
-  return { file, args: ["-l"] };
-}
-
-/** node-pty's macOS helper must be executable; pnpm and some unpackers
- * drop the bit. Restore it where we can, in the asar.unpacked copy too. */
-export function ensureSpawnHelper(packageDir, platform = process.platform, arch = process.arch) {
-  if (platform === "win32" || !packageDir) return;
+/** node-pty's helper must be executable; pnpm and some unpackers drop the
+ * bit. Restore it where we can, in the asar.unpacked copy too. */
+export function ensureSpawnHelper(packageDir, { id, terminal } = platform, arch = process.arch) {
+  if (!terminal.hasPtySpawnHelper || !packageDir) return;
   const dirs = [packageDir, packageDir.replace(/app\.asar([\\/])/, "app.asar.unpacked$1")];
   for (const dir of dirs) {
-    for (const helper of [join(dir, "prebuilds", `${platform}-${arch}`, "spawn-helper"), join(dir, "build", "Release", "spawn-helper")]) {
+    for (const helper of [join(dir, "prebuilds", `${id}-${arch}`, "spawn-helper"), join(dir, "build", "Release", "spawn-helper")]) {
       if (!existsSync(helper)) continue;
       try {
         accessSync(helper, constants.X_OK);
@@ -85,12 +77,12 @@ export function loadNodePty(requireFrom = import.meta.url, resourcesPath = proce
  * @param {{
  *   loadPty?: () => any,
  *   spawn?: typeof spawnChild,
- *   platform?: NodeJS.Platform,
+ *   terminal?: typeof platform.terminal,
  *   env?: NodeJS.ProcessEnv,
  * }} [options]
  */
 export function createIdePtyHost(options = {}) {
-  const platform = options.platform ?? process.platform;
+  const terminal = options.terminal ?? platform.terminal;
   const baseEnv = options.env ?? process.env;
   const spawn = options.spawn ?? spawnChild;
   let ptyModule;
@@ -134,7 +126,7 @@ export function createIdePtyHost(options = {}) {
     const owned = [...sessions.values()].filter((session) => session.owner === input.owner).length;
     if (owned >= MAX_SESSIONS_PER_OWNER) throw new Error(`At most ${MAX_SESSIONS_PER_OWNER} terminals can be open in one window`);
     const id = randomUUID();
-    const shell = defaultShell(platform, baseEnv);
+    const shell = terminal.defaultShell(baseEnv);
     const env = terminalEnv(baseEnv);
     const cols = clampSize(input.cols, 80);
     const rows = clampSize(input.rows, 24);
@@ -167,7 +159,7 @@ export function createIdePtyHost(options = {}) {
       }
     }
 
-    const args = platform === "win32" ? ["-NoLogo", "-NoExit", "-Command", "-"] : ["-i"];
+    const args = terminal.pipeShellArgs();
     const child = spawn(shell.file, args, { cwd: input.cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     child.stdout?.setEncoding("utf8");
     child.stderr?.setEncoding("utf8");

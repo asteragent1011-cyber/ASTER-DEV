@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
+import { platform } from "./platform/index.mjs";
 
 /** Resolve only after the launcher really spawns or reports an error. */
-function launch(executable, args, options, run = execFile) {
+export function launch(executable, args, options, run = execFile) {
   return new Promise((resolve) => {
     let child;
     try {
@@ -23,34 +24,9 @@ function launch(executable, args, options, run = execFile) {
   });
 }
 
-/** Open a blank terminal. Installer text is deliberately not accepted here,
- * so renderer-controlled input can never become a process argument. */
-export async function openBlankTerminal(platform = process.platform, run = execFile) {
-  if (platform === "darwin") {
-    return launch(
-      "osascript",
-      ["-e", 'tell application "Terminal" to activate'],
-      undefined,
-      run,
-    );
-  }
-  if (platform === "win32") {
-    // Launched directly, PowerShell's stdin and stdout are pipes to this app,
-    // and from the windowless app it gets no visible window: the app reports
-    // a terminal nobody can see or type into. A hidden PowerShell hands the
-    // real one to Start-Process, which gives it a console window of its own.
-    // The command is fixed text.
-    return launch(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", "Start-Process powershell.exe"],
-      { windowsHide: true },
-      run,
-    );
-  }
-  if (platform === "linux") {
-    for (const terminal of ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"]) {
-      if (await launch(terminal, [], undefined, run)) return true;
-    }
-  }
-  return false;
+/** Open a blank terminal (platform.terminal.openBlank says which). Installer
+ * text is deliberately not accepted here, so renderer-controlled input can
+ * never become a process argument. */
+export function openBlankTerminal(run = execFile, terminal = platform.terminal) {
+  return terminal.openBlank((executable, args, options) => launch(executable, args, options, run));
 }

@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import readline from "node:readline";
 import { lentScreenArguments, lentScreenToolListing } from "./lent-screen-tools.mjs";
+import { platform } from "./platform/index.mjs";
 
 const LIMIT = 256 * 1024;
 const PROTECTED = "Desktop credentials and sharing settings cannot be accessed through a shared folder";
@@ -116,12 +117,7 @@ export async function sharedPath(folder, relative = "") {
 
 function killTree(child) {
   if (!child.pid) return;
-  if (process.platform === "win32") {
-    const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
-    killer.on("error", () => child.kill());
-  } else {
-    try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
-  }
+  platform.terminal.killProcessTree(child, spawn);
 }
 
 /** No inherited API keys, model-provider credentials or shell startup files.
@@ -130,18 +126,10 @@ export function sharedCommand(command, cwd, signal) {
   if (typeof command !== "string" || !command.trim() || command.length > 8000) throw new Error("Give a command of at most 8000 characters");
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const windows = process.platform === "win32";
-    // Windows PowerShell searches registered third-party modules before its
-    // own cmdlets. On a cold machine even `echo` can spend the entire deadline
-    // discovering Write-Output. Prioritize built-ins after startup constructs
-    // the path, preserving every existing module location. A child CLI executes
-    // the original text unchanged: a ScriptBlock wrapper loses native failure
-    // status. The existing process-tree cancellation covers both shells.
-    const script = windows
-      ? `$env:PSModulePath = "$PSHOME\\Modules;$env:PSModulePath"; & "$PSHOME\\powershell.exe" -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand '${Buffer.from(command, "utf16le").toString("base64")}'; exit $LASTEXITCODE`
-      : command;
-    const child = spawn(windows ? "powershell.exe" : "/bin/sh", windows ? ["-NoProfile", "-NonInteractive", "-Command", script] : ["-c", script], {
-      cwd, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+    // PowerShell on Windows, /bin/sh elsewhere (platform.terminal.sharedShell).
+    const shell = platform.terminal.sharedShell(command);
+    const child = spawn(shell.file, shell.args, {
+      cwd, detached: shell.detached, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
       // Without PATHEXT, PowerShell treats even .exe files as documents.
       env: Object.fromEntries(["PATH", "PATHEXT", "HOME", "USERPROFILE", "SystemRoot", "TEMP", "TMP", "LANG"].filter(key => process.env[key]).map(key => [key, process.env[key]])),
     });

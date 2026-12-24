@@ -20,3 +20,22 @@ export function posixFiles(fs = nodeFs) {
     },
   };
 }
+
+/** POSIX terminal and process behaviour; `loginShell` is the shell used when
+ * neither ASTER_IDE_SHELL nor SHELL names one. */
+export function posixTerminal(loginShell) {
+  return {
+    // The person's shell, started as a login shell so their PATH is theirs.
+    defaultShell: (env) => ({ file: env.ASTER_IDE_SHELL || env.SHELL || loginShell, args: ["-l"] }),
+    // Without a pty: an interactive shell on pipes.
+    pipeShellArgs: () => ["-i"],
+    // node-pty's helper must be executable; pnpm and some unpackers drop the bit.
+    hasPtySpawnHelper: true,
+    // The process group, so nothing the command started outlives it.
+    killProcessTree: (child) => {
+      try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
+    },
+    // A command a lent computer runs, in its own process group.
+    sharedShell: (command) => ({ file: "/bin/sh", args: ["-c", command], detached: true }),
+  };
+}

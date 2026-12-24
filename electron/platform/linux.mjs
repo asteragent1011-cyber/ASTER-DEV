@@ -5,7 +5,7 @@
 // is tested on any OS. index.mjs passes the real ones.
 import { posix } from "node:path";
 import { withPosixDirs } from "../host-path.mjs";
-import { posixFiles } from "./posix.mjs";
+import { posixFiles, posixTerminal } from "./posix.mjs";
 import { HAND_OFF_PACKAGE_TYPES, linuxPackageType } from "../package-install-command.mjs";
 
 const HAND_OFF_TYPES = new Set(HAND_OFF_PACKAGE_TYPES);
@@ -86,6 +86,16 @@ export function createLinuxPlatform(system = {}) {
       // X11 lists every monitor as one screen; pick the primary display's.
       usesPrimaryDisplay: (host) => host === "x11",
       servesFrames: false,
+    },
+    terminal: {
+      ...posixTerminal("/bin/bash"),
+      // The first terminal emulator that starts.
+      openBlank: async (launch) => {
+        for (const terminal of ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"]) {
+          if (await launch(terminal, [], undefined)) return true;
+        }
+        return false;
+      },
     },
   };
 }

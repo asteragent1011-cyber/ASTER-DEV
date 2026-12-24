@@ -7,7 +7,7 @@ import { join, posix } from "node:path";
 import { withPosixDirs } from "../host-path.mjs";
 import { decryptV10, legacyKey, readKeychainPassword } from "../legacy-safe-storage.mjs";
 import { isDeveloperIdSigned } from "../update-fallback.mjs";
-import { posixFiles } from "./posix.mjs";
+import { posixFiles, posixTerminal } from "./posix.mjs";
 
 const DATA_VOLUME = "/System/Volumes/Data";
 
@@ -116,6 +116,11 @@ export function createMacPlatform(system = {}) {
       // The local-control preview's frames come from the main process, so the
       // Screen Recording prompt names the app.
       servesFrames: true,
+    },
+    terminal: {
+      ...posixTerminal("/bin/zsh"),
+      // `launch` resolves once the launcher spawns or fails (terminal-launch.mjs).
+      openBlank: (launch) => launch("osascript", ["-e", 'tell application "Terminal" to activate'], undefined),
     },
   };
 }

@@ -92,5 +92,37 @@ export function createWindowsPlatform(system = {}) {
       usesPrimaryDisplay: () => false,
       servesFrames: false,
     },
+    terminal: {
+      defaultShell: (env) => ({ file: env.ASTER_IDE_SHELL || "powershell.exe", args: ["-NoLogo"] }),
+      pipeShellArgs: () => ["-NoLogo", "-NoExit", "-Command", "-"],
+      hasPtySpawnHelper: false,
+      killProcessTree: (child, spawn = system.spawn) => {
+        const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+        killer.on("error", () => child.kill());
+      },
+      // Windows PowerShell searches registered third-party modules before its
+      // own cmdlets. On a cold machine even `echo` can spend the entire
+      // deadline discovering Write-Output. Prioritize built-ins after startup
+      // constructs the path, preserving every existing module location. A
+      // child CLI executes the original text unchanged: a ScriptBlock wrapper
+      // loses native failure status. The process-tree kill covers both shells.
+      sharedShell: (command) => ({
+        file: "powershell.exe",
+        args: [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `$env:PSModulePath = "$PSHOME\\Modules;$env:PSModulePath"; & "$PSHOME\\powershell.exe" -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand '${Buffer.from(command, "utf16le").toString("base64")}'; exit $LASTEXITCODE`,
+        ],
+        detached: false,
+      }),
+      // Launched directly, PowerShell's stdin and stdout are pipes to this
+      // app, and from the windowless app it gets no visible window: the app
+      // reports a terminal nobody can see or type into. A hidden PowerShell
+      // hands the real one to Start-Process, which gives it a console window
+      // of its own. The command is fixed text.
+      openBlank: (launch) =>
+        launch("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Start-Process powershell.exe"], { windowsHide: true }),
+    },
   };
 }
