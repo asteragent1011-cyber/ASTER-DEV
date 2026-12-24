@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -47,5 +47,21 @@ describe("app channel", () => {
     expect(devConfig).not.toHaveProperty("protocols");
     expect(devConfig.files).toEqual(release.files);
     expect(devConfig.mac.extraResources).toEqual(release.mac.extraResources);
+  });
+
+  it("gives ASTER Dev its own Windows installer, shortcut and icon", () => {
+    expect(devConfig.nsis).toMatchObject({ ...release.nsis, shortcutName: "ASTER Dev", artifactName: "ASTER-Dev-Setup-${version}.${ext}" });
+    expect(devConfig.nsis.artifactName).not.toBe(release.nsis.artifactName);
+    expect(devConfig.win.icon).not.toBe(release.win.icon);
+    expect(existsSync(new URL(`../${devConfig.win.icon}`, import.meta.url))).toBe(true);
+    expect(devConfig.win.extraResources).toEqual(release.win.extraResources);
+  });
+
+  it("builds ASTER Dev from plain pnpm package:mac and package:win", () => {
+    const { scripts } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    for (const name of ["package:mac", "package:win"]) {
+      expect(scripts[name]).toContain("node scripts/electron-builder.mjs");
+      expect(scripts[name]).not.toMatch(/(^|&& )electron-builder /);
+    }
   });
 });
