@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createLinuxPlatform } from "./linux.mjs";
 import { createMacPlatform } from "./mac.mjs";
@@ -45,7 +46,8 @@ describe("platform.updater on Linux", () => {
     createLinuxPlatform({
       resourcesPath: () => "/opt/ASTER/resources",
       env: () => (appImage ? { APPIMAGE: appImage } : {}),
-      readMarker: (file) => (file === "/opt/ASTER/resources/package-type" ? marker : null),
+      // linuxPackageType joins with the host's separator.
+      readMarker: (file) => (file === join("/opt/ASTER/resources", "package-type") ? marker : null),
     }).updater;
 
   it("hands a system package's install to the person", () => {
