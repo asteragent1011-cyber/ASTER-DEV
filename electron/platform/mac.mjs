@@ -3,7 +3,7 @@
 //
 // `system` carries every call that touches the machine, so this file runs and
 // is tested on any OS. index.mjs passes the real ones.
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import { withPosixDirs } from "../host-path.mjs";
 import { decryptV10, legacyKey, readKeychainPassword } from "../legacy-safe-storage.mjs";
 import { isDeveloperIdSigned } from "../update-fallback.mjs";
@@ -24,7 +24,7 @@ export function createMacPlatform(system = {}) {
       canUpdateInPlace: () =>
         new Promise((resolve) => {
           // …/ASTER.app/Contents/MacOS/ASTER → …/ASTER.app
-          const bundle = join(system.exePath(), "..", "..", "..");
+          const bundle = posix.join(system.exePath(), "..", "..", "..");
           system.execFile("codesign", ["-dv", "--verbose=2", bundle], { encoding: "utf8", timeout: 10_000 }, (_error, stdout, stderr) => {
             resolve(isDeveloperIdSigned(`${stderr ?? ""}${stdout ?? ""}`));
           });
