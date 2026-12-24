@@ -465,7 +465,7 @@ try {
     "hicolor",
     "scalable",
     "apps",
-    "aster.svg",
+    "openmausbot.svg",
   );
   requireFile(desktopFile);
   requireFile(scalableIcon);
@@ -473,7 +473,7 @@ try {
   for (const expected of [
     "Name=ASTER",
     "Exec=/opt/ASTER/openmausbot %U",
-    "Icon=aster",
+    "Icon=openmausbot",
     "StartupWMClass=com.aster.app",
     "Categories=Utility;",
   ]) {
