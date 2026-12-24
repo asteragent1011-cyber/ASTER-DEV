@@ -17,7 +17,7 @@ pieces together. ASTER is a fork of OpenMausBot; a few internal names
 |---|---|
 | `src/` | React 19 + Vite 7 + Tailwind 4 renderer: `components/`, `state/`, `lib/`, `locales/`, `pair/`, `types/ogb.d.ts`, `styles.css` |
 | `server/` | Node harness server, run as TypeScript via `node --experimental-strip-types`: `drivers/`, `decider/`, `routes/`, `harness/`, `hooks/`, `tts/`, `model-catalog/`, `testing/` |
-| `electron/` | Desktop shell: `main.mjs` (main process), `preload.cjs`, updater, tray, computer-use, cloud, credential helpers; `platform/` holds everything that differs between macOS, Windows and Linux |
+| `electron/` | Desktop shell: `main.mjs` (main process), `preload.cjs`, updater, tray, computer-use, cloud, `credential-vault.mjs` (saved keys in the OS-encrypted `credentials.bin`); `platform/` holds everything that differs between macOS, Windows and Linux |
 | `shared/` | Types and pure helpers used by both server and client (`wire.ts`, `approval-mode.ts`, `routines.ts`, `runtime-events.ts`, …) |
 | `companion/` | Sidecar process — the only part of the app that listens off the machine (mDNS, paired devices) |
 | `apps/docs/` | Next.js docs site (workspace package) |

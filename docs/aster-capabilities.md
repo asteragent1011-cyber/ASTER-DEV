@@ -244,7 +244,7 @@ What tools can agents actually execute?
 
 - **Credential Storage:**
 
-  - **Packaged App:** Secrets are stored in `credentials.bin` using Electron's `safeStorage` (hardware/OS keychain: Apple Keychain, Windows DPAPI, or Linux Secret Service) ([electron/workspace-credentials.mjs](../electron/workspace-credentials.mjs)).
+  - **Packaged App:** Secrets are stored in `credentials.bin` using Electron's `safeStorage` (hardware/OS keychain: Apple Keychain, Windows DPAPI, or Linux Secret Service) ([electron/credential-vault.mjs](../electron/credential-vault.mjs); which keys move out of `config.json`: [electron/workspace-credentials.mjs](../electron/workspace-credentials.mjs)).
 
   - **API Safety:** Keys sent via `PUT /api/config` are **write-only**. `GET /api/config` returns only boolean indicators (`configured: true`).
 
@@ -314,7 +314,7 @@ What tools can agents actually execute?
 
 | **Automated Scheduled Routines** | **Fully Implemented** | [server/routines.ts](../server/routines.ts), [src/components/RoutineCalendarPage.tsx](../src/components/RoutineCalendarPage.tsx) | Cron/interval job runner via `croner`, with visual schedule calendar. |
 
-| **OS Keychain Encryption** | **Fully Implemented** | [electron/workspace-credentials.mjs](../electron/workspace-credentials.mjs) | Encrypted storage (`credentials.bin`) via Electron `safeStorage`. |
+| **OS Keychain Encryption** | **Fully Implemented** | [electron/credential-vault.mjs](../electron/credential-vault.mjs) | Encrypted storage (`credentials.bin`) via Electron `safeStorage`. |
 
 | **Text-to-Speech (TTS) & Voice** | **Fully Implemented** | [server/tts/index.ts](../server/tts/index.ts) | Supports ElevenLabs, Fish Audio, Grok, Chatterbox, and OS system voices. |
 
