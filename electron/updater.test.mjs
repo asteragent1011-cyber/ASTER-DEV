@@ -23,10 +23,16 @@ vi.mock("electron", () => ({
   ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
   shell: { openPath: vi.fn(async () => "") },
 }));
-vi.mock("node:child_process", async (original) => ({
-  ...(await original()),
-  execFile: (_file, _args, _options, callback) => callback(null, "", signing.stderr),
-}));
+// The Mac module on any OS, with codesign answering from `signing`.
+vi.mock("./platform/index.mjs", async () => {
+  const { createMacPlatform } = await import("./platform/mac.mjs");
+  return {
+    platform: createMacPlatform({
+      exePath: () => "/Applications/ASTER.app/Contents/MacOS/ASTER",
+      execFile: (_file, _args, _options, callback) => callback(null, "", signing.stderr),
+    }),
+  };
+});
 vi.mock("node:module", () => ({
   createRequire: () => () => ({ autoUpdater: updater }),
 }));
@@ -37,7 +43,6 @@ vi.mock("./update-fallback.mjs", async (original) => ({
   ...(await original()),
   latestRelease: latest,
   downloadToFile: download,
-  findSourceClone: async () => null,
 }));
 
 const { shell } = await import("electron");
@@ -87,7 +92,7 @@ const release = (version) => ({
   assets: [{ name: `ASTER-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.dmg`, url: "https://example.invalid/aster.dmg", size: 1 }],
 });
 
-it.runIf(process.platform === "darwin")("offers an ad-hoc build the release dmg and opens it, without Squirrel", async () => {
+it("offers an ad-hoc build the release dmg and opens it, without Squirrel", async () => {
   vi.useFakeTimers();
   signing.stderr = "Signature=adhoc\n";
   latest.mockResolvedValue(release("0.1.93"));
@@ -105,7 +110,7 @@ it.runIf(process.platform === "darwin")("offers an ad-hoc build the release dmg 
   expect(updater.downloadUpdate).not.toHaveBeenCalled();
 });
 
-it.runIf(process.platform === "darwin")("falls back to the dmg when Squirrel rejects a signed build's update", async () => {
+it("falls back to the dmg when Squirrel rejects a signed build's update", async () => {
   vi.useFakeTimers();
   signing.stderr = "Authority=Developer ID Application: Example (TEAM123456)\n";
   latest.mockResolvedValue(release("0.1.94"));
