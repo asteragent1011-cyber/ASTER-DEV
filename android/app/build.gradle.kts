@@ -194,7 +194,17 @@ android {
             // Composition tests render real frames, and the conversation screen
             // in particular drives enough of them that the Gradle default heap
             // runs out before the swipe being tested can land.
-            all { test -> test.maxHeapSize = "2g" }
+            all { test ->
+                test.maxHeapSize = "2g"
+                // Robolectric downloads its Android runtime jars at test time,
+                // outside Gradle. Maven Central answers a cold CI runner's burst
+                // with HTTP 429, failing every Robolectric class; Google's mirror
+                // of Maven Central serves the same artifacts without that limit.
+                test.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2",
+                )
+            }
         }
     }
 }
