@@ -26,7 +26,6 @@ import { activateExistingWindow, releaseSingleInstanceLock } from "./single-inst
 import { pollServerIdentity } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
-import { windowChromeOptions } from "./window-chrome.mjs";
 import { createStartupScreen } from "./startup-screen.mjs";
 import { createSystemTray } from "./system-tray.mjs";
 let startupScreen = null;
@@ -216,28 +215,16 @@ function installWindowStatePersistence(win) {
 }
 
 function applyUnreadBadge(win = mainWindow) {
-  const count = normalizeUnreadCount(unreadCount);
-  if (process.platform === "win32") {
-    if (!win || win.isDestroyed()) return;
-    unreadOverlayIcon ??= nativeImage.createFromPath(APP_ICON).resize({ width: 16, height: 16 });
-    win.setOverlayIcon(
-      count > 0 && !unreadOverlayIcon.isEmpty() ? unreadOverlayIcon : null,
-      count > 0 ? `${count} unread conversation${count === 1 ? "" : "s"}` : "No unread conversations",
-    );
-    return;
-  }
-  if (process.platform === "darwin" || process.platform === "linux") app.setBadgeCount(count);
+  platform.window.showUnread({
+    app,
+    window: win,
+    count: normalizeUnreadCount(unreadCount),
+    overlayIcon: () => (unreadOverlayIcon ??= nativeImage.createFromPath(APP_ICON).resize({ width: 16, height: 16 })),
+  });
 }
 
-// GNOME groups the window with its installed desktop entry only when both
-// identities match. This must run before Electron becomes ready. Ubuntu also
-// uses Chromium's software renderer: the supported machine reproduced two
-// NVIDIA/libGLES GPU-process crashes that left an invisible focused window
-// intercepting input. This app is not graphics-heavy, so reliability wins.
-if (process.platform === "linux") {
-  app.disableHardwareAcceleration();
-  app.setDesktopName("com.aster.app.desktop");
-}
+// Must run before Electron becomes ready.
+platform.window.prepareApp(app);
 
 // One instance per user: without this lock a second launch forks a second
 // harness server on a fallback port and splits data dirs in two. The loser
@@ -1893,7 +1880,7 @@ function createWindow({ unlocked = false, ide = false } = {}) {
   // loads the profile's app until the picker unlocks it (unlockNewWindow).
   // `unlocked` is passed only right after the launch picker or a switch.
   const gated = !unlocked && !consumeLaunchUnlock() && windowNeedsUnlock();
-  const waitsForSkinSync = process.platform === "win32";
+  const waitsForSkinSync = platform.window.waitsForSkinSync;
   const primary = screen.getPrimaryDisplay();
   const displays = [primary, ...screen.getAllDisplays().filter((display) => display.id !== primary.id)];
   const restored = resolveWindowState(readWindowState(), displays.map((display) => display.workArea));
@@ -1911,8 +1898,7 @@ function createWindow({ unlocked = false, ide = false } = {}) {
     show: !gated && !waitsForSkinSync && (ide || !startupScreen),
     icon: APP_ICON,
     backgroundColor: "#070707",
-    autoHideMenuBar: process.platform !== "darwin",
-    ...windowChromeOptions(process.platform),
+    ...platform.window.chromeOptions(),
     webPreferences: {
       contextIsolation: true,
       // The open profile's own storage (profilePartition).
@@ -1931,7 +1917,8 @@ function createWindow({ unlocked = false, ide = false } = {}) {
   if (!ide) mainWindow = win;
   win.on("show", () => desktopTray?.windowShown(win));
   win.on("close", (event) => {
-    if (!ide && process.platform === "win32" && !desktopShutdownStarted && desktopTray) {
+    // Only a platform with a tray has one (platform.window.hasTray).
+    if (!ide && !desktopShutdownStarted && desktopTray) {
       event.preventDefault();
       desktopTray.hide(win);
     }
@@ -3335,7 +3322,7 @@ app.whenReady().then(async () => {
     clearCache: () => appSession().clearCache(),
     log: slog,
   });
-  if (process.platform === "win32") {
+  if (platform.window.hasTray) {
     try {
       desktopTray = createSystemTray({
         Tray, Menu, nativeImage, iconPath: APP_ICON,
@@ -3421,7 +3408,7 @@ app.whenReady().then(async () => {
     // The desktop capability header is installed per app session in
     // configureAppSession(), below, once the profile is known.
   }
-  if (process.platform === "darwin") app.dock.setIcon(APP_ICON);
+  platform.window.setDockIcon(app, APP_ICON);
   secureCredentials = await loadSecureCredentials();
   // The AssemblyAI key only fed the removed Teach a skill recorder, and its
   // set/clear handler went with it; drop the orphaned secret rather than
@@ -3545,7 +3532,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (platform.window.quitsWithLastWindow) app.quit();
 });
 
 // EMBEDDING.md lifecycle rule: defer the first quit until the embedded

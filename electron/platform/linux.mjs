@@ -45,5 +45,24 @@ export function createLinuxPlatform(system = {}) {
       // Only the Mac build sealed credentials with an app-named key.
       legacyDecrypt: () => null,
     },
+    window: {
+      // Before Electron is ready. GNOME groups the window with its installed
+      // desktop entry only when both identities match. Ubuntu also uses
+      // Chromium's software renderer: the supported machine reproduced two
+      // NVIDIA/libGLES GPU-process crashes that left an invisible focused
+      // window intercepting input. This app is not graphics-heavy, so
+      // reliability wins.
+      prepareApp: (app) => {
+        app.disableHardwareAcceleration();
+        app.setDesktopName("com.aster.app.desktop");
+      },
+      chromeOptions: () => ({ autoHideMenuBar: true }),
+      waitsForSkinSync: false,
+      hasAppMenu: false,
+      hasTray: false,
+      showUnread: ({ app, count }) => app.setBadgeCount(count),
+      setDockIcon: () => {},
+      quitsWithLastWindow: true,
+    },
   };
 }

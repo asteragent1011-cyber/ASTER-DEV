@@ -5,6 +5,7 @@
 // keeps Edit/Window and Windows/Linux get the same items under a visible bar.
 import { Menu } from "electron";
 import { CHANNEL } from "./app-channel.mjs";
+import { platform } from "./platform/index.mjs";
 
 /** The product name people see in the menu bar and About panel. */
 export const APP_DISPLAY_NAME = CHANNEL.displayName;
@@ -19,9 +20,9 @@ export const APP_DISPLAY_NAME = CHANNEL.displayName;
  * @param {(id: string) => void} input.onForget
  * @param {() => void} input.onOpenSettings
  * @param {() => void} [input.onCopyFromRelease] ASTER Dev only
+ * @param {boolean} [input.hasAppMenu] the macOS app-name menu; platform.window.hasAppMenu
  */
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onCopyFromRelease }) {
-  const isMac = process.platform === "darwin";
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onCopyFromRelease, hasAppMenu = platform.window.hasAppMenu }) {
   const active = environments.find((e) => e.id === activeId) ?? null;
   const server = {
     label: "Server",
@@ -46,7 +47,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
   const template = [
     // app.name is "aster" (it names the userData folder; identity-migrate.mjs
     // carries the old "openmausbot" one over); the menu says ASTER instead.
-    ...(isMac ? [{ label: APP_DISPLAY_NAME, submenu: [{ role: "about", label: `About ${APP_DISPLAY_NAME}` }, { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, ...(onCopyFromRelease ? [{ label: "Copy Data from ASTER…", click: () => onCopyFromRelease() }] : []), { type: "separator" }, { role: "hide", label: `Hide ${APP_DISPLAY_NAME}` }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit", label: `Quit ${APP_DISPLAY_NAME}` }] }] : []),
+    ...(hasAppMenu ? [{ label: APP_DISPLAY_NAME, submenu: [{ role: "about", label: `About ${APP_DISPLAY_NAME}` }, { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, ...(onCopyFromRelease ? [{ label: "Copy Data from ASTER…", click: () => onCopyFromRelease() }] : []), { type: "separator" }, { role: "hide", label: `Hide ${APP_DISPLAY_NAME}` }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit", label: `Quit ${APP_DISPLAY_NAME}` }] }] : []),
     { role: "fileMenu" },
     { role: "editMenu" },
     server,

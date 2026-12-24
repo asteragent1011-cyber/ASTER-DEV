@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { platform } from './platform/index.mjs';
 
 export function startupScreenHtml(iconPath) {
   const icon = fs.readFileSync(iconPath).toString('base64');
@@ -17,7 +18,7 @@ export function startupScreenHtml(iconPath) {
 }
 
 export function createStartupScreen({
-  BrowserWindow, iconPath, platform = process.platform, isQuitting, onQuit,
+  BrowserWindow, iconPath, hidesToTray = platform.window.hasTray, isQuitting, onQuit,
   onHide, isHidden = () => false, onShow, onFinished,
 }) {
   let disposed = false, revealed = false, fallback, resolveReady;
@@ -44,7 +45,7 @@ export function createStartupScreen({
   splash.on("close", event => {
     if (disposed || isQuitting()) return;
     event.preventDefault();
-    if (platform === "win32" && onHide) onHide(splash);
+    if (hidesToTray && onHide) onHide(splash);
     else onQuit();
   });
   // Renderer window.close() bypasses BrowserWindow's cancellable close path.

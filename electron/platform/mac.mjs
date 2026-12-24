@@ -61,5 +61,18 @@ export function createMacPlatform(system = {}) {
         return password == null ? null : decryptV10(blob, legacyKey(password));
       },
     },
+    window: {
+      prepareApp: () => {},
+      // The traffic lights sit inside the app's own title bar.
+      chromeOptions: () => ({ autoHideMenuBar: false, titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 16 } }),
+      waitsForSkinSync: false,
+      // The menu bar's first menu is the app's own (About, Preferences, Quit).
+      hasAppMenu: true,
+      hasTray: false,
+      showUnread: ({ app, count }) => app.setBadgeCount(count),
+      setDockIcon: (app, icon) => app.dock.setIcon(icon),
+      // The app stays in the Dock with no window open.
+      quitsWithLastWindow: false,
+    },
   };
 }

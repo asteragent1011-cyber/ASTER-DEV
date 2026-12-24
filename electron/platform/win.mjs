@@ -35,5 +35,30 @@ export function createWindowsPlatform(system = {}) {
       // Only the Mac build sealed credentials with an app-named key.
       legacyDecrypt: () => null,
     },
+    window: {
+      prepareApp: () => {},
+      // No native title bar: without a titleBarOverlay the caption buttons go
+      // too, so the renderer draws them (WindowCaptionButtons.tsx) with the
+      // app's own colours and hover states, which the overlay API cannot style.
+      chromeOptions: () => ({ autoHideMenuBar: true, titleBarStyle: "hidden" }),
+      // The window stays hidden until the renderer has applied the skin, so it
+      // never flashes the default colours.
+      waitsForSkinSync: true,
+      hasAppMenu: false,
+      // A tray icon; closing the main window hides it there.
+      hasTray: true,
+      // The taskbar has no badge count: an overlay icon, and words for screen
+      // readers.
+      showUnread: ({ window, count, overlayIcon }) => {
+        if (!window || window.isDestroyed()) return;
+        const icon = overlayIcon();
+        window.setOverlayIcon(
+          count > 0 && !icon.isEmpty() ? icon : null,
+          count > 0 ? `${count} unread conversation${count === 1 ? "" : "s"}` : "No unread conversations",
+        );
+      },
+      setDockIcon: () => {},
+      quitsWithLastWindow: true,
+    },
   };
 }
