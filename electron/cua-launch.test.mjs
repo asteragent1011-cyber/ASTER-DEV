@@ -240,8 +240,11 @@ it("does not add blocking subprocess calls to Electron runtime modules", () => {
   const root = dirname(fileURLToPath(import.meta.url));
   // These existing synchronous ownership checks need separate lifecycle work:
   // one cached boot ID read, one Windows process-creation-time query, and
-  // Linux's driver/private-group validation.
-  const allowed = { "data-dir-lease.mjs": 3, "cua-linux.cjs": 2 };
+  // Linux's driver/private-group validation. ASTER Dev's one-time APFS clone
+  // of the installed app's data (platform.files.copyTree on macOS) runs before
+  // any window opens: the real execFileSync in platform/index.mjs and its one
+  // call in platform/mac.mjs.
+  const allowed = { "data-dir-lease.mjs": 3, "cua-linux.cjs": 2, "platform/index.mjs": 2, "platform/mac.mjs": 1 };
   for (const entry of readdirSync(root, { recursive: true })) {
     const name = String(entry).replaceAll("\\", "/");
     if (!/\.(?:mjs|cjs)$/.test(name) || /(?:\.test\.|\.node-test\.|^vendor\/|^build-)/.test(name)) continue;
