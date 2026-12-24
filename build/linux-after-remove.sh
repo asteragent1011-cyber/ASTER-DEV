@@ -31,9 +31,9 @@ fi
 # remove an unrelated file that now happens to use the same command name.
 if [ "$TEST_MODE" -eq 0 ]; then
   if command -v update-alternatives >/dev/null 2>&1; then
-    update-alternatives --remove aster /opt/ASTER/aster
-  elif [ -L /usr/bin/aster ] && [ "$(readlink /usr/bin/aster)" = /opt/ASTER/aster ]; then
-    rm -- /usr/bin/aster
+    update-alternatives --remove openmausbot /opt/ASTER/openmausbot
+  elif [ -L /usr/bin/openmausbot ] && [ "$(readlink /usr/bin/openmausbot)" = /opt/ASTER/openmausbot ]; then
+    rm -- /usr/bin/openmausbot
   fi
 fi
 
