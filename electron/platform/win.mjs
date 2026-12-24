@@ -15,5 +15,15 @@ export function createWindowsPlatform(system = {}) {
       installMode: () => ({ mode: "restart", packageType: null }),
       fallsBackToDmg: false,
     },
+    paths: {
+      // A Windows PATH is left as it is: installers add their own folders.
+      withHostBinDirs: (current) => current ?? "",
+      homeAliases: () => [],
+      // Logs live inside the user-data folder, which is carried over whole.
+      legacyLogsFolder: () => null,
+    },
+    files: {
+      copyTree: (from, to, fs) => fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true }),
+    },
   };
 }

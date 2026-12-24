@@ -3,8 +3,11 @@
 //
 // `system` carries every call that touches the machine, so this file runs and
 // is tested on any OS. index.mjs passes the real ones.
-import { join } from "node:path";
+import { join, posix } from "node:path";
+import { withPosixDirs } from "../host-path.mjs";
 import { isDeveloperIdSigned } from "../update-fallback.mjs";
+
+const DATA_VOLUME = "/System/Volumes/Data";
 
 export function createMacPlatform(system = {}) {
   return {
@@ -30,6 +33,22 @@ export function createMacPlatform(system = {}) {
       // If Squirrel.Mac still refuses a signed build's update, offer the
       // release dmg rather than an error with no way forward.
       fallsBackToDmg: true,
+    },
+    paths: {
+      // A Finder-launched app gets launchd's bare PATH; add the user's
+      // ~/.local/bin (claude, kiro-cli) and Homebrew before anything spawns.
+      withHostBinDirs: (current, home) => withPosixDirs(current, [posix.join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]),
+      // The same home is reachable through a firmlink and under the data
+      // volume, with different ancestors; both have to be walked.
+      homeAliases: (home) => (home.startsWith(`${DATA_VOLUME}/`) ? [] : [posix.join(DATA_VOLUME, home)]),
+      // Logs live in ~/Library/Logs/<app name>, outside the user-data folder,
+      // so a rename has to move them separately.
+      legacyLogsFolder: (logs, legacyAppName) => posix.join(posix.dirname(logs), legacyAppName),
+    },
+    files: {
+      // APFS clones: instant, and no extra space until a file changes. Links
+      // stay links.
+      copyTree: (from, to) => system.execFileSync("/bin/cp", ["-cRp", from, to]),
     },
   };
 }

@@ -4,11 +4,11 @@ import path from "node:path";
 import os from "node:os";
 import { randomBytes, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { platform } from "./platform/index.mjs";
 import { createSharedCua, executeSharedOperation, personalSecretPaths, sharedComputerError } from "./shared-computer-access.mjs";
 import { createLendingActivity, describeSharedOperation } from "./lending-activity.mjs";
 
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
-const DATA_VOLUME = "/System/Volumes/Data";
 const identify = async candidate => { const info = await fsp.stat(candidate, { bigint: true }); return `${info.dev}:${info.ino}`; };
 
 /** Every path that names the home directory itself. macOS reaches one home
@@ -16,9 +16,7 @@ const identify = async candidate => { const info = await fsp.stat(candidate, { b
  * different ancestors, so both chains have to be walked. */
 function homeCandidates() {
   const home = path.resolve(os.homedir());
-  const seeds = [home];
-  if (process.platform === "darwin" && !home.startsWith(`${DATA_VOLUME}${path.sep}`)) seeds.push(path.join(DATA_VOLUME, home));
-  return seeds;
+  return [home, ...platform.paths.homeAliases(home)];
 }
 
 /** The home directory and everything above it, as filesystem identities. Text

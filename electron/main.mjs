@@ -85,7 +85,7 @@ import { decryptV10, legacyKey, readKeychainPassword } from "./legacy-safe-stora
 import { copyReleaseData, requestReleaseCopy, wantsReleaseCopy } from "./dev-data-copy.mjs";
 import { DATA_DIR_NAME, defaultDataDir, legacyDataDirs } from "./data-dir-migrate.mjs";
 import { createProfileSwitcher } from "./profile-switch.mjs";
-import { withHostBinDirs } from "./host-path.mjs";
+import { platform } from "./platform/index.mjs";
 import { createProfileEmailSignIn, profileSignInURL } from "./profile-email-signin.mjs";
 import { desktopSupabaseConfig, SUPABASE_FILE_NAME } from "./supabase-auth.mjs";
 import {
@@ -121,7 +121,7 @@ const { MIN_BOUNDS, normalizeUnreadCount, parseWindowState, resolveWindowState }
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Finder launches get launchd's bare PATH: add ~/.local/bin (claude, kiro-cli)
 // and Homebrew before anything spawns, so the forked server inherits them too.
-process.env.PATH = withHostBinDirs(process.env.PATH, app.getPath("home"), process.platform);
+process.env.PATH = platform.paths.withHostBinDirs(process.env.PATH, app.getPath("home"));
 Object.assign(process.env, channelEnvironment(CHANNEL, app.getPath("home")));
 // A build from before the app was renamed kept its folders under the old
 // name. Bring them over before anything (the single-instance lock first)
@@ -130,10 +130,11 @@ let identityMigration = null;
 let identityMigrationError = null;
 try {
   const logs = app.getPath("logs");
+  const fromLogs = platform.paths.legacyLogsFolder(logs, CHANNEL.legacyAppName);
   identityMigration = migrateIdentityFolders({
     fromUserData: path.join(app.getPath("appData"), CHANNEL.legacyAppName),
     toUserData: app.getPath("userData"),
-    ...(process.platform === "darwin" ? { fromLogs: path.join(path.dirname(logs), CHANNEL.legacyAppName), toLogs: logs } : {}),
+    ...(fromLogs ? { fromLogs, toLogs: logs } : {}),
   });
 } catch (error) {
   identityMigrationError = error instanceof Error ? error.message : String(error);

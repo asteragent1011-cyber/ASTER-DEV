@@ -1,7 +1,7 @@
 // The one place the desktop shell asks which OS it runs on. Everything that
 // differs between macOS, Windows and Linux is a member of `platform`; shared
 // files call it instead of reading process.platform. See README.md.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createLinuxPlatform } from "./linux.mjs";
 import { createMacPlatform } from "./mac.mjs";
@@ -25,6 +25,7 @@ function deepFreeze(value) {
 // Electron, and tests build the modules without it.
 export const SYSTEM = Object.freeze({
   execFile,
+  execFileSync,
   env: () => process.env,
   exePath: () => process.execPath,
   resourcesPath: () => process.resourcesPath,

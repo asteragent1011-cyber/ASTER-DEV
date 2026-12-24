@@ -5,16 +5,11 @@
 // server it forks, the same well-known install folders up front.
 import { posix } from "node:path";
 
-export function withHostBinDirs(current, home, platform = process.platform) {
-  if (platform === "win32") return current ?? "";
+// Which folders is platform.paths.hostBinDirs; this puts the missing ones first.
+export function withPosixDirs(current, wanted) {
   // POSIX rules for a POSIX PATH, whatever OS evaluates this (tests on Windows).
-  const { delimiter, join } = posix;
+  const { delimiter } = posix;
   const parts = (current ?? "").split(delimiter).filter(Boolean);
-  const wanted = [
-    join(home, ".local", "bin"),
-    platform === "darwin" ? "/opt/homebrew/bin" : null,
-    "/usr/local/bin",
-  ].filter(Boolean);
   const missing = wanted.filter((dir) => !parts.includes(dir));
   return [...missing, ...parts].join(delimiter);
 }

@@ -4,9 +4,9 @@
 // launch, and again whenever "Copy Data from ASTER…" asks for one. The copy
 // runs before Dev's server opens anything, while Dev holds its own lease; the
 // installed app's folder is only read.
-import { execFileSync } from "node:child_process";
 import * as nodeFs from "node:fs";
 import { join } from "node:path";
+import { platform } from "./platform/index.mjs";
 import { PATH_BEARING_FILES, PROFILES_DIR_NAME, readRegistry, registryPath, rewriteJsonPaths, writeRegistry } from "./profiles.mjs";
 
 /** Left in Dev's folder by the menu item; the next launch copies. */
@@ -25,12 +25,8 @@ export function requestReleaseCopy(devRoot, fs = nodeFs) {
   fs.writeFileSync(join(devRoot, COPY_REQUEST), `${new Date().toISOString()}\n`, { mode: 0o600 });
 }
 
-/** APFS clones on a Mac (instant, no extra space until a file changes);
- * a plain copy elsewhere. Links stay links. */
-function cloneTree(from, to, fs) {
-  if (process.platform === "darwin") execFileSync("/bin/cp", ["-cRp", from, to]);
-  else fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
-}
+// platform.files.copyTree: APFS clones on a Mac, a plain copy elsewhere.
+const cloneTree = (from, to, fs) => platform.files.copyTree(from, to, fs);
 
 /**
  * Replace Dev's profiles with a copy of the installed app's. Absolute paths
