@@ -368,7 +368,7 @@ Strings: `decider.clef.*` in `src/locales/en.json`.
    tested on any OS. `platform.test.mjs` holds them to one shape, and
    `guard.test.mjs` fails on a new `process.platform` check outside the folder
    (its allow-list: the data-dir lease and migration, shared with the headless
-   server; three CommonJS defaults; the sandboxed preload).
+   server; the sandboxed preload).
    See `electron/platform/README.md`.
 
 ### Server design
