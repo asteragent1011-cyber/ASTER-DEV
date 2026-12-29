@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -148,8 +148,8 @@ describe("resolveFreebuffCli", () => {
 
   it("resolves Windows npm freebuff.cmd to node.exe + index.js to avoid cmd.exe", () => {
     const npmDir = "C:\\Users\\Dev\\AppData\\Roaming\\npm";
-    const cmdPath = join(npmDir, "freebuff.cmd");
-    const jsEntry = join(npmDir, "node_modules", "freebuff", "index.js");
+    const cmdPath = win32.join(npmDir, "freebuff.cmd");
+    const jsEntry = win32.join(npmDir, "node_modules", "freebuff", "index.js");
     const nodeExe = "C:\\Program Files\\nodejs\\node.exe";
     const files = new Set([cmdPath, jsEntry, nodeExe]);
 
@@ -173,7 +173,7 @@ describe("resolveFreebuffCli", () => {
 
   it("skips a broken Windows freebuff.cmd shim when node_modules/freebuff/index.js is missing", () => {
     const npmDir = "C:\\Users\\Dev\\AppData\\Roaming\\npm";
-    const cmdPath = join(npmDir, "freebuff.cmd");
+    const cmdPath = win32.join(npmDir, "freebuff.cmd");
     const nodeExe = "C:\\Program Files\\nodejs\\node.exe";
     const files = new Set([cmdPath, nodeExe]);
 
@@ -192,7 +192,7 @@ describe("resolveFreebuffCli", () => {
 
   it("prefers native freebuff.exe on Windows when present", () => {
     const binDir = "C:\\tools";
-    const exePath = join(binDir, "freebuff.exe");
+    const exePath = win32.join(binDir, "freebuff.exe");
     const res = resolveFreebuffCli({
       env: { PATH: binDir },
       platform: "win32",
@@ -332,9 +332,9 @@ describe("resolveNpmCli", () => {
 
   it("resolves Windows npm.cmd to node.exe + npm-cli.js without cmd.exe", () => {
     const nodeDir = "C:\\Program Files\\nodejs";
-    const npmCmd = join(nodeDir, "npm.cmd");
-    const npmCliJs = join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js");
-    const nodeExe = join(nodeDir, "node.exe");
+    const npmCmd = win32.join(nodeDir, "npm.cmd");
+    const npmCliJs = win32.join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js");
+    const nodeExe = win32.join(nodeDir, "node.exe");
     const files = new Set([npmCmd, npmCliJs, nodeExe]);
     const res = resolveNpmCli({
       env: { PATH: "", ProgramFiles: "C:\\Program Files" },
