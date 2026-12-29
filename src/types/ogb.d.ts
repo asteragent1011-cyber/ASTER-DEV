@@ -355,6 +355,26 @@ const __APP_VERSION__: string;
         ptyWrite(id: string, data: string): void;
         ptyResize(id: string, cols: number, rows: number): void;
         ptyKill(id: string): void;
+        freebuffStatus?(): Promise<
+          | {
+              installed: true;
+              authenticated: boolean;
+              platformSupported: boolean;
+              platformTarget: string;
+              npm: { available: true; displayPath: string } | { available: false; reason: string; downloadUrl: string };
+              displayPath: string;
+            }
+          | {
+              installed: false;
+              authenticated: false;
+              platformSupported: boolean;
+              platformTarget: string;
+              npm: { available: true; displayPath: string } | { available: false; reason: string; downloadUrl: string };
+              reason: string;
+              installCommand: string;
+            }
+        >;
+        freebuffCreate?(input: { action: "run" | "login" | "install"; workspaceId?: string; cols?: number; rows?: number }): Promise<{ id: string; mode: "pty"; shell: string; title: string }>;
         onPtyData(cb: (id: string, data: string) => void): () => void;
         onPtyExit(cb: (id: string, code: number | null) => void): () => void;
         /** Live preview of a loopback dev server, in a native view of this window. Missing on older desktop builds. */

@@ -572,7 +572,7 @@ function Workbench({ workspace, onWorkspace, onSwitchFolder, onCloseFolder, titl
               <>
                 <div role="separator" aria-orientation="horizontal" onPointerDown={drag("terminal")} className="h-1 shrink-0 cursor-row-resize bg-hairline/30 hover:bg-accent/50" />
                 <div className="shrink-0 bg-card" style={{ height: layout.terminal }}>
-                  <TerminalPanel key={id} ref={terminal} workspaceId={id} onSendToAster={sendTerminal} onOpenPreview={window.ogb?.ide?.previewOpen ? setPreviewUrl : undefined} onError={showError} />
+                  <TerminalPanel key={id} ref={terminal} workspaceId={id} workspaceRoot={workspace.root} onSendToAster={sendTerminal} onOpenPreview={window.ogb?.ide?.previewOpen ? setPreviewUrl : undefined} onError={showError} />
                 </div>
               </>
             )}

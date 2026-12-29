@@ -11,6 +11,13 @@ import { finishSpeech, startSpeech, stopSpeech } from "./speech.mjs";
 import { dictationStatus, downloadParakeetModel, onDictationStatus, stopModelDownload, updateDictationSettings } from "./dictation.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
 import { createIdePtyHost } from "./ide-pty.mjs";
+import {
+  freebuffSpawnArgs,
+  isFreebuffAuthenticated,
+  isFreebuffPlatformSupported,
+  resolveFreebuffCli,
+  resolveNpmCli,
+} from "./freebuff-cli.mjs";
 import { pasteMenuItem } from "./paste-menu-item.mjs";
 import { attachUpdaterWindow, startUpdater, registerUpdaterIpc } from "./updater.mjs";
 import {
@@ -2336,6 +2343,99 @@ ipcMain.handle("ide-pty:create", localOnly("ide-pty:create", async (event, input
 ipcMain.on("ide-pty:write", localOnlySync("ide-pty:write", (event, id, data) => { idePty.write(event.sender.id, id, data); }));
 ipcMain.on("ide-pty:resize", localOnlySync("ide-pty:resize", (event, id, cols, rows) => { idePty.resize(event.sender.id, id, cols, rows); }));
 ipcMain.on("ide-pty:kill", localOnlySync("ide-pty:kill", (event, id) => { idePty.kill(event.sender.id, id); }));
+ipcMain.handle("ide-freebuff:status", localOnly("ide-freebuff:status", async () => {
+  const platformSupported = isFreebuffPlatformSupported();
+  const platformTarget = `${platform.id}-${process.arch}`;
+  const cli = resolveFreebuffCli();
+  const npm = resolveNpmCli();
+  if (!cli.installed) {
+    return {
+      installed: false,
+      authenticated: false,
+      platformSupported,
+      platformTarget,
+      npm: npm.available
+        ? { available: true, displayPath: npm.displayPath }
+        : { available: false, reason: npm.reason, downloadUrl: npm.downloadUrl },
+      reason: cli.reason,
+      installCommand: cli.installCommand,
+    };
+  }
+  return {
+    installed: true,
+    authenticated: isFreebuffAuthenticated(),
+    platformSupported,
+    platformTarget,
+    npm: npm.available
+      ? { available: true, displayPath: npm.displayPath }
+      : { available: false, reason: npm.reason, downloadUrl: npm.downloadUrl },
+    displayPath: cli.displayPath,
+  };
+}));
+let activeFreebuffInstallId = null;
+ipcMain.handle("ide-freebuff:create", localOnly("ide-freebuff:create", async (event, input) => {
+  const sender = event.sender;
+  const action = input?.action === "login" ? "login" : input?.action === "install" ? "install" : "run";
+  if (!isFreebuffPlatformSupported()) {
+    throw new Error(`Freebuff CLI is not officially supported on ${platform.id}-${process.arch}.`);
+  }
+  let target;
+  let cwd;
+  let title;
+  if (action === "install") {
+    if (activeFreebuffInstallId !== null) {
+      throw new Error("Freebuff installation is already in progress.");
+    }
+    const existing = resolveFreebuffCli();
+    if (existing.installed) {
+      throw new Error(`Freebuff CLI is already installed at ${existing.displayPath}.`);
+    }
+    const npm = resolveNpmCli();
+    if (!npm.available) throw new Error(npm.reason);
+    target = npm;
+    cwd = os.tmpdir();
+    title = "Freebuff Setup";
+  } else {
+    const cli = resolveFreebuffCli();
+    if (!cli.installed) throw new Error(cli.reason);
+    target = cli;
+    cwd = action === "run" ? await ideWorkspaceRoot(input?.workspaceId) : os.tmpdir();
+    title = action === "login" ? "Freebuff Login" : "Freebuff";
+  }
+  const args = freebuffSpawnArgs(target, { action, cwd });
+  if (!idePtyOwners.has(sender.id)) {
+    idePtyOwners.add(sender.id);
+    const ownerId = sender.id;
+    sender.once("destroyed", () => { idePtyOwners.delete(ownerId); idePty.killOwner(ownerId); });
+  }
+  if (action === "install") activeFreebuffInstallId = "starting";
+  let id = "";
+  let session;
+  try {
+    session = idePty.create({
+      owner: sender.id,
+      cwd,
+      file: target.command,
+      args,
+      requirePty: true,
+      cols: input?.cols,
+      rows: input?.rows,
+      onData: (data) => { if (!sender.isDestroyed()) sender.send("ide-pty:data", id, data); },
+      onExit: (code) => {
+        if (action === "install" && (activeFreebuffInstallId === id || activeFreebuffInstallId === "starting")) {
+          activeFreebuffInstallId = null;
+        }
+        if (!sender.isDestroyed()) sender.send("ide-pty:exit", id, code);
+      },
+    });
+  } catch (error) {
+    if (action === "install") activeFreebuffInstallId = null;
+    throw error;
+  }
+  id = session.id;
+  if (action === "install") activeFreebuffInstallId = id;
+  return { ...session, title };
+}));
 app.on("will-quit", () => idePty.killAll());
 ipcMain.handle("ide:open-window", localOnly("ide:open-window", async () => openIdeWindow()));
 

@@ -214,6 +214,8 @@ const bridge = {
     ptyWrite: (id, data) => ipcRenderer.send("ide-pty:write", id, data),
     ptyResize: (id, cols, rows) => ipcRenderer.send("ide-pty:resize", id, cols, rows),
     ptyKill: (id) => ipcRenderer.send("ide-pty:kill", id),
+    freebuffStatus: () => ipcRenderer.invoke("ide-freebuff:status"),
+    freebuffCreate: (input) => ipcRenderer.invoke("ide-freebuff:create", input),
     onPtyData: (cb) => {
       const listener = (_event, id, data) => cb(id, data);
       ipcRenderer.on("ide-pty:data", listener);
