@@ -2375,7 +2375,11 @@ ipcMain.handle("ide-freebuff:status", localOnly("ide-freebuff:status", async () 
 let activeFreebuffInstallId = null;
 ipcMain.handle("ide-freebuff:create", localOnly("ide-freebuff:create", async (event, input) => {
   const sender = event.sender;
-  const action = input?.action === "login" ? "login" : input?.action === "install" ? "install" : "run";
+  const rawAction = input?.action;
+  if (rawAction !== "run" && rawAction !== "login" && rawAction !== "install") {
+    throw new Error(`Unsupported Freebuff action: ${String(rawAction)}`);
+  }
+  const action = rawAction;
   if (!isFreebuffPlatformSupported()) {
     throw new Error(`Freebuff CLI is not officially supported on ${platform.id}-${process.arch}.`);
   }
@@ -2433,7 +2437,7 @@ ipcMain.handle("ide-freebuff:create", localOnly("ide-freebuff:create", async (ev
     throw error;
   }
   id = session.id;
-  if (action === "install") activeFreebuffInstallId = id;
+  if (action === "install" && activeFreebuffInstallId === "starting") activeFreebuffInstallId = id;
   return { ...session, title };
 }));
 app.on("will-quit", () => idePty.killAll());

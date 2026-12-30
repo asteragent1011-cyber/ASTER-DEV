@@ -34,6 +34,7 @@ interface Live {
   host: HTMLDivElement;
   line: string;
   urls: ReturnType<typeof createLocalUrlWatcher>;
+  kind?: "shell" | "freebuff" | "freebuff-setup";
 }
 
 function cssVar(name: string, fallback: string): string {
@@ -237,12 +238,12 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
       host.remove();
       return;
     }
-    const entry: Live = { term, fit, host, line: "", urls: createLocalUrlWatcher() };
+    const kind = action === "install" ? "freebuff-setup" : "freebuff";
+    const entry: Live = { term, fit, host, line: "", urls: createLocalUrlWatcher(), kind };
     live.current.set(session.id, entry);
     term.onData((data) => {
       bridge.ptyWrite(session.id, data);
     });
-    const kind = action === "install" ? "freebuff-setup" : "freebuff";
     const earlyCode = earlyExitCodes.current.get(session.id);
     earlyExitCodes.current.delete(session.id);
     if (earlyCode !== undefined) {
@@ -264,6 +265,7 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
       const entry = live.current.get(id);
       if (!entry) return;
       entry.term.write(data);
+      if (entry.kind === "freebuff" || entry.kind === "freebuff-setup") return;
       const url = entry.urls.push(data);
       if (url && !dismissed.current.has(url)) setServerUrl(url);
       onOutputRef.current?.(data);

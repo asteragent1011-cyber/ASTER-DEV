@@ -64,9 +64,9 @@ Freebuff's free tier is ad-funded and its README/FAQ states that some models and
 
 | Platform | Implementation | Automated Tests | Runtime Verification |
 |---|---|---|---|
-| **Windows x64** | Supported | **19/19 passed** (`freebuff-cli`, `ide-pty`, `guard`) | **VERIFIED** (~3 s live response, ads visible, no policy warning) |
-| **macOS (arm64 / x64)** | Supported | Mocked unit tests passed | **PENDING** (not yet run on native macOS host / `ci-full.yml`) |
-| **Linux (x64 / arm64)** | Supported | Mocked unit tests passed | **PENDING** (not yet run on native Linux host / CI) |
+| **Windows x64** | Supported | **30 passed, 3 skipped** (`freebuff-cli`, `ide-pty`, `guard`; POSIX-only skipped) | **VERIFIED** (~3 s live response, ads visible, no policy warning) |
+| **macOS (arm64 / x64)** | Supported | Mocked unit tests passed | **PENDING** (not yet run on native macOS host / `ci-full.yml` / `package:mac`) |
+| **Linux (x64 / arm64)** | Supported | **CI passed** (`ci.yml` on Ubuntu — all 4 vitest shards, including `freebuff-cli`, `ide-pty`, `guard`) | **PENDING** (AppImage/DEB native packaging & runtime via `package-linux.yml`) |
 
 ## Future Migration to Native ACP
 
