@@ -88,4 +88,36 @@ describe("packaged node-pty", () => {
     expect(typeof pty?.spawn).toBe("function");
     expect(loadNodePty("file:///nonexistent/main.mjs", folder())).toBeNull();
   });
+
+  it("stages build/Release/pty.node only for the matching host target when no prebuild exists", async () => {
+    const { existsSync, mkdirSync, writeFileSync } = await import("node:fs");
+    const { stageTarget } = await import("../scripts/prepare-ide-natives.mjs");
+    const root = folder();
+    const ptyRoot = join(root, "node_modules", "node-pty");
+    mkdirSync(join(ptyRoot, "lib"), { recursive: true });
+    mkdirSync(join(ptyRoot, "build", "Release"), { recursive: true });
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "fixture", private: true }));
+    writeFileSync(join(ptyRoot, "package.json"), JSON.stringify({ name: "node-pty", main: "./lib/index.js" }));
+    writeFileSync(join(ptyRoot, "lib", "index.js"), "module.exports = {};\n");
+    writeFileSync(join(ptyRoot, "LICENSE"), "MIT\n");
+    writeFileSync(join(ptyRoot, "build", "Release", "pty.node"), "fake-native");
+
+    const out = folder();
+    const matched = stageTarget("linux-x64", { root, out, hostTarget: "linux-x64", log: { warn() {} } });
+    expect(matched.pty).toBe(true);
+    expect(existsSync(join(out, "linux-x64", "node-pty", "build", "Release", "pty.node"))).toBe(true);
+
+    const mismatched = stageTarget("linux-arm64", { root, out, hostTarget: "linux-x64", log: { warn() {} } });
+    expect(mismatched.pty).toBe(false);
+    expect(existsSync(join(out, "linux-arm64", "node-pty", "build", "Release", "pty.node"))).toBe(false);
+  });
+
+  it("declares ide-native extraResources for mac, win, and linux in electron-builder.yml", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const config = readFileSync(resolve("electron-builder.yml"), "utf8");
+    expect(config).toMatch(/from:\s+dist-native\/ide\/darwin-\$\{arch\}\s+to:\s+ide-native/);
+    expect(config).toMatch(/from:\s+dist-native\/ide\/win32-x64\s+to:\s+ide-native/);
+    expect(config).toMatch(/from:\s+dist-native\/ide\/linux-x64\s+to:\s+ide-native/);
+  });
 });

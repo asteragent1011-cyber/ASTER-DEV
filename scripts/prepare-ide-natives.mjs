@@ -36,7 +36,7 @@ function copyTree(from, to) {
   cpSync(from, to, { recursive: true, filter: (source) => statSync(source).isDirectory() || keepPtyFile(source) });
 }
 
-export function stageTarget(target, { root = repo, out = join(root, "dist-native", "ide"), log = console } = {}) {
+export function stageTarget(target, { root = repo, out = join(root, "dist-native", "ide"), hostTarget = `${process.platform}-${process.arch}`, log = console } = {}) {
   const require = createRequire(join(root, "package.json"));
   const dest = join(out, target);
   rmSync(dest, { recursive: true, force: true });
@@ -46,18 +46,24 @@ export function stageTarget(target, { root = repo, out = join(root, "dist-native
   let ptyDir = null;
   try { ptyDir = dirname(require.resolve("node-pty/package.json")); } catch { /* optional dependency missing */ }
   const prebuilt = ptyDir && join(ptyDir, "prebuilds", target);
-  if (prebuilt && existsSync(join(prebuilt, "pty.node"))) {
+  const builtRelease = ptyDir && target === hostTarget ? join(ptyDir, "build", "Release") : null;
+  const ptySource = prebuilt && existsSync(join(prebuilt, "pty.node"))
+    ? { dir: prebuilt, rel: join("prebuilds", target) }
+    : builtRelease && existsSync(join(builtRelease, "pty.node"))
+      ? { dir: builtRelease, rel: join("build", "Release") }
+      : null;
+  if (ptySource) {
     const ptyOut = join(dest, "node-pty");
     mkdirSync(ptyOut, { recursive: true });
     cpSync(join(ptyDir, "package.json"), join(ptyOut, "package.json"));
     copyTree(join(ptyDir, "lib"), join(ptyOut, "lib"));
-    copyTree(prebuilt, join(ptyOut, "prebuilds", target));
+    copyTree(ptySource.dir, join(ptyOut, ptySource.rel));
     cpSync(join(ptyDir, "LICENSE"), join(ptyOut, "LICENSE"));
-    const helper = join(ptyOut, "prebuilds", target, "spawn-helper");
+    const helper = join(ptyOut, ptySource.rel, "spawn-helper");
     if (existsSync(helper)) chmodSync(helper, 0o755);
     staged.pty = true;
   } else {
-    log.warn(`[ide-natives] no node-pty prebuild for ${target}: terminals will run in limited (pipe) mode`);
+    log.warn(`[ide-natives] no node-pty prebuild or build/Release binary for ${target}: terminals will run in limited (pipe) mode`);
   }
 
   const binary = target.startsWith("win32") ? "rg.exe" : "rg";

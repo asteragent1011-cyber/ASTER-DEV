@@ -4,7 +4,7 @@
 // the assistant as terminal context. A dev server's local address offers
 // "Open preview" (PreviewPane).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Globe, Plus, Sparkles, X } from "lucide-react";
+import { Globe, Plus, Sparkles, TerminalSquare, X } from "lucide-react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -24,6 +24,7 @@ interface Session {
   id: string;
   mode: "pty" | "pipe";
   title: string;
+  kind?: "shell" | "freebuff" | "freebuff-setup";
   exited?: number | null;
 }
 
@@ -33,6 +34,7 @@ interface Live {
   host: HTMLDivElement;
   line: string;
   urls: ReturnType<typeof createLocalUrlWatcher>;
+  kind?: "shell" | "freebuff" | "freebuff-setup";
 }
 
 function cssVar(name: string, fallback: string): string {
@@ -50,12 +52,13 @@ function themeFromSkin() {
 
 export const TerminalPanel = forwardRef<TerminalHandle, {
   workspaceId: string;
+  workspaceRoot?: string;
   onSendToAster: (text: string) => void;
   /** Missing when this desktop build has no preview. */
   onOpenPreview?: (url: string) => void;
   onOutput?: (text: string) => void;
   onError: (message: string) => void;
-}>(function TerminalPanel({ workspaceId, onSendToAster, onOpenPreview, onOutput, onError }, ref) {
+}>(function TerminalPanel({ workspaceId, workspaceRoot, onSendToAster, onOpenPreview, onOutput, onError }, ref) {
   const bridge = window.ogb?.ide;
   const [sessions, setSessions] = useState<Session[]>([]);
   const [active, setActive] = useState<string | null>(null);
@@ -67,6 +70,34 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
   // the newest local address any terminal printed, until opened or dismissed
   const [serverUrl, setServerUrl] = useState<string | null>(null);
   const dismissed = useRef(new Set<string>());
+  const [freebuffOpen, setFreebuffOpen] = useState(false);
+  const [freebuffLaunching, setFreebuffLaunching] = useState(false);
+  const freebuffLaunchingRef = useRef(false);
+  const freebuffSetupIds = useRef(new Set<string>());
+  const earlyExitCodes = useRef(new Map<string, number | null>());
+  const [freebuffStatus, setFreebuffStatus] = useState<
+    | { loading: true }
+    | {
+        loading: false;
+        installed: true;
+        authenticated: boolean;
+        platformSupported: boolean;
+        platformTarget: string;
+        npm: { available: true; displayPath: string } | { available: false; reason: string; downloadUrl: string };
+        displayPath: string;
+      }
+    | {
+        loading: false;
+        installed: false;
+        authenticated: false;
+        platformSupported: boolean;
+        platformTarget: string;
+        npm: { available: true; displayPath: string } | { available: false; reason: string; downloadUrl: string };
+        reason: string;
+        installCommand: string;
+      }
+    | { loading: false; error: string }
+  >({ loading: true });
   /** Bumped on every mount and unmount: a shell that finishes starting in an
    * older generation is closed again instead of leaking (StrictMode
    * remounts too). */
@@ -146,6 +177,87 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
     setActive(session.id);
   }, [bridge, workspaceId, onError]);
 
+  const openFreebuffDialog = useCallback(async () => {
+    setFreebuffOpen(true);
+    if (!bridge?.freebuffStatus) {
+      setFreebuffStatus({ loading: false, error: "Freebuff terminal integration requires an updated ASTER desktop build." });
+      return;
+    }
+    setFreebuffStatus({ loading: true });
+    try {
+      const status = await bridge.freebuffStatus();
+      setFreebuffStatus({ loading: false, ...status });
+    } catch (error) {
+      setFreebuffStatus({ loading: false, error: error instanceof Error ? error.message : String(error) });
+    }
+  }, [bridge]);
+
+  const createFreebuff = useCallback(async (action: "run" | "login" | "install") => {
+    if (!bridge?.freebuffCreate || !container.current || freebuffLaunchingRef.current) return;
+    freebuffLaunchingRef.current = true;
+    setFreebuffLaunching(true);
+    setFreebuffOpen(false);
+    const born = generation.current;
+    const host = document.createElement("div");
+    host.className = "absolute inset-0 px-2 pt-1";
+    container.current.appendChild(host);
+    const term = new Terminal({
+      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+      fontSize: 12.5,
+      cursorBlink: true,
+      scrollback: 5000,
+      allowProposedApi: false,
+      theme: themeFromSkin(),
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.loadAddon(new WebLinksAddon((_event, uri) => { void window.ogb?.openExternal?.(uri); }));
+    term.open(host);
+    try { fit.fit(); } catch { /* hidden */ }
+    let session: { id: string; mode: "pty" | "pipe"; shell: string; title: string };
+    try {
+      session = await bridge.freebuffCreate({
+        action,
+        ...(action === "run" ? { workspaceId } : {}),
+        cols: term.cols,
+        rows: term.rows,
+      });
+    } catch (error) {
+      term.dispose();
+      host.remove();
+      freebuffLaunchingRef.current = false;
+      setFreebuffLaunching(false);
+      onError(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    freebuffLaunchingRef.current = false;
+    setFreebuffLaunching(false);
+    if (born !== generation.current) {
+      bridge.ptyKill(session.id);
+      term.dispose();
+      host.remove();
+      return;
+    }
+    const kind = action === "install" ? "freebuff-setup" : "freebuff";
+    const entry: Live = { term, fit, host, line: "", urls: createLocalUrlWatcher(), kind };
+    live.current.set(session.id, entry);
+    term.onData((data) => {
+      bridge.ptyWrite(session.id, data);
+    });
+    const earlyCode = earlyExitCodes.current.get(session.id);
+    earlyExitCodes.current.delete(session.id);
+    if (earlyCode !== undefined) {
+      term.writeln(`\r\n\x1b[2m[process exited${earlyCode === null ? "" : ` with code ${earlyCode}`}]\x1b[0m`);
+      setSessions((current) => [...current, { id: session.id, mode: session.mode, title: session.title, kind, exited: earlyCode }]);
+      setActive(session.id);
+      if (kind === "freebuff-setup" && earlyCode === 0) void openFreebuffDialog();
+      return;
+    }
+    if (kind === "freebuff-setup") freebuffSetupIds.current.add(session.id);
+    setSessions((current) => [...current, { id: session.id, mode: session.mode, title: session.title, kind }]);
+    setActive(session.id);
+  }, [bridge, workspaceId, onError, openFreebuffDialog]);
+
   // shell output and exits, routed to their terminal
   useEffect(() => {
     if (!bridge) return;
@@ -153,17 +265,28 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
       const entry = live.current.get(id);
       if (!entry) return;
       entry.term.write(data);
+      if (entry.kind === "freebuff" || entry.kind === "freebuff-setup") return;
       const url = entry.urls.push(data);
       if (url && !dismissed.current.has(url)) setServerUrl(url);
       onOutputRef.current?.(data);
     });
     const offExit = bridge.onPtyExit((id, code) => {
       const entry = live.current.get(id);
-      entry?.term.writeln(`\r\n\x1b[2m[process exited${code === null ? "" : ` with code ${code}`}]\x1b[0m`);
+      if (!entry) {
+        earlyExitCodes.current.set(id, code);
+        if (earlyExitCodes.current.size > 32) {
+          const oldest = earlyExitCodes.current.keys().next().value;
+          if (oldest !== undefined) earlyExitCodes.current.delete(oldest);
+        }
+        return;
+      }
+      entry.term.writeln(`\r\n\x1b[2m[process exited${code === null ? "" : ` with code ${code}`}]\x1b[0m`);
+      const wasSetup = freebuffSetupIds.current.delete(id);
       setSessions((current) => current.map((session) => (session.id === id ? { ...session, exited: code } : session)));
+      if (wasSetup && code === 0) void openFreebuffDialog();
     });
     return () => { offData(); offExit(); };
-  }, [bridge]);
+  }, [bridge, openFreebuffDialog]);
 
   // First terminal when the panel first shows; all killed with the panel
   // (the workbench remounts it per workspace). Runs once: a changing
@@ -204,6 +327,7 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
   }, [fitActive]);
 
   const close = (id: string) => {
+    freebuffSetupIds.current.delete(id);
     bridge?.ptyKill(id);
     const entry = live.current.get(id);
     entry?.term.dispose();
@@ -216,7 +340,11 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
     });
   };
 
+  const activeSession = sessions.find((session) => session.id === active) ?? null;
+  const activeIsFreebuff = activeSession?.kind === "freebuff" || activeSession?.kind === "freebuff-setup";
+
   const captureText = useCallback(() => {
+    if (activeIsFreebuff) return "";
     const entry = live.current.get(active ?? "");
     if (!entry) return "";
     const selected = entry.term.getSelection();
@@ -225,9 +353,18 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
     const lines: string[] = [];
     for (let i = Math.max(0, buffer.length - 200); i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? "");
     return terminalTail(lines.join("\n"));
-  }, [active]);
+  }, [active, activeIsFreebuff]);
 
   useImperativeHandle(ref, () => ({ captureText }), [captureText]);
+
+  useEffect(() => {
+    if (!freebuffOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFreebuffOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [freebuffOpen]);
 
   const dismissServer = (url: string) => {
     dismissed.current.add(url);
@@ -258,6 +395,16 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
         <button type="button" aria-label="New terminal" title="New terminal" onClick={() => void create()} className="rounded p-1 text-ink-secondary hover:bg-raised hover:text-ink">
           <Plus size={13} />
         </button>
+        {bridge.freebuffCreate && (
+          <button
+            type="button"
+            onClick={() => void openFreebuffDialog()}
+            title="Launch official Freebuff CLI in a dedicated interactive terminal"
+            className="ml-1 flex shrink-0 items-center gap-1 rounded border border-hairline/70 px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:bg-raised hover:text-ink"
+          >
+            <TerminalSquare size={12} /> Freebuff
+          </button>
+        )}
         <div className="flex-1" />
         {serverUrl && onOpenPreview && (
           <div className="flex min-w-0 items-center rounded bg-accent/10 text-[12px]">
@@ -279,14 +426,148 @@ export const TerminalPanel = forwardRef<TerminalHandle, {
         <button
           type="button"
           onClick={() => onSendToAster(captureText())}
-          disabled={!active}
-          title="Send the selection, or the last lines, to the assistant"
+          disabled={!active || activeIsFreebuff}
+          title={activeIsFreebuff ? "Disabled on Freebuff tabs to avoid forwarding external terminal output to another provider" : "Send the selection, or the last lines, to the assistant"}
           className="flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[12px] text-accent hover:bg-raised disabled:opacity-40"
         >
           <Sparkles size={12} /> Send to ASTER
         </button>
       </div>
-      <div ref={container} className="relative min-h-0 flex-1 overflow-hidden" />
+      <div ref={container} className="relative min-h-0 flex-1 overflow-hidden">
+        {freebuffOpen && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 p-3">
+            <div role="dialog" aria-modal="true" aria-label="Launch Freebuff CLI" className="w-full max-w-md rounded-lg border border-hairline bg-card p-4 text-[12px] text-ink shadow-xl">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-center gap-2 font-semibold">
+                  <TerminalSquare size={14} className="text-accent" />
+                  <span>Freebuff CLI (Interactive Terminal)</span>
+                </div>
+                <button type="button" aria-label="Close Freebuff dialog" onClick={() => setFreebuffOpen(false)} className="rounded p-1 text-ink-tertiary hover:bg-raised hover:text-ink">
+                  <X size={13} />
+                </button>
+              </div>
+              {freebuffStatus.loading ? (
+                <p className="text-ink-secondary">Checking Freebuff CLI status…</p>
+              ) : "error" in freebuffStatus ? (
+                <p className="text-danger">{freebuffStatus.error}</p>
+              ) : !freebuffStatus.installed ? (
+                <div className="space-y-2.5">
+                  {!freebuffStatus.platformSupported ? (
+                    <p className="text-danger">Freebuff CLI is not officially supported on {freebuffStatus.platformTarget}.</p>
+                  ) : !freebuffStatus.npm.available ? (() => {
+                    const missingNpm = freebuffStatus.npm;
+                    return (
+                      <>
+                        <p className="text-ink-secondary">{missingNpm.reason}</p>
+                        <div className="flex flex-wrap justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setFreebuffOpen(false)}
+                            className="rounded border border-hairline px-3 py-1 text-ink-secondary hover:bg-raised hover:text-ink"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void openFreebuffDialog()}
+                            className="rounded border border-hairline px-3 py-1 text-ink hover:bg-raised"
+                          >
+                            Check again
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void window.ogb?.openExternal?.(missingNpm.downloadUrl)}
+                            className="rounded bg-accent px-3 py-1 font-medium text-white hover:opacity-90"
+                          >
+                            Download Node.js
+                          </button>
+                        </div>
+                      </>
+                    );
+                  })() : (
+                    <>
+                      <p className="text-ink-secondary">
+                        Install the official free, ad-supported Freebuff CLI in a visible setup terminal (no admin/sudo or paid account required):
+                      </p>
+                      <pre className="rounded border border-hairline bg-app px-2.5 py-2 font-mono text-[11px]">{freebuffStatus.installCommand}</pre>
+                      <div className="text-[11px] text-ink-tertiary">Using npm: {freebuffStatus.npm.displayPath}</div>
+                      <div className="flex flex-wrap justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setFreebuffOpen(false)}
+                          className="rounded border border-hairline px-3 py-1 text-ink-secondary hover:bg-raised hover:text-ink"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openFreebuffDialog()}
+                          className="rounded border border-hairline px-3 py-1 text-ink hover:bg-raised"
+                        >
+                          Check again
+                        </button>
+                        <button
+                          type="button"
+                          disabled={freebuffLaunching}
+                          onClick={() => void createFreebuff("install")}
+                          className="rounded bg-accent px-3 py-1 font-medium text-white hover:opacity-90 disabled:opacity-40"
+                        >
+                          Install Freebuff
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="space-y-1 text-ink-secondary">
+                    <div><span className="font-medium text-ink">CLI:</span> {freebuffStatus.displayPath}</div>
+                    <div><span className="font-medium text-ink">Account:</span> {freebuffStatus.authenticated ? "Saved session found (validated on launch)" : "Not signed in"}</div>
+                    {workspaceRoot && (
+                      <div className="break-all"><span className="font-medium text-ink">Workspace:</span> {workspaceRoot}</div>
+                    )}
+                  </div>
+                  <div className="rounded border border-hairline/80 bg-app px-2.5 py-2 text-[11px] leading-relaxed text-ink-secondary">
+                    <strong className="text-ink">Privacy notice:</strong> Freebuff runs its unmodified official CLI in a visible terminal with ads. Its free tier collects limited usage data for advertising and AI training — avoid opening private or confidential repositories.{" "}
+                    <button
+                      type="button"
+                      onClick={() => void window.ogb?.openExternal?.("https://freebuff.com/privacy-policy")}
+                      className="text-accent underline hover:opacity-80"
+                    >
+                      Privacy policy
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setFreebuffOpen(false)}
+                      className="rounded border border-hairline px-3 py-1 text-ink-secondary hover:bg-raised hover:text-ink"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={freebuffLaunching}
+                      onClick={() => void createFreebuff("login")}
+                      className="rounded border border-hairline px-3 py-1 text-ink hover:bg-raised disabled:opacity-40"
+                    >
+                      {freebuffStatus.authenticated ? "Re-authenticate" : "Sign in (freebuff login)"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={freebuffLaunching}
+                      onClick={() => void createFreebuff("run")}
+                      className="rounded bg-accent px-3 py-1 font-medium text-white hover:opacity-90 disabled:opacity-40"
+                    >
+                      Open Freebuff
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 });

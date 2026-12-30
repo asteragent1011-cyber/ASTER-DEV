@@ -117,6 +117,7 @@ export function createIdePtyHost(options = {}) {
 
   /**
    * @param {{ owner: number, cwd: string, cols?: number, rows?: number,
+   *   file?: string, args?: string[], requirePty?: boolean,
    *   onData: (data: string) => void, onExit: (code: number | null) => void }} input
    */
   function create(input) {
@@ -126,7 +127,10 @@ export function createIdePtyHost(options = {}) {
     const owned = [...sessions.values()].filter((session) => session.owner === input.owner).length;
     if (owned >= MAX_SESSIONS_PER_OWNER) throw new Error(`At most ${MAX_SESSIONS_PER_OWNER} terminals can be open in one window`);
     const id = randomUUID();
-    const shell = terminal.defaultShell(baseEnv);
+    const hasCustomProgram = typeof input.file === "string" && input.file.length > 0;
+    const shell = hasCustomProgram
+      ? { file: input.file, args: Array.isArray(input.args) ? input.args : [] }
+      : terminal.defaultShell(baseEnv);
     const env = terminalEnv(baseEnv);
     const cols = clampSize(input.cols, 80);
     const rows = clampSize(input.rows, 24);
@@ -154,9 +158,15 @@ export function createIdePtyHost(options = {}) {
           kill: () => { try { term.kill(); } catch { /* exited */ } },
         });
         return { id, mode: "pty", shell: shell.file };
-      } catch {
+      } catch (error) {
+        if (input.requirePty) {
+          const message = error instanceof Error ? error.message : String(error);
+          throw new Error(`Could not start an interactive terminal (PTY): ${message}`);
+        }
         // fall through to a piped shell
       }
+    } else if (input.requirePty) {
+      throw new Error("An interactive terminal (node-pty) is required for this CLI, but none is available.");
     }
 
     const args = terminal.pipeShellArgs();
